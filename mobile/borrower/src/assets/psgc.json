@@ -1,0 +1,122 @@
+{
+  "cities": [
+    {
+      "name": "Cagayan de Oro City",
+      "barangays": [
+        "Bugo",
+        "Bulua",
+        "Kauswagan",
+        "Lapasan",
+        "Macabalan",
+        "Nazareth",
+        "Patag",
+        "Puerto",
+        "Agusan",
+        "Balulang",
+        "Carmen",
+        "Gusa",
+        "Indahag"
+      ]
+    },
+    {
+      "name": "Opol",
+      "barangays": [
+        "Awang",
+        "Bagocboc",
+        "Bonbon",
+        "Damayuhan",
+        "Igpit",
+        "Limonda",
+        "Luyong Bonbon",
+        "Nangcaon",
+        "Poblacion"
+      ]
+    },
+    {
+      "name": "Gingoog City",
+      "barangays": [
+        "Barangay 1 (Poblacion)",
+        "Barangay 2 (Poblacion)",
+        "Barangay 3 (Poblacion)",
+        "Barangay 4 (Poblacion)",
+        "Agay-ayan",
+        "Bal-ason",
+        "Daanlungsod",
+        "Kalipay",
+        "Kibungsod",
+        "Lawaan"
+      ]
+    },
+    {
+      "name": "Medina",
+      "barangays": [
+        "Bangbang",
+        "Bulwa",
+        "Cabug",
+        "Gata",
+        "Mabini",
+        "North Poblacion",
+        "San Jose",
+        "South Poblacion"
+      ]
+    },
+    {
+      "name": "El Salvador City",
+      "barangays": [
+        "Himaya",
+        "Hinigdaan",
+        "Molugan",
+        "Poblacion",
+        "Sinaloc",
+        "Sugbongcogon",
+        "Taytay"
+      ]
+    },
+    {
+      "name": "Tagoloan",
+      "barangays": [
+        "Baluarte",
+        "Casinglot",
+        "Gracia",
+        "Mohon",
+        "Napaliran",
+        "Poblacion",
+        "Rosario",
+        "Sugbongcogon",
+        "Sta. Ana",
+        "Sta. Cruz"
+      ]
+    },
+    {
+      "name": "Laguindingan",
+      "barangays": [
+        "Aquino",
+        "Gimangpang",
+        "Kibaghot",
+        "Lapad",
+        "Libertad",
+        "Poblacion",
+        "Sambulawan",
+        "Simbuco",
+        "Tubajon"
+      ]
+    },
+    {
+      "name": "Claveria",
+      "barangays": [
+        "Anakan",
+        "Bol-ogan",
+        "Bulahan",
+        "Gumaod",
+        "Hinaplanan",
+        "Lanise",
+        "Luna",
+        "Madaguing",
+        "Minalwang",
+        "Poblacion",
+        "Puntian",
+        "Tamboboan"
+      ]
+    }
+  ]
+}

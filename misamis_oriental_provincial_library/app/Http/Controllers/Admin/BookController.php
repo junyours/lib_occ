@@ -1,0 +1,284 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Book;
+use App\Models\BookCopy;
+use App\Models\Category;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Picqer\Barcode\BarcodeGeneratorPNG;
+
+class BookController extends Controller
+{
+    /**
+     * Display a listing of active books (for admin web view).
+     */
+    public function index(Request $request)
+    {
+        $query = Book::where('is_active', true);
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                    ->orWhere('author', 'like', "%{$search}%")
+                    ->orWhere('isbn', 'like', "%{$search}%")
+                    ->orWhere('location', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('category_id')) {
+            $query->where('category_id', $request->category_id);
+        }
+
+        $books = $query->with('category')->paginate(10);
+        $categories = Category::withCount('books')->get();
+        $totalBooks = Book::where('is_active', true)->count();
+
+        return view('admin.books.index', compact('books', 'categories', 'totalBooks'));
+    }
+
+    /**
+     * Display a listing of archived (inactive) books.
+     */
+    public function archive(Request $request)
+    {
+        $query = Book::where('is_active', false);
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                    ->orWhere('author', 'like', "%{$search}%")
+                    ->orWhere('isbn', 'like', "%{$search}%")
+                    ->orWhere('location', 'like', "%{$search}%");
+            });
+        }
+
+        $books = $query->with('category')->paginate(10);
+        return view('admin.books.archive', compact('books'));
+    }
+
+    /**
+     * Show the form for creating a new book.
+     */
+    public function create()
+    {
+        $categories = Category::orderBy('name')->get();
+        return view('admin.books.create', compact('categories'));
+    }
+
+    /**
+     * Store a newly created book in storage.
+     */
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'title'          => 'required|string|max:255|unique:books,title',
+            'author'         => 'required|string|max:255',
+            'isbn'           => 'required|string|unique:books',
+            'call_number'    => 'required|string|max:50|unique:books,call_number',
+            'category_id'    => 'required|exists:categories,id',
+            'location'       => 'required|string|max:255',
+            'year'           => 'required|integer|min:1800|max:' . date('Y'),
+            'cover_image'    => 'required|image|mimes:jpeg,png,jpg|max:2048',
+            'available_copies' => 'required|integer|min:1',
+            'floor_layout_id' => 'nullable|exists:floor_layouts,id',
+            'target_x'       => 'nullable|integer',
+            'target_y'       => 'nullable|integer',
+            'route_data'     => 'nullable|json',
+        ]);
+
+        $validated['total_copies'] = $validated['available_copies'];
+        $validated['is_active'] = true;
+
+        if ($request->hasFile('cover_image')) {
+            $path = $request->file('cover_image')->store('book_covers', 'public');
+            $validated['cover_image'] = $path;
+        }
+
+        $book = Book::create($validated);
+
+        $numberOfCopies = $request->available_copies;
+        for ($i = 1; $i <= $numberOfCopies; $i++) {
+            $barcode = $this->generateUniqueCopyBarcode($book->id, $i);
+            $barcodeImage = $this->generateCopyBarcodeImage($barcode);
+            BookCopy::create([
+                'book_id'       => $book->id,
+                'barcode'       => $barcode,
+                'barcode_image' => $barcodeImage,
+                'status'        => 'available',
+            ]);
+        }
+
+        return redirect()->route('admin.books.index')
+            ->with('success', "Book added successfully. {$numberOfCopies} copies created.");
+    }
+
+    /**
+     * Display the specified book.
+     */
+    public function show(Book $book)
+    {
+        $book->load([
+            'category',
+            'floorLayout',
+            'copies',
+            'copies.activeBorrowing',
+            'copies.activeBorrowing.borrowerInfo',
+        ]);
+        return view('admin.books.show', compact('book'));
+    }
+
+    /**
+     * Get borrowing history for a specific book copy (AJAX).
+     */
+    public function copyHistory(BookCopy $copy)
+    {
+        $history = $copy->borrowings()
+            ->with('borrowerInfo', 'borrower')
+            ->orderBy('borrowed_at', 'desc')
+            ->get()
+            ->map(function ($loan) {
+                return [
+                    'id'            => $loan->id,
+                    'borrower_name' => $loan->borrowerInfo ? $loan->borrowerInfo->full_name : ($loan->borrower->name ?? '—'),
+                    'borrowed_at'   => $loan->borrowed_at ? $loan->borrowed_at->format('M d, Y') : '—',
+                    'returned_at'   => $loan->returned_at ? $loan->returned_at->format('M d, Y') : '—',
+                    'status'        => $loan->status,
+                ];
+            });
+        return response()->json($history);
+    }
+
+    /**
+     * Show the form for editing the specified book.
+     */
+    public function edit(Book $book)
+    {
+        $categories = Category::orderBy('name')->get();
+        return view('admin.books.edit', compact('book', 'categories'));
+    }
+
+    /**
+     * Update the specified book in storage.
+     */
+    public function update(Request $request, Book $book)
+    {
+        $validated = $request->validate([
+            'title'          => 'required|string|max:255|unique:books,title,' . $book->id,
+            'author'         => 'required|string|max:255',
+            'isbn'           => 'required|string|unique:books,isbn,' . $book->id,
+            'call_number'    => 'required|string|max:50|unique:books,call_number,' . $book->id,
+            'category_id'    => 'required|exists:categories,id',
+            'location'       => 'required|string|max:255',
+            'year'           => 'required|integer|min:1800|max:' . date('Y'),
+            'cover_image'    => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
+            'floor_layout_id' => 'nullable|exists:floor_layouts,id',
+            'target_x'       => 'nullable|integer',
+            'target_y'       => 'nullable|integer',
+            'route_data'     => 'nullable|json',
+        ]);
+
+        if ($request->hasFile('cover_image')) {
+            if ($book->cover_image) {
+                Storage::disk('public')->delete($book->cover_image);
+            }
+            $path = $request->file('cover_image')->store('book_covers', 'public');
+            $validated['cover_image'] = $path;
+        } else {
+            unset($validated['cover_image']);
+        }
+
+        $book->update($validated);
+
+        return redirect()->route('admin.books.edit', [
+        'book' => $book,
+        'redirect' => $request->input('redirect')
+        ])
+        ->with('success', 'Book updated successfully.');
+        }
+
+    /**
+     * Deactivate (soft‑archive) the book.
+     */
+    public function deactivate(Book $book)
+    {
+        $book->update(['is_active' => false]);
+        return redirect()->route('admin.books.index')
+            ->with('success', 'Book deactivated and moved to archive.');
+    }
+
+    /**
+     * Reactivate an archived book.
+     */
+    public function activate(Book $book)
+    {
+        $book->update(['is_active' => true]);
+        return redirect()->route('admin.books.index')
+            ->with('success', 'Book activated and restored from archive.');
+    }
+
+    /**
+     * Get available copies of a book (AJAX).
+     */
+    public function getCopies(Book $book)
+    {
+        $copies = $book->copies()->where('status', 'available')->get(['id', 'barcode']);
+        return response()->json($copies);
+    }
+
+    /**
+     * ===================== NEW METHOD =====================
+     * API endpoint for staff/admin mobile apps to fetch all books
+     * (with category data) for manual loan transactions.
+     * 
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function apiBooks()
+    {
+        return response()->json(Book::with('category')->get());
+    }
+
+    /* ─── Private Helpers ─── */
+
+    /**
+     * Generate a unique barcode for a book copy.
+     */
+    private function generateUniqueCopyBarcode($bookId, $copyNum)
+    {
+        $barcode = 'BK-' . $bookId . '-' . str_pad($copyNum, 3, '0', STR_PAD_LEFT);
+        while (BookCopy::where('barcode', $barcode)->exists()) {
+            $copyNum++;
+            $barcode = 'BK-' . $bookId . '-' . str_pad($copyNum, 3, '0', STR_PAD_LEFT);
+        }
+        return $barcode;
+    }
+
+    /**
+     * Generate a PNG barcode image and store it.
+     */
+    private function generateCopyBarcodeImage($barcodeNumber)
+    {
+        $generator = new BarcodeGeneratorPNG();
+        $barcodeImageData = $generator->getBarcode(
+            $barcodeNumber,
+            BarcodeGeneratorPNG::TYPE_CODE_128,
+            2,
+            50
+        );
+
+        $fileName = 'copy_barcodes/' . $barcodeNumber . '.png';
+        $fullPath = storage_path('app/public/' . $fileName);
+
+        if (!file_exists(dirname($fullPath))) {
+            mkdir(dirname($fullPath), 0755, true);
+        }
+
+        file_put_contents($fullPath, $barcodeImageData);
+
+        return $fileName;
+    }
+}

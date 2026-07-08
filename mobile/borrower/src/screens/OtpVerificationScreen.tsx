@@ -1,0 +1,207 @@
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  Alert,
+  ActivityIndicator,
+  Image,
+} from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RouteProp } from '@react-navigation/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { RootStackParamList } from '../navigation/types';
+import api from '../api/client';
+
+const BASE_URL = 'http://10.234.136.48:8000';
+
+type OtpVerificationProps = {
+  navigation: NativeStackNavigationProp<RootStackParamList, 'OtpVerification'>;
+  route: RouteProp<RootStackParamList, 'OtpVerification'>;
+};
+
+export default function OtpVerificationScreen({ navigation, route }: OtpVerificationProps) {
+  const { email } = route.params;
+
+  const [otp, setOtp] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleVerifyOTP = async () => {
+    if (!otp.trim()) {
+      Alert.alert('Error', 'Please enter OTP');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const response = await api.post('/borrower/verify-otp', {
+        email,
+        otp,
+      });
+
+      const { token, borrower } = response.data;
+
+      // 🔍 DEBUG LOGS
+      console.log('OTP VERIFIED - TOKEN:', token);
+      console.log('BORROWER:', borrower);
+
+      // 💾 STORE USING ASYNC STORAGE
+      await AsyncStorage.setItem('borrower_token', token);
+      await AsyncStorage.setItem('borrower_data', JSON.stringify(borrower));
+
+      console.log('TOKEN SAVED IN ASYNCSTORAGE');
+
+      // 🚀 GO TO MAIN APP
+      navigation.replace('Main');
+
+    } catch (error: any) {
+      console.log('OTP VERIFY ERROR:', error.response?.data || error.message);
+
+      Alert.alert(
+        'Error',
+        error.response?.data?.message || 'Invalid or expired OTP'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendOTP = async () => {
+    setLoading(true);
+    try {
+      await api.post('/borrower/send-otp', { email });
+      Alert.alert('Success', 'OTP resent successfully');
+    } catch (error: any) {
+      console.log('RESEND OTP ERROR:', error.response?.data || error.message);
+      Alert.alert('Error', 'Failed to resend OTP');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <LinearGradient colors={['#085d42', '#0d805a']} style={styles.container}>
+      <View style={styles.innerContainer}>
+
+        <Image
+          source={{ uri: `${BASE_URL}/storage/images/lib.png` }}
+          style={styles.logo}
+        />
+
+        <Text style={styles.title}>Verify OTP</Text>
+        <Text style={styles.subtitle}>Enter the code sent to</Text>
+        <Text style={styles.email}>{email}</Text>
+
+        <View style={styles.card}>
+
+          <TextInput
+            style={styles.input}
+            placeholder="Enter 6-digit OTP"
+            keyboardType="number-pad"
+            value={otp}
+            onChangeText={setOtp}
+            maxLength={6}
+            textAlign="center"
+          />
+
+          <TouchableOpacity
+            style={styles.button}
+            onPress={handleVerifyOTP}
+            disabled={loading}
+          >
+            <LinearGradient colors={['#7c3aed', '#2563eb']} style={styles.buttonInner}>
+              {loading ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.buttonText}>Verify</Text>
+              )}
+            </LinearGradient>
+          </TouchableOpacity>
+
+          <TouchableOpacity onPress={handleResendOTP}>
+            <Text style={styles.resend}>Resend OTP</Text>
+          </TouchableOpacity>
+
+        </View>
+
+      </View>
+    </LinearGradient>
+  );
+}
+
+/* ================= STYLES ================= */
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+
+  innerContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+
+  logo: {
+    width: 90,
+    height: 90,
+    backgroundColor: '#fff',
+    borderRadius: 50,
+    marginBottom: 20,
+  },
+
+  title: {
+    fontSize: 26,
+    fontWeight: 'bold',
+    color: '#fff',
+  },
+
+  subtitle: {
+    color: '#c7d2fe',
+    marginTop: 5,
+  },
+
+  email: {
+    color: '#fff',
+    fontWeight: 'bold',
+    marginBottom: 20,
+  },
+
+  card: {
+    width: '100%',
+    backgroundColor: '#fff',
+    borderRadius: 20,
+    padding: 20,
+  },
+
+  input: {
+    borderWidth: 1,
+    borderColor: '#ddd',
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 15,
+  },
+
+  button: {
+    borderRadius: 40,
+    overflow: 'hidden',
+  },
+
+  buttonInner: {
+    padding: 14,
+    alignItems: 'center',
+  },
+
+  buttonText: {
+    color: '#fff',
+    fontWeight: 'bold',
+  },
+
+  resend: {
+    marginTop: 15,
+    textAlign: 'center',
+    color: '#64748b',
+  },
+});

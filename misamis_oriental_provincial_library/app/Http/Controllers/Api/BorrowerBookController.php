@@ -1,0 +1,57 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Book;
+use App\Models\Category;
+use Illuminate\Http\Request;
+
+class BorrowerBookController extends Controller
+{
+    // ✅ GET ALL BOOKS (with search + category_id filter + available copies count)
+    public function index(Request $request)
+    {
+        $query = Book::with('category');
+
+        // 🔍 Search by title, author, or year
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                  ->orWhere('author', 'like', "%{$search}%")
+                  ->orWhere('year', 'like', "%{$search}%");
+            });
+        }
+
+        // ✅ Filter by category_id ONLY
+        if ($request->filled('category_id')) {
+            $query->where('category_id', $request->category_id);
+        }
+
+        // ✅ Count available copies (where status = 'available')
+        $books = $query->withCount(['copies as available_copies' => function ($q) {
+            $q->where('status', 'available');
+        }])->get();
+
+        return response()->json($books);
+    }
+
+    // ✅ GET SINGLE BOOK (also include available copies)
+    public function show($id)
+    {
+        $book = Book::with('category')
+            ->withCount(['copies as available_copies' => function ($q) {
+                $q->where('status', 'available');
+            }])
+            ->findOrFail($id);
+        return response()->json($book);
+    }
+
+    // ✅ GET ALL CATEGORIES (for mobile app)
+    public function categories()
+    {
+        $categories = Category::orderBy('name')->get(['id', 'name']);
+        return response()->json($categories);
+    }
+}
