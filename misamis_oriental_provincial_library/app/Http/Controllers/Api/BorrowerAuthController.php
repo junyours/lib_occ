@@ -60,9 +60,10 @@ class BorrowerAuthController extends Controller
             'role' => 'borrower',
         ]);
 
-        // Create borrower (NO borrower_type)
+        // ✅ Create borrower WITH email copied from user
         $borrower = Borrower::create([
             'user_id' => $user->id,
+            'email' => $request->email,  // <--- populate borrower email
             'first_name' => $request->first_name,
             'last_name' => $request->last_name,
             'middle_name' => $request->middle_name,
@@ -82,7 +83,7 @@ class BorrowerAuthController extends Controller
             'is_active' => true,
         ]);
 
-        // Send admin notification for all new registrations (optional – remove if not needed)
+        // Send admin notification (optional)
         $notification = AdminNotification::createForBorrowerRegistration($borrower);
         Log::info('📢 Admin notification created', [
             'notification_id' => $notification->id ?? null,
@@ -111,7 +112,7 @@ class BorrowerAuthController extends Controller
     }
 
     // =========================
-    // LOGIN
+    // LOGIN (unchanged – uses user email)
     // =========================
     public function login(Request $request)
     {
@@ -134,11 +135,14 @@ class BorrowerAuthController extends Controller
             return response()->json(['message' => 'Account inactive'], 403);
         }
 
-        if ($borrower->verification_status !== 'verified') {
-            return response()->json([
-                'message' => 'Account pending verification. Wait for admin approval.'
-            ], 403);
+        if ($borrower->verification_status !== 'rejected' && !$borrower->is_active) {
+        return response()->json(['message' => 'Account inactive'], 403);
         }
+        // if ($borrower->verification_status !== 'verified') {
+        //     return response()->json([
+        //         'message' => 'Account pending verification. Wait for admin approval.'
+        //     ], 403);
+        // }
 
         $token = $user->createToken('borrower-token')->plainTextToken;
 
@@ -155,7 +159,7 @@ class BorrowerAuthController extends Controller
     }
 
     // =========================
-    // SEND OTP
+    // SEND OTP (unchanged)
     // =========================
     public function sendOtp(Request $request)
     {
@@ -185,7 +189,7 @@ class BorrowerAuthController extends Controller
     }
 
     // =========================
-    // VERIFY OTP
+    // VERIFY OTP (unchanged)
     // =========================
     public function verifyOtp(Request $request)
     {
@@ -226,7 +230,7 @@ class BorrowerAuthController extends Controller
     }
 
     // =========================
-    // FORGOT PASSWORD - SEND OTP
+    // FORGOT PASSWORD - SEND OTP (unchanged)
     // =========================
     public function sendResetOtp(Request $request)
     {
@@ -256,7 +260,7 @@ class BorrowerAuthController extends Controller
     }
 
     // =========================
-    // RESET PASSWORD
+    // RESET PASSWORD (unchanged)
     // =========================
     public function resetPassword(Request $request)
     {
@@ -284,5 +288,64 @@ class BorrowerAuthController extends Controller
         return response()->json([
             'message' => 'Password reset successfully'
         ]);
+    }
+
+    // =========================
+    // RESUBMIT REJECTED VERIFICATION
+    // =========================
+    public function resubmitVerification(Request $request)
+    {
+        $borrower = auth()->user()->borrower;
+        if (!$borrower || $borrower->verification_status !== 'rejected') {
+            return response()->json(['message' => 'No rejected verification to resubmit.'], 400);
+        }
+
+        $field = $borrower->rejection_field;
+        if (!$field) {
+            return response()->json(['message' => 'No rejection field specified.'], 400);
+        }
+
+        // Validate based on the rejected field
+        $rules = [];
+        if ($field === 'id_image') {
+            $rules['id_image'] = 'required|image|mimes:jpeg,png,jpg|max:2048';
+        } else {
+            $rules['value'] = 'required|string|max:255';
+        }
+
+        $validated = $request->validate($rules);
+
+        // Update the borrower
+        if ($field === 'id_image') {
+            $path = $request->file('id_image')->store('id_images', 'public');
+            $borrower->id_image_path = $path;
+        } else {
+            // Map field to column (assumes field name matches column)
+            $column = $field;
+            $borrower->$column = $validated['value'];
+        }
+
+        // Clear rejection data and set status to pending
+        $borrower->verification_status = 'pending';
+        $borrower->rejection_field = null;
+        $borrower->rejection_reason = null;
+        $borrower->rejected_at = null;
+        $borrower->save();
+
+        // Notify admins
+        $admins = User::where('role', 'admin')->get();
+        foreach ($admins as $admin) {
+            AdminNotification::create([
+                'admin_id'          => $admin->id,
+                'notifiable_type'   => Borrower::class,
+                'notifiable_id'     => $borrower->id,
+                'type'              => 'borrower_resubmitted',
+                'title'             => 'Borrower Resubmitted Verification',
+                'message'           => "Borrower {$borrower->full_name} has resubmitted their verification for {$field}.",
+                'data'              => ['borrower_id' => $borrower->id, 'field' => $field],
+            ]);
+        }
+
+        return response()->json(['message' => 'Verification resubmitted successfully.']);
     }
 }

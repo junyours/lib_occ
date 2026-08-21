@@ -223,9 +223,9 @@
                     @endif
                 </td>
 
-                <td>{{ $loan->borrowed_at ? $loan->borrowed_at->format('M d, Y H:i') : '—' }}</td>
-                <td>{{ $loan->due_date    ? $loan->due_date->format('M d, Y H:i')    : '—' }}</td>
-                <td>{{ $loan->returned_at ? $loan->returned_at->format('M d, Y H:i') : '—' }}</td>
+                <td>{{ $loan->borrowed_at ? $loan->borrowed_at->format('M d, Y h:i A') : '—' }}</td>
+                <td>{{ $loan->due_date    ? $loan->due_date->format('M d, Y h:i A')    : '—' }}</td>
+                <td>{{ $loan->returned_at ? $loan->returned_at->format('M d, Y h:i A') : '—' }}</td>
 
                 <td>
                     @if($status === 'returned')

@@ -12,7 +12,7 @@ import { Staff } from '../types';
 import api from '../api/client';
 import { Ionicons } from '@expo/vector-icons';
 
-const BASE_URL = 'http://10.234.136.48:8000';
+const BASE_URL = 'http://192.168.1.81:8000';
 
 type ActiveBook = {
   id: number; title: string; barcode: string;
@@ -22,12 +22,12 @@ type DashboardStats = {
   borrowed: number; returned_today: number; overdue: number; damage: number;
 };
 
-type NotificationType = 
-  | 'overdue' 
-  | 'return' 
-  | 'damage' 
-  | 'info' 
-  | 'manual_borrow_approved' 
+type NotificationType =
+  | 'overdue'
+  | 'return'
+  | 'damage'
+  | 'info'
+  | 'manual_borrow_approved'
   | 'manual_borrow_rejected';
 
 type Notification = {
@@ -36,7 +36,7 @@ type Notification = {
   title: string;
   message: string;
   created_at: string;
-  read: boolean;   // frontend expects 'read'
+  read: boolean;
   data?: any;
 };
 
@@ -124,26 +124,26 @@ function NotificationModal({
   const unread = notifications.filter(n => !n.read).length;
 
   const notifIcon: Record<NotificationType, any> = {
-    overdue: 'alarm-outline',
-    return:  'checkmark-circle-outline',
-    damage:  'warning-outline',
-    info:    'information-circle-outline',
+    overdue:                'alarm-outline',
+    return:                 'checkmark-circle-outline',
+    damage:                 'warning-outline',
+    info:                   'information-circle-outline',
     manual_borrow_approved: 'checkmark-circle-outline',
     manual_borrow_rejected: 'close-circle-outline',
   };
   const notifColor: Record<NotificationType, string> = {
-    overdue: C.red,
-    return:  C.midGreen,
-    damage:  C.amber,
-    info:    C.blue,
+    overdue:                C.red,
+    return:                 C.midGreen,
+    damage:                 C.amber,
+    info:                   C.blue,
     manual_borrow_approved: C.midGreen,
     manual_borrow_rejected: C.red,
   };
   const notifBg: Record<NotificationType, string> = {
-    overdue: C.redLight,
-    return:  C.lightGreen,
-    damage:  C.amberLight,
-    info:    C.blueLight,
+    overdue:                C.redLight,
+    return:                 C.lightGreen,
+    damage:                 C.amberLight,
+    info:                   C.blueLight,
     manual_borrow_approved: C.lightGreen,
     manual_borrow_rejected: C.redLight,
   };
@@ -151,7 +151,10 @@ function NotificationModal({
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={s.modalOverlay}>
-        <View style={[s.modalBox, { maxHeight: '80%' }]}>
+        {/* Sheet container — fixed height, flex column */}
+        <View style={s.notifSheet}>
+
+          {/* ── Header ── */}
           <View style={s.modalHead}>
             <View style={s.modalHeadLeft}>
               <View style={[s.modalAvatarWrap, { backgroundColor: C.blueLight }]}>
@@ -167,6 +170,7 @@ function NotificationModal({
             </TouchableOpacity>
           </View>
 
+          {/* ── Mark all read ── */}
           {unread > 0 && (
             <TouchableOpacity onPress={onMarkAllRead} style={s.markAllBtn}>
               <Ionicons name="checkmark-done-outline" size={13} color={C.midGreen} />
@@ -174,14 +178,21 @@ function NotificationModal({
             </TouchableOpacity>
           )}
 
+          {/* ── Scrollable list — flex:1 so it fills remaining space ── */}
           <ScrollView
             style={{ flex: 1 }}
+            contentContainerStyle={{ flexGrow: 1 }}
             showsVerticalScrollIndicator={false}
             refreshControl={
-              <RefreshControl refreshing={loading} onRefresh={onRefresh} />
+              <RefreshControl refreshing={loading} onRefresh={onRefresh} tintColor={C.midGreen} />
             }
           >
-            {notifications.length === 0 ? (
+            {loading && notifications.length === 0 ? (
+              <View style={s.notifLoadingWrap}>
+                <ActivityIndicator size="large" color={C.midGreen} />
+                <Text style={s.notifLoadingTxt}>Loading notifications…</Text>
+              </View>
+            ) : notifications.length === 0 ? (
               <View style={s.emptyWrap}>
                 <View style={[s.emptyIconWrap, { backgroundColor: C.blueLight }]}>
                   <Ionicons name="notifications-off-outline" size={26} color={C.blue} />
@@ -194,23 +205,32 @@ function NotificationModal({
                 <TouchableOpacity
                   key={n.id}
                   onPress={() => onMarkRead(n.id)}
+                  activeOpacity={0.75}
                   style={[s.notifRow, !n.read && s.notifRowUnread]}
                 >
-                  <View style={[s.notifIconWrap, { backgroundColor: notifBg[n.type] || C.bg }]}>
-                    <Ionicons name={notifIcon[n.type] || 'information-circle-outline'} size={16} color={notifColor[n.type] || C.muted} />
+                  {/* Coloured icon */}
+                  <View style={[s.notifIconWrap, { backgroundColor: notifBg[n.type] ?? C.bg }]}>
+                    <Ionicons
+                      name={notifIcon[n.type] ?? 'information-circle-outline'}
+                      size={18}
+                      color={notifColor[n.type] ?? C.muted}
+                    />
                   </View>
+
+                  {/* Text block */}
                   <View style={{ flex: 1 }}>
                     <View style={s.notifTopRow}>
                       <Text style={s.notifTitle} numberOfLines={1}>{n.title}</Text>
                       {!n.read && <View style={s.unreadDot} />}
                     </View>
-                    <Text style={s.notifMsg} numberOfLines={2}>{n.message}</Text>
+                    {/* Full message — no numberOfLines limit */}
+                    <Text style={s.notifMsg}>{n.message}</Text>
                     <Text style={s.notifTime}>{timeAgo(n.created_at)}</Text>
                   </View>
                 </TouchableOpacity>
               ))
             )}
-            <View style={{ height: 20 }} />
+            <View style={{ height: 32 }} />
           </ScrollView>
         </View>
       </View>
@@ -272,13 +292,13 @@ function ProfileModal({
             <View style={s.profileSection}>
               <Text style={s.profileSectionLbl}>Account Information</Text>
               <View style={s.profileCard}>
-                <InfoRow icon="person-outline"       label="Full Name"    value={staff.name} />
+                <InfoRow icon="person-outline"           label="Full Name" value={staff.name} />
                 <View style={s.profileDivider} />
-                <InfoRow icon="mail-outline"          label="Email"        value={(staff as any).email} />
+                <InfoRow icon="mail-outline"             label="Email"     value={(staff as any).email} />
                 <View style={s.profileDivider} />
-                <InfoRow icon="card-outline"          label="Staff ID"     value={(staff as any).staff_id || (staff as any).id} />
+                <InfoRow icon="card-outline"             label="Staff ID"  value={(staff as any).staff_id || (staff as any).id} />
                 <View style={s.profileDivider} />
-                <InfoRow icon="business-outline"      label="Branch"       value={(staff as any).branch || 'Main Library'} />
+                <InfoRow icon="business-outline"         label="Branch"    value={(staff as any).branch || 'Main Library'} />
                 <View style={s.profileDivider} />
                 <InfoRow icon="shield-checkmark-outline" label="Role"      value="Library Staff" />
               </View>
@@ -330,23 +350,15 @@ export default function StaffDashboard({ navigation }: Props) {
 
   const unreadCount = notifications.filter(n => !n.read).length;
 
-  // ✅ Fetch notifications – map 'is_read' from backend to 'read' for frontend
   const fetchNotifications = async (showLoading = true) => {
     if (showLoading) setLoadingNotifs(true);
     try {
       const res = await api.get('/staff/notifications');
-      
-      // 🐞 DEBUG LOGS – add these to diagnose
-      console.log('🔍 API Response:', JSON.stringify(res.data, null, 2));
-      console.log('🔍 Staff ID from app:', staff?.id);
-      
       let data = res.data.data || res.data || [];
-      // Map is_read to read (backend uses is_read, frontend uses read)
       data = data.map((item: any) => ({
         ...item,
         read: item.is_read === 1 || item.is_read === true,
       }));
-      console.log('🔍 Mapped notifications:', data);
       setNotifications(data);
     } catch (e) {
       console.error('Failed to fetch notifications:', e);
@@ -438,10 +450,7 @@ export default function StaffDashboard({ navigation }: Props) {
       <SafeAreaView style={s.headerSafe} edges={['top']}>
         <View style={s.headerTop}>
           <View style={s.brandRow}>
-            <Image
-              source={{ uri: `${BASE_URL}/storage/images/lib.png` }}
-              style={s.logo}
-            />
+            <Image source={{ uri: `${BASE_URL}/storage/images/lib.png` }} style={s.logo} />
             <View>
               <Text style={s.libName}>Misamis Oriental</Text>
               <Text style={s.libSub}>Provincial Library</Text>
@@ -457,7 +466,6 @@ export default function StaffDashboard({ navigation }: Props) {
                 </View>
               )}
             </TouchableOpacity>
-
             <TouchableOpacity style={s.avatarBtn} onPress={() => setShowProfile(true)}>
               <Text style={s.avatarInitial}>{initial}</Text>
             </TouchableOpacity>
@@ -609,7 +617,6 @@ export default function StaffDashboard({ navigation }: Props) {
   );
 }
 
-// ── Styles (unchanged) ──
 const s = StyleSheet.create({
   fill:         { flex: 1, backgroundColor: C.deepGreen },
   center:       { justifyContent: 'center', alignItems: 'center' },
@@ -662,30 +669,31 @@ const s = StyleSheet.create({
   sparkline:    { flexDirection: 'row', alignItems: 'flex-end', gap: 2, marginTop: 8, height: 18 },
   sparkBar:     { flex: 1, borderRadius: 2 },
 
-  borrowCard:    { backgroundColor: C.white, borderRadius: 16, borderWidth: 1, borderColor: C.border, overflow: 'hidden', shadowColor: C.deepGreen, shadowOpacity: 0.05, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
-  borrowLoading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 30 },
+  borrowCard:       { backgroundColor: C.white, borderRadius: 16, borderWidth: 1, borderColor: C.border, overflow: 'hidden', shadowColor: C.deepGreen, shadowOpacity: 0.05, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
+  borrowLoading:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 30 },
   borrowLoadingTxt: { fontSize: 13, color: C.muted },
-  emptyWrap:     { alignItems: 'center', paddingVertical: 32 },
-  emptyIconWrap: { width: 58, height: 58, borderRadius: 18, backgroundColor: C.lightGreen, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
-  emptyTitle:    { fontSize: 14, fontWeight: '700', color: C.charcoal },
-  emptySub:      { fontSize: 12, color: C.muted, marginTop: 3 },
-  bookRow:       { flexDirection: 'row', alignItems: 'stretch' },
-  bookRowDivider:{ borderBottomWidth: 1, borderBottomColor: C.paleGreen },
-  stripe:        { width: 4, flexShrink: 0 },
-  bookAvatar:    { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginHorizontal: 10 },
-  bookAvatarTxt: { fontSize: 14, fontWeight: '800' },
-  bookContent:   { flex: 1, paddingVertical: 12, paddingRight: 4 },
-  bookTopRow:    { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4 },
-  bookBorrower:  { fontSize: 12, fontWeight: '700', color: C.charcoal },
-  bookTitle:     { fontSize: 11, color: C.muted, marginTop: 1 },
-  pill:          { borderRadius: 7, paddingHorizontal: 8, paddingVertical: 3, flexShrink: 0 },
-  pillGreen:     { backgroundColor: C.lightGreen },
-  pillRed:       { backgroundColor: '#fee2e2' },
-  pillTxt:       { fontSize: 10, fontWeight: '800' },
-  bookMeta:      { flexDirection: 'row', gap: 10, flexWrap: 'wrap', marginTop: 2 },
-  metaChip:      { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  metaTxt:       { fontSize: 11, color: C.muted, maxWidth: 130 },
+  emptyWrap:        { alignItems: 'center', paddingVertical: 32 },
+  emptyIconWrap:    { width: 58, height: 58, borderRadius: 18, backgroundColor: C.lightGreen, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
+  emptyTitle:       { fontSize: 14, fontWeight: '700', color: C.charcoal },
+  emptySub:         { fontSize: 12, color: C.muted, marginTop: 3 },
+  bookRow:          { flexDirection: 'row', alignItems: 'stretch' },
+  bookRowDivider:   { borderBottomWidth: 1, borderBottomColor: C.paleGreen },
+  stripe:           { width: 4, flexShrink: 0 },
+  bookAvatar:       { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginHorizontal: 10 },
+  bookAvatarTxt:    { fontSize: 14, fontWeight: '800' },
+  bookContent:      { flex: 1, paddingVertical: 12, paddingRight: 4 },
+  bookTopRow:       { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4 },
+  bookBorrower:     { fontSize: 12, fontWeight: '700', color: C.charcoal },
+  bookTitle:        { fontSize: 11, color: C.muted, marginTop: 1 },
+  pill:             { borderRadius: 7, paddingHorizontal: 8, paddingVertical: 3, flexShrink: 0 },
+  pillGreen:        { backgroundColor: C.lightGreen },
+  pillRed:          { backgroundColor: '#fee2e2' },
+  pillTxt:          { fontSize: 10, fontWeight: '800' },
+  bookMeta:         { flexDirection: 'row', gap: 10, flexWrap: 'wrap', marginTop: 2 },
+  metaChip:         { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  metaTxt:          { fontSize: 11, color: C.muted, maxWidth: 130 },
 
+  // ── Shared modal base ──
   modalOverlay:  { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
   modalBox:      { backgroundColor: C.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
   modalHead:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 18, borderBottomWidth: 1, borderBottomColor: C.border },
@@ -696,16 +704,31 @@ const s = StyleSheet.create({
   modalRole:     { fontSize: 11, color: C.muted, marginTop: 1 },
   modalCloseBtn: { width: 32, height: 32, borderRadius: 16, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
 
+  // ── Notification sheet — fixed height with flex column ──
+  notifSheet: {
+    backgroundColor: C.white,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    height: '75%',           //  screen so scroll works
+    overflow: 'hidden',
+    display: 'flex',
+    flexDirection: 'column',
+  },
+
   markAllBtn:    { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 18, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.border },
   markAllTxt:    { fontSize: 12, color: C.midGreen, fontWeight: '700' },
-  notifRow:      { flexDirection: 'row', gap: 12, padding: 16, borderBottomWidth: 1, borderBottomColor: C.paleGreen },
-  notifRowUnread:{ backgroundColor: '#f0fdf4' },
-  notifIconWrap: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 2 },
-  notifTopRow:   { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 3 },
+
+  notifLoadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 40 },
+  notifLoadingTxt:  { fontSize: 13, color: C.muted, marginTop: 10 },
+
+  notifRow:      { flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: C.paleGreen },
+  notifRowUnread:{ backgroundColor: C.paleGreen },
+  notifIconWrap: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 2 },
+  notifTopRow:   { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
   notifTitle:    { fontSize: 13, fontWeight: '700', color: C.charcoal, flex: 1 },
-  unreadDot:     { width: 8, height: 8, borderRadius: 4, backgroundColor: C.midGreen },
-  notifMsg:      { fontSize: 12, color: C.muted, lineHeight: 16 },
-  notifTime:     { fontSize: 10, color: C.slateLight, marginTop: 4 },
+  unreadDot:     { width: 8, height: 8, borderRadius: 4, backgroundColor: C.midGreen, flexShrink: 0 },
+  notifMsg:      { fontSize: 12, color: C.muted, lineHeight: 18 },   // no numberOfLines — full message visible
+  notifTime:     { fontSize: 10, color: C.slateLight, marginTop: 5 },
 
   profileAvatarSection: { alignItems: 'center', paddingVertical: 24, borderBottomWidth: 1, borderBottomColor: C.border },
   profileAvatarLg:      { width: 72, height: 72, borderRadius: 36, backgroundColor: C.lightGreen, borderWidth: 3, borderColor: C.midGreen, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },

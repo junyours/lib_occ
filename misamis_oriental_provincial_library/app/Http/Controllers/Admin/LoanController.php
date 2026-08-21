@@ -103,7 +103,6 @@ class LoanController extends Controller
             'middle_name'  => 'nullable|string|max:255',
             'email'        => 'required|email|max:255',
             'phone'        => 'required|string|size:11|regex:/^09\d{9}$/',
-            'dob'          => 'required|date',
             'id_type'      => 'required|string',
             'id_number'    => 'required|string',
             'city'         => 'required|string|max:255',
@@ -113,7 +112,6 @@ class LoanController extends Controller
             'book_id'      => 'required|exists:books,id',
             'copy_id'      => 'required|exists:book_copies,id',
             'type'         => 'required|in:borrowed_out,borrowed_in',
-            'notes'        => 'nullable|string',
         ]);
 
         $user = User::where('email', $validated['email'])->first();
@@ -136,7 +134,6 @@ class LoanController extends Controller
                 'first_name'           => $validated['first_name'],
                 'last_name'            => $validated['last_name'],
                 'middle_name'          => $validated['middle_name'] ?? null,
-                'dob'                  => $validated['dob'],
                 'phone'                => $validated['phone'],
                 'id_type'              => $validated['id_type'],
                 'id_number'            => $validated['id_number'],
@@ -152,7 +149,6 @@ class LoanController extends Controller
                 'first_name'    => $validated['first_name'],
                 'last_name'     => $validated['last_name'],
                 'middle_name'   => $validated['middle_name'] ?? null,
-                'dob'           => $validated['dob'],
                 'phone'         => $validated['phone'],
                 'id_type'       => $validated['id_type'],
                 'id_number'     => $validated['id_number'],
@@ -189,7 +185,6 @@ class LoanController extends Controller
             'borrowed_at'  => $borrowedAt,
             'due_date'     => $dueDate,
             'type'         => $validated['type'],
-            'notes'        => $validated['notes'] ?? null,
         ]);
 
         if ($request->expectsJson()) {
@@ -401,13 +396,30 @@ class LoanController extends Controller
     }
 
     // ================= MANUAL BORROWINGS (staff-created) =================
-    public function manualBorrowings()
+    // ================= MANUAL BORROWINGS (staff-created) =================
+    public function manualBorrowings(Request $request)
     {
-        $loans = Borrowing::with(['borrower', 'book', 'copy', 'processedBy'])
-            ->whereNotNull('borrowed_by')
-            ->orderBy('created_at', 'desc')
-            ->paginate(20);
+        $query = Borrowing::with(['borrower', 'book', 'copy', 'createdBy', 'processedBy'])
+            ->where(function ($q) {
+                $q->whereNotNull('created_by')   // pending/staff-created borrow-out requests
+                ->orWhereNotNull('borrowed_by'); // staff-processed borrow-in/out transactions
+            })
+            ->orderBy('created_at', 'desc');
 
+        // Optional search
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->whereHas('borrower', function ($b) use ($search) {
+                    $b->where('first_name', 'like', "%{$search}%")
+                    ->orWhere('last_name', 'like', "%{$search}%");
+                })->orWhereHas('book', function ($b) use ($search) {
+                    $b->where('title', 'like', "%{$search}%");
+                });
+            });
+        }
+
+        $loans = $query->paginate(20);
         return view('admin.loans.manual', compact('loans'));
     }
 }

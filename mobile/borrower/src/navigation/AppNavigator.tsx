@@ -30,7 +30,7 @@ export type RootStackParamList = {
 export type TabParamList = {
   Home: undefined;
   Borrowings: undefined;
-  Profile: undefined;
+  Profile: { openResubmit?: boolean };
 };
 
 /* ================= NAVIGATORS ================= */

@@ -52,6 +52,10 @@ class BorrowerBorrowingController extends Controller
         return response()->json($borrowings);
     }
 
+    /**
+     * Direct borrow-in (legacy – kept for backward compatibility).
+     * Instantly borrows the book without staff confirmation.
+     */
     public function borrowIn(Request $request)
     {
         if (!$this->isWithinOperatingHours()) {
@@ -97,10 +101,14 @@ class BorrowerBorrowingController extends Controller
         ], 201);
     }
 
-    // ==================== NEW BORROW-OUT WORKFLOW METHODS ====================
+    // ==================== BORROW-OUT WORKFLOW (REVISED) ====================
 
     /**
      * Step 1: Borrower submits a borrow-out request.
+     * 
+     * Business Rules enforced:
+     * 1. Borrower may have only one active borrow-out at a time.
+     * 2. Only one approved request may exist per book at a time.
      */
     public function requestBorrowOut(Request $request)
     {
@@ -116,9 +124,10 @@ class BorrowerBorrowingController extends Controller
 
         $borrower = Borrower::where('user_id', auth()->id())->firstOrFail();
 
-        // Prevent duplicate active/pending requests
-        $existing = Borrowing::where('borrower_id', $borrower->id)
-            ->where('book_id', $request->book_id)
+        // 🔥 RULE 1: Only one active borrow-out per borrower
+        $activeBorrowOut = Borrowing::where('borrower_id', $borrower->id)
+            ->where('type', 'borrowed_out')
+            ->whereNull('returned_at')
             ->whereIn('status', [
                 Borrowing::STATUS_PENDING,
                 Borrowing::STATUS_APPROVED,
@@ -127,11 +136,42 @@ class BorrowerBorrowingController extends Controller
             ])
             ->exists();
 
-        if ($existing) {
-            return response()->json(['message' => 'You already have an active or pending request for this book.'], 400);
+        if ($activeBorrowOut) {
+            return response()->json([
+                'message' => 'You already have an active borrow-out transaction. Please return your borrowed book before requesting another borrow-out.'
+            ], 400);
         }
 
-        // Check if at least one copy is available
+        // 🔥 RULE 2: Only one approved request per book
+        $existingApproved = Borrowing::where('book_id', $request->book_id)
+            ->where('type', 'borrowed_out')
+            ->whereNull('returned_at')
+            ->whereIn('status', [
+                Borrowing::STATUS_APPROVED,
+                Borrowing::STATUS_LOCATED,
+            ])
+            ->exists();
+
+        if ($existingApproved) {
+            return response()->json([
+                'message' => 'This book already has an approved borrow-out request.'
+            ], 400);
+        }
+
+        // Extra: prevent duplicate pending request for same book (optional)
+        $existingPending = Borrowing::where('borrower_id', $borrower->id)
+            ->where('book_id', $request->book_id)
+            ->where('type', 'borrowed_out')
+            ->where('status', Borrowing::STATUS_PENDING)
+            ->exists();
+
+        if ($existingPending) {
+            return response()->json([
+                'message' => 'You already have a pending request for this book. Please wait for admin approval.'
+            ], 400);
+        }
+
+        // Check copy availability
         $availableCopy = BookCopy::where('book_id', $request->book_id)
             ->where('status', 'available')
             ->exists();
@@ -178,54 +218,47 @@ class BorrowerBorrowingController extends Controller
         }
     }
 
+    // ==================== NEW BORROW-IN REQUEST (STAFF-CONFIRMED) ====================
+
     /**
-     * Step 3: Borrower confirms they have located the book.
-     * Now accepts a borrowing ID and manually fetches the model for better error handling.
+     * Step 1: Borrower submits a borrow-in request (staff will confirm by scanning).
+     * The status becomes 'approved' immediately; staff confirmation via scanning completes it.
      */
-    public function confirmLocation(Request $request, $borrowingId)
+    public function requestBorrowIn(Request $request)
     {
         $request->validate([
-            'copy_id' => 'required|exists:book_copies,id',
+            'book_id' => 'required|exists:books,id',
         ]);
 
-        // Manually fetch the borrowing – allows custom "not found" handling
-        $borrowing = Borrowing::find($borrowingId);
-
-        if (!$borrowing) {
-            return response()->json([
-                'message' => 'Borrowing record not found. It may have been cancelled or already processed.'
-            ], 404);
-        }
-
         $borrower = Borrower::where('user_id', auth()->id())->firstOrFail();
-        if ($borrowing->borrower_id !== $borrower->id) {
-            abort(403, 'Unauthorized');
+
+        // Check if already has an active borrowing for this book (approved or borrowed)
+        $existing = Borrowing::where('borrower_id', $borrower->id)
+            ->where('book_id', $request->book_id)
+            ->whereNull('returned_at')
+            ->whereIn('status', [Borrowing::STATUS_APPROVED, Borrowing::STATUS_BORROWED])
+            ->exists();
+
+        if ($existing) {
+            return response()->json(['message' => 'You already have an active borrowing for this book.'], 400);
         }
 
-        if ($borrowing->status !== Borrowing::STATUS_APPROVED) {
-            return response()->json(['message' => 'This request is not approved yet.'], 400);
-        }
+        // Check copy availability
+        $availableCopy = BookCopy::where('book_id', $request->book_id)
+            ->where('status', 'available')
+            ->exists();
 
-        // Verify that the scanned copy belongs to the requested book
-        $copy = BookCopy::findOrFail($request->copy_id);
-        if ($copy->book_id !== $borrowing->book_id) {
-            return response()->json([
-                'message' => 'The scanned copy does not belong to the requested book. Please scan the correct copy.'
-            ], 400);
+        if (!$availableCopy) {
+            return response()->json(['message' => 'No available copies for this book at the moment.'], 400);
         }
 
         try {
-            DB::transaction(function () use ($request, $borrowing, $copy) {
-                $borrowing->copy_id = $copy->id;
-                $borrowing->markLocationConfirmed();
-                $borrowing->save();
-
-                // Notify borrower
-                Notification::create([
-                    'user_id'  => auth()->id(),
-                    'type'     => 'location_confirmed',
-                    'title'    => 'Book Located',
-                    'message'  => 'You have confirmed the location. Please proceed to the second floor staff to finalize the borrowing.',
+            DB::transaction(function () use ($request, $borrower, &$borrowing) {
+                $borrowing = Borrowing::create([
+                    'borrower_id' => $borrower->id,
+                    'book_id'     => $request->book_id,
+                    'type'        => 'borrowed_in',
+                    'status'      => Borrowing::STATUS_APPROVED, // staff will confirm by scanning
                 ]);
 
                 // Notify staff
@@ -235,46 +268,34 @@ class BorrowerBorrowingController extends Controller
                         'admin_id'         => $staff->id,
                         'notifiable_type'  => Borrowing::class,
                         'notifiable_id'    => $borrowing->id,
-                        'type'             => 'borrow_location_confirmed',
-                        'title'            => 'Book Location Confirmed',
-                        'message'          => $borrowing->borrower->full_name . ' has confirmed the location for "' . $borrowing->book->title . '". Ready for staff issuance.',
+                        'type'             => 'borrow_in_request',
+                        'title'            => 'New Borrow-In Request',
+                        'message'          => "Borrower {$borrower->full_name} requests to borrow '{$borrowing->book->title}' for in-library use.",
                         'data'             => ['borrowing_id' => $borrowing->id, 'book_id' => $borrowing->book_id],
                     ]);
                 }
             });
 
-            Log::info('Location confirmed', ['borrowing_id' => $borrowing->id, 'copy_id' => $request->copy_id]);
+            Log::info('Borrow-in request submitted', ['borrowing_id' => $borrowing->id]);
 
-            return response()->json(['message' => 'Location confirmed. Please go to staff.'], 200);
+            return response()->json([
+                'message'   => 'Request submitted. Please locate the book and proceed to staff for confirmation.',
+                'borrowing' => $borrowing,
+            ], 201);
 
         } catch (\Throwable $e) {
-            Log::error('Location confirmation failed: ' . $e->getMessage());
+            Log::error('Borrow-in request failed: ' . $e->getMessage());
             return response()->json(['message' => 'An error occurred. Please try again.'], 500);
         }
     }
 
-    /**
-     * Look up a copy by barcode (for borrower app).
-     */
-    public function getCopyByBarcode($barcode)
-    {
-        $copy = BookCopy::where('barcode', $barcode)->first();
-        if (!$copy) {
-            return response()->json(['message' => 'No copy found with that barcode.'], 404);
-        }
-        return response()->json([
-            'id'       => $copy->id,
-            'barcode'  => $copy->barcode,
-            'book_id'  => $copy->book_id,
-            'status'   => $copy->status,
-        ]);
-    }
-
     // ==================== OTHER METHODS ====================
 
+    /**
+     * Direct borrow-out (legacy, kept for backward compatibility).
+     */
     public function borrowOut(Request $request)
     {
-        // Existing direct borrow-out – keep for backward compatibility
         if (!$this->isWithinOperatingHours()) {
             return $this->borrowingNotAllowedResponse();
         }

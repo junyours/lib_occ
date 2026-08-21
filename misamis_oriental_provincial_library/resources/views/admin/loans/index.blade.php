@@ -164,7 +164,7 @@
 <!-- Page Header -->
 <div class="flex items-center justify-between mb-6">
     <div>
-        <h1 style="font-family:'DM Serif Display',serif;font-size:1.6rem;color:var(--green-deep);margin:0;">Circulations Management</h1>
+        <h1 style="font-family:'DM Serif Display',serif;font-size:1.6rem;color:var(--green-deep);margin:0;">Transactions</h1>
         <p style="color:var(--muted);font-size:0.85rem;margin-top:3px;">Track borrowings, due dates, and returns.</p>
     </div>
     <!-- "New Borrowing" button removed -->
@@ -181,12 +181,12 @@
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:24px;">
 
     <div class="stat-card c-blue">
-        <p class="stat-label">Total Circulation</p>
+        <p class="stat-label">Total Transaction</p>
         <p class="stat-val">{{ $stats['total'] }}</p>
     </div>
 
     <div class="stat-card c-amber">
-        <p class="stat-label">Active Circulation</p>
+        <p class="stat-label">Active Transaction</p>
         <p class="stat-val">{{ $stats['active'] }}</p>
     </div>
 

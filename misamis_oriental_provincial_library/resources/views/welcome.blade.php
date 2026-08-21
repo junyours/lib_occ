@@ -335,7 +335,7 @@
 
             <div class="stats fu d5">
                 <div class="stat">
-                    <p class="stat-num">5K+</p>
+                    <p class="stat-num">9,951</p>
                     <p class="stat-label">Books &amp; Resources</p>
                 </div>
                 <div class="stat">

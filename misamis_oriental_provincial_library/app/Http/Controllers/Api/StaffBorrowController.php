@@ -123,7 +123,6 @@ class StaffBorrowController extends Controller
 
     /**
      * Get all active borrowings (not returned) for the staff dashboard.
-     * Uses null-safe operators to handle missing relationships gracefully.
      */
     public function activeBorrowings(Request $request)
     {
@@ -169,9 +168,11 @@ class StaffBorrowController extends Controller
     }
 
     /**
-     * Issue a borrow-out request after the borrower has located the book.
-     * This is the final step in the approval workflow.
-     * Only requires the book barcode; the system finds the borrower.
+     * Issue a borrow-out or borrow-in request (final step).
+     * Staff scans the barcode; system finds the unique approved request for that book.
+     * 
+     * UPDATED: Now supports both 'borrowed_in' and 'borrowed_out' types.
+     * The system finds any approved borrowing (regardless of type) and completes it.
      */
     public function issueBorrowOut(Request $request)
     {
@@ -181,51 +182,63 @@ class StaffBorrowController extends Controller
 
         $copy = BookCopy::where('barcode', $request->barcode)->firstOrFail();
 
-        // Find the active borrowing for this copy that is in 'located' status
-        $borrowing = Borrowing::where('copy_id', $copy->id)
-            ->where('status', Borrowing::STATUS_LOCATED)
+        // UPDATED: Find any approved, active borrowing for this book (both types)
+        $borrowing = Borrowing::where('book_id', $copy->book_id)
+            ->where('status', Borrowing::STATUS_APPROVED)
             ->whereNull('returned_at')
             ->first();
 
         if (!$borrowing) {
             return response()->json([
-                'message' => 'No borrow-out request found for this barcode. The borrower may not have confirmed location yet.'
-            ], 400);
+                'message' => 'No approved borrowing request found for this book.'
+            ], 404);
         }
 
+        // Validate copy availability
         if ($copy->status !== 'available') {
             return response()->json(['message' => 'This copy is not available.'], 400);
         }
 
+        // Ensure the copy belongs to the correct book
         if ($copy->book_id !== $borrowing->book_id) {
             return response()->json([
-                'message' => 'The scanned book copy does not belong to the requested book.'
+                'message' => 'The scanned copy does not belong to the requested book.'
             ], 400);
         }
 
         try {
             DB::transaction(function () use ($borrowing, $copy) {
+                // Mark copy as borrowed
                 $copy->update(['status' => 'borrowed']);
 
+                // Update borrowing record
                 $borrowing->copy_id = $copy->id;
-                $borrowing->markAsBorrowed();
+                $borrowing->markAsBorrowed(); // sets status, borrowed_at, due_date (based on type)
                 $borrowing->save();
 
+                // UPDATED: Notify the borrower with correct message
+                $loanTypeLabel = $borrowing->type === 'borrowed_out' ? 'take-home' : 'in-library';
                 Notification::create([
                     'user_id'  => $borrowing->borrower->user_id,
                     'type'     => 'borrow_success',
                     'title'    => 'Book Borrowed Successfully',
-                    'message'  => 'You have successfully borrowed "' . $borrowing->book->title . '". Due date: ' . $borrowing->due_date->format('M d, Y h:i A'),
+                    'message'  => 'You have successfully borrowed "' . $borrowing->book->title . '" for ' . $loanTypeLabel . ' use. Due date: ' . $borrowing->due_date->format('M d, Y h:i A'),
                     'data'     => ['borrowing_id' => $borrowing->id],
                 ]);
 
-                Log::info('Book issued by staff', ['borrowing_id' => $borrowing->id, 'staff_id' => auth()->id()]);
+                Log::info('Book issued by staff', [
+                    'borrowing_id' => $borrowing->id,
+                    'copy_id'      => $copy->id,
+                    'type'         => $borrowing->type,
+                    'staff_id'     => auth()->id()
+                ]);
             });
 
             return response()->json([
                 'message' => 'Book issued successfully to ' . $borrowing->borrower->full_name,
                 'borrower' => $borrowing->borrower->full_name,
                 'book_title' => $borrowing->book->title,
+                'due_date' => $borrowing->due_date->format('Y-m-d H:i:s'),
             ], 200);
 
         } catch (\Throwable $e) {

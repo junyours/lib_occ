@@ -45,7 +45,7 @@ export default function BookLocationScreen() {
         let stage, layer;
         function loadFloorMap(floorLayoutId, routeDataJson) {
             if (!floorLayoutId) return;
-            fetch('http://10.234.136.48:8000/api/floor-layouts/' + floorLayoutId)
+            fetch('http://192.168.1.81:8000/api/floor-layouts/' + floorLayoutId)
                 .then(res => res.json())
                 .then(data => {
                     const container = document.getElementById('container');

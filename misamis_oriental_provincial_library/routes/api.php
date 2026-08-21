@@ -115,23 +115,30 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // 📂 Categories
     Route::get('/borrower/categories', [BorrowerBookController::class, 'categories']);
+
+    // ✅ NEW: Dashboard stats (top borrower + top borrowed books)
+    Route::get('/borrower/stats', [BorrowerBookController::class, 'stats']);
     
     // 📖 Borrowings
     Route::post('/borrower/borrow-in', [BorrowerBorrowingController::class, 'borrowIn']);
+    // ✅ NEW: Borrow-in request (staff-confirmed)
+    Route::post('/borrower/request-borrow-in', [BorrowerBorrowingController::class, 'requestBorrowIn']);
     Route::post('/borrower/borrow-out', [BorrowerBorrowingController::class, 'borrowOut']);
     Route::get('/borrower/borrowings', [BorrowerBorrowingController::class, 'index']);
     
     // ✅ NEW: Borrow-out request workflow endpoints
     Route::post('/borrower/request-borrow-out', [BorrowerBorrowingController::class, 'requestBorrowOut']);
-    Route::post('/borrower/confirm-location/{borrowingId}', [BorrowerBorrowingController::class, 'confirmLocation']);
+    // Route::post('/borrower/confirm-location/{borrowingId}', [BorrowerBorrowingController::class, 'confirmLocation']);
 
-    // ✅ NEW: Get copy by barcode (for borrower location confirmation)
-    Route::get('/borrower/copy-by-barcode/{barcode}', [BorrowerBorrowingController::class, 'getCopyByBarcode']);
+    // // ✅ NEW: Get copy by barcode (for borrower location confirmation)
+    // Route::get('/borrower/copy-by-barcode/{barcode}', [BorrowerBorrowingController::class, 'getCopyByBarcode']);
 
     // 👤 Profile
     Route::get('/borrower/profile', [BorrowerProfileController::class, 'show']);
     Route::put('/borrower/profile', [BorrowerProfileController::class, 'update']);
     Route::post('/borrower/profile-image', [BorrowerProfileController::class, 'updateProfileImage']);
+
+    Route::post('/borrower/resubmit-verification', [BorrowerAuthController::class, 'resubmitVerification']);
 
     // 🔐 Change Password
     Route::put('/borrower/change-password', [BorrowerProfileController::class, 'changePassword']);

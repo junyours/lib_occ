@@ -199,6 +199,10 @@ class ReportController extends Controller
             }
         }
 
+        if ($request->filled('type')) {
+        $query->where('type', $request->type);
+        }       
+
         $borrowings = $query->orderBy('borrowed_at', 'desc')->paginate(20);
 
         // ✅ Add a `borrower_name` attribute to each borrowing
@@ -215,11 +219,10 @@ class ReportController extends Controller
     public function overdue(Request $request)
     {
         $query = Borrowing::with(['borrower', 'book'])
-            ->where('status', 'borrowed')
-            ->where('due_date', '<', now())
-            ->whereNull('returned_at');
+            ->whereNull('returned_at')
+            ->where('due_date', '<', now());
 
-        // Apply filters
+        // Apply optional date filters
         if ($request->filled('day')) {
             $query->whereDate('borrowed_at', $request->day);
         }
@@ -233,6 +236,12 @@ class ReportController extends Controller
 
         $overdueLoans = $query->orderBy('due_date', 'asc')->paginate(20);
 
+        $overdueLoans->getCollection()->transform(function ($loan) {
+            $loan->borrower_name = $loan->borrower
+                ? $loan->borrower->full_name
+                : '—';
+            return $loan;
+        });
         return view('admin.reports.overdue', compact('overdueLoans'));
     }
 
@@ -275,11 +284,84 @@ class ReportController extends Controller
         return view('admin.reports.lost-damaged', compact('lostDamagedBooks'));
     }
 
+    // ==================== LOST/DAMAGED EXPORTS (Excel & PDF) ====================
+
+    public function exportLostDamagedExcel(Request $request)
+    {
+        $damages = DamageReport::with('book')->get()->map(function($item) {
+            $item->status = 'damaged';
+            return $item;
+        });
+        $losses = LostReport::with('book')->get()->map(function($item) {
+            $item->status = 'lost';
+            return $item;
+        });
+
+        $combined = $damages->concat($losses);
+
+        if ($request->filled('type')) {
+            $combined = $combined->where('status', $request->type);
+        }
+        if ($request->filled('year')) {
+            $combined = $combined->filter(function($item) use ($request) {
+                return $item->created_at && $item->created_at->year == $request->year;
+            });
+        }
+
+        $combined = $combined->sortByDesc('created_at');
+
+        $export = new class($combined) implements \Maatwebsite\Excel\Concerns\FromCollection, \Maatwebsite\Excel\Concerns\WithHeadings {
+            private $data;
+            public function __construct($data) { $this->data = $data; }
+            public function collection() {
+                return $this->data->map(function ($item) {
+                    return [
+                        $item->book->title ?? '—',
+                        $item->book->isbn ?? '—',
+                        ucfirst($item->status),
+                        $item->reason ?? '—',
+                        $item->created_at ? $item->created_at->format('M d, Y') : '—',
+                    ];
+                });
+            }
+            public function headings(): array {
+                return ['Book Title', 'ISBN', 'Status', 'Reason', 'Reported Date'];
+            }
+        };
+
+        return Excel::download($export, 'lost_damaged_' . date('Y-m-d') . '.xlsx');
+    }
+
+    public function exportLostDamagedPdf(Request $request)
+    {
+        $damages = DamageReport::with('book')->get()->map(function($item) {
+            $item->status = 'damaged';
+            return $item;
+        });
+        $losses = LostReport::with('book')->get()->map(function($item) {
+            $item->status = 'lost';
+            return $item;
+        });
+
+        $combined = $damages->concat($losses);
+
+        if ($request->filled('type')) {
+            $combined = $combined->where('status', $request->type);
+        }
+        if ($request->filled('year')) {
+            $combined = $combined->filter(function($item) use ($request) {
+                return $item->created_at && $item->created_at->year == $request->year;
+            });
+        }
+
+        $combined = $combined->sortByDesc('created_at');
+
+        $pdf = Pdf::loadView('admin.reports.pdf.lost-damaged', ['items' => $combined]);
+        return $pdf->download('lost_damaged_' . date('Y-m-d') . '.pdf');
+    }
+
     // ==================== MOST BORROWED EXPORTS (Excel & PDF) ====================
 
-    /**
-     * Export Most Borrowed Books to Excel
-     */
     public function exportMostBorrowedExcel(Request $request)
     {
         $query = Borrowing::select('book_id')
@@ -320,9 +402,6 @@ class ReportController extends Controller
         return Excel::download($export, 'most_borrowed_' . date('Y-m-d') . '.xlsx');
     }
 
-    /**
-     * Export Most Borrowed Books to PDF
-     */
     public function exportMostBorrowedPdf(Request $request)
     {
         $query = Borrowing::select('book_id')
@@ -362,9 +441,46 @@ class ReportController extends Controller
         return Excel::download(new BorrowingsExport('overdue'), 'overdue_loans_' . date('Y-m-d') . '.xlsx');
     }
 
-    public function exportInventoryExcel()
+    /**
+     * Export Inventory Report to Excel with filters.
+     */
+    public function exportInventoryExcel(Request $request)
     {
-        return Excel::download(new InventoryExport, 'inventory_' . date('Y-m-d') . '.xlsx');
+        $query = Book::with('category');
+
+        // ✅ Apply the same filters as inventoryReport
+        if ($request->filled('category')) {
+            $query->where('category_id', $request->category);
+        }
+        if ($request->filled('year')) {
+            $query->whereYear('created_at', $request->year);
+        }
+
+        $books = $query->orderBy('title')->get();
+
+        $export = new class($books) implements \Maatwebsite\Excel\Concerns\FromCollection, \Maatwebsite\Excel\Concerns\WithHeadings {
+            private $books;
+            public function __construct($books) { $this->books = $books; }
+            public function collection() {
+                return $this->books->map(function ($book) {
+                    return [
+                        $book->title,
+                        $book->author,
+                        $book->isbn,
+                        $book->category->name ?? '',
+                        $book->total_copies,
+                        $book->available_copies,
+                        $book->borrowed_copies ?? 0,
+                        $book->lost_damaged_copies ?? 0,
+                    ];
+                });
+            }
+            public function headings(): array {
+                return ['Title', 'Author', 'ISBN', 'Category', 'Total Copies', 'Available', 'Borrowed', 'Lost/Damaged'];
+            }
+        };
+
+        return Excel::download($export, 'inventory_' . date('Y-m-d') . '.xlsx');
     }
 
     // ==================== PDF EXPORTS ====================
@@ -395,9 +511,23 @@ class ReportController extends Controller
         return $pdf->download('overdue_loans_' . date('Y-m-d') . '.pdf');
     }
 
-    public function exportInventoryPdf()
+    /**
+     * Export Inventory Report to PDF with filters.
+     */
+    public function exportInventoryPdf(Request $request)
     {
-        $books = Book::with('category')->get();
+        $query = Book::with('category');
+
+        // ✅ Apply the same filters as inventoryReport
+        if ($request->filled('category')) {
+            $query->where('category_id', $request->category);
+        }
+        if ($request->filled('year')) {
+            $query->whereYear('created_at', $request->year);
+        }
+
+        $books = $query->orderBy('title')->get();
+
         $pdf = Pdf::loadView('admin.reports.pdf.inventory', compact('books'));
         return $pdf->download('inventory_' . date('Y-m-d') . '.pdf');
     }
@@ -495,23 +625,17 @@ class ReportController extends Controller
 
     // ==================== BOOK LIST REPORT (FILTERABLE) ====================
 
-    /**
-     * Show list of books with date filters (day, month, year)
-     */
     public function bookList(Request $request)
     {
         $query = Book::with('category');
 
-        // Filter by day
         if ($request->filled('day')) {
             $query->whereDate('created_at', $request->day);
         }
-        // Filter by month
         if ($request->filled('month')) {
             $query->whereYear('created_at', substr($request->month, 0, 4))
                   ->whereMonth('created_at', substr($request->month, 5, 2));
         }
-        // Filter by year
         if ($request->filled('year')) {
             $query->whereYear('created_at', $request->year);
         }
@@ -521,9 +645,6 @@ class ReportController extends Controller
         return view('admin.reports.books', compact('books'));
     }
 
-    /**
-     * Export filtered book list to Excel
-     */
     public function exportBooksListExcel(Request $request)
     {
         $query = Book::with('category');
@@ -541,7 +662,6 @@ class ReportController extends Controller
 
         $books = $query->orderBy('created_at', 'desc')->get();
 
-        // Use an anonymous export class for simplicity
         $export = new class($books) implements \Maatwebsite\Excel\Concerns\FromCollection, \Maatwebsite\Excel\Concerns\WithHeadings {
             private $books;
             public function __construct($books) { $this->books = $books; }
@@ -565,9 +685,6 @@ class ReportController extends Controller
         return Excel::download($export, 'books_list_' . date('Y-m-d') . '.xlsx');
     }
 
-    /**
-     * Export filtered book list to PDF
-     */
     public function exportBooksListPdf(Request $request)
     {
         $query = Book::with('category');
@@ -588,4 +705,107 @@ class ReportController extends Controller
         $pdf = Pdf::loadView('admin.reports.pdf.books_list', compact('books'));
         return $pdf->download('books_list_' . date('Y-m-d') . '.pdf');
     }
+
+    public function exportBorrowedListPdf(Request $request)
+    {
+        $query = Borrowing::with(['borrower', 'book']);
+
+        if ($request->filled('day')) {
+            $query->whereDate('borrowed_at', $request->day);
+        }
+        if ($request->filled('month')) {
+            $query->whereYear('borrowed_at', substr($request->month, 0, 4))
+                  ->whereMonth('borrowed_at', substr($request->month, 5, 2));
+        }
+        if ($request->filled('year')) {
+            $query->whereYear('borrowed_at', $request->year);
+        }
+        if ($request->filled('status')) {
+            if ($request->status == 'borrowed') {
+                $query->whereNull('returned_at');
+            } elseif ($request->status == 'returned') {
+                $query->whereNotNull('returned_at');
+            }
+        }
+
+        // para sa filter sa loan type
+        if ($request->filled('type')) {
+        $query->where('type', $request->type);
+        }
+
+        $loans = $query->orderBy('borrowed_at', 'desc')->get();
+
+        $loans->each(function ($loan) {
+            $loan->borrower_name = $loan->borrower
+                ? $loan->borrower->first_name . ' ' . $loan->borrower->last_name
+                : '—';
+        });
+
+        $pdf = Pdf::loadView('admin.reports.pdf.borrowed-list', compact('loans'));
+        return $pdf->download('borrowed_list_' . date('Y-m-d') . '.pdf');
+
+
+    }
+
+    /**
+     * Export Borrowed List to Excel with filters.
+     */
+    public function exportBorrowedListExcel(Request $request)
+    {
+    $query = Borrowing::with(['borrower', 'book']);
+
+    if ($request->filled('day')) {
+        $query->whereDate('borrowed_at', $request->day);
+    }
+    if ($request->filled('month')) {
+        $query->whereYear('borrowed_at', substr($request->month, 0, 4))
+              ->whereMonth('borrowed_at', substr($request->month, 5, 2));
+    }
+    if ($request->filled('year')) {
+        $query->whereYear('borrowed_at', $request->year);
+    }
+    if ($request->filled('status')) {
+        if ($request->status == 'borrowed') {
+            $query->whereNull('returned_at');
+        } elseif ($request->status == 'returned') {
+            $query->whereNotNull('returned_at');
+        }
+    }
+    // ✅ Loan type filter
+    if ($request->filled('type')) {
+        $query->where('type', $request->type);
+    }
+
+    $borrowings = $query->orderBy('borrowed_at', 'desc')->get();
+
+    // Add borrower_name attribute
+    $borrowings->each(function ($borrow) {
+        $borrow->borrower_name = $borrow->borrower
+            ? $borrow->borrower->first_name . ' ' . $borrow->borrower->last_name
+            : '—';
+    });
+
+    $export = new class($borrowings) implements \Maatwebsite\Excel\Concerns\FromCollection, \Maatwebsite\Excel\Concerns\WithHeadings {
+        private $data;
+        public function __construct($data) { $this->data = $data; }
+        public function collection() {
+            return $this->data->map(function ($borrow) {
+                return [
+                    $borrow->borrower_name,
+                    $borrow->book->title ?? '—',
+                    $borrow->type === 'borrowed_out' ? 'Home Use' : 'Library Use',
+                    $borrow->borrowed_at ? $borrow->borrowed_at->format('M d, Y') : '—',
+                    $borrow->due_date ? $borrow->due_date->format('M d, Y') : '—',
+                    $borrow->returned_at ? $borrow->returned_at->format('M d, Y') : '—',
+                    $borrow->returned_at ? 'Returned' : ($borrow->due_date && $borrow->due_date->isPast() ? 'Overdue' : 'Borrowed'),
+                ];
+            });
+        }
+        public function headings(): array {
+            return ['Borrower', 'Book Title', 'Loan Type', 'Borrowed Date', 'Due Date', 'Returned Date', 'Status'];
+        }
+    };
+
+    return Excel::download($export, 'borrowed_list_' . date('Y-m-d') . '.xlsx');
+    }   
 }

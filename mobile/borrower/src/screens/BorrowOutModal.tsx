@@ -162,9 +162,9 @@ export default function BorrowOutModal({ visible, bookId, onClose, onSuccess }: 
               <Field label="Email" value={form.email} setter={t => setForm({...form, email: t})} />
               <Field label="Phone / Contact No." value={form.phone} setter={t => setForm({...form, phone: t})} />
               <Field label="Address" value={form.address} setter={t => setForm({...form, address: t})} multiline />
-              <Field label="Capitol Employee" value={form.capitol_employee} setter={t => setForm({...form, capitol_employee: t})} />
-              <Field label="Office / Department" value={form.office} setter={t => setForm({...form, office: t})} />
-              <Field label="Status (Student / Senior Citizen / Reviewee / Other)" value={form.status} setter={t => setForm({...form, status: t})} />
+              <Field label="Capitol Employee/ Guarantor" value={form.capitol_employee} setter={t => setForm({...form, capitol_employee: t})} />
+              <Field label="Office / Department / School" value={form.office} setter={t => setForm({...form, office: t})} />
+              <Field label="Status (Student / Senior Citizen / Researcher / Other)" value={form.status} setter={t => setForm({...form, status: t})} />
 
               <TouchableOpacity
                 style={[styles.submitBtn, submitting && styles.disabled]}

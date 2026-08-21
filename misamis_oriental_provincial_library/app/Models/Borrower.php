@@ -9,30 +9,41 @@ class Borrower extends Model
 {
     use HasFactory;
 
+    // Verification status constants
+    const VERIFICATION_PENDING = 'pending';
+    const VERIFICATION_VERIFIED = 'verified';
+    const VERIFICATION_REJECTED = 'rejected';
+
     protected $fillable = [
-    'user_id',
-    'email',
-    'first_name',
-    'last_name',
-    'middle_name',
-    'phone',
-    'gender',
-    'civil_status',
-    'age',
-    'id_type',
-    'id_number',
-    'country',
-    'province',
-    'city',
-    'barangay',
-    'street',
-    'postal_code',
-    'id_image_path',
-    'profile_image_url',
-    'verification_status',
-    'is_active',
+        'user_id',
+        'email',
+        'first_name',
+        'last_name',
+        'middle_name',
+        'phone',
+        'gender',
+        'civil_status',
+        'age',
+        'id_type',
+        'id_number',
+        'country',
+        'province',
+        'city',
+        'barangay',
+        'street',
+        'postal_code',
+        'id_image_path',
+        'profile_image_url',
+        'verification_status',
+        'is_active',
+        'rejection_field',
+        'rejection_reason',
+        'rejected_at',
     ];
 
+    /**
+     * Get the user associated with the borrower.
+     */
     public function user()
     {
         return $this->belongsTo(User::class);
@@ -68,5 +79,22 @@ class Borrower extends Model
         return $this->borrowings()
             ->whereNull('returned_at')
             ->count();
+    }
+
+    /**
+     * Check if the borrower is verified.
+     */
+    public function isVerified()
+    {
+        return $this->verification_status === self::VERIFICATION_VERIFIED;
+    }
+
+    /**
+     * Check if the borrower can borrow books.
+     * (Verified and active)
+     */
+    public function canBorrow()
+    {
+        return $this->isVerified() && $this->is_active;
     }
 }

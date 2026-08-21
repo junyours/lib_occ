@@ -70,7 +70,7 @@
     </a>
     <div>
         <h1 style="font-family:'DM Serif Display',serif;font-size:1.5rem;color:var(--green-deep);margin:0;line-height:1.2;">
-            Loan History of {{ $borrower->full_name }}
+            Transactions History of {{ $borrower->full_name }}
         </h1>
         <p style="color:var(--muted);font-size:0.82rem;margin-top:3px;">All borrowing records for this borrower.</p>
     </div>
@@ -86,7 +86,7 @@
                 <th>Borrowed Date</th>
                 <th>Due Date / Time</th>
                 <th>Returned Date</th>
-                <th>Loan Type</th>
+                <th>Transaction Type</th>
                 <th>Status</th>
             </tr>
         </thead>

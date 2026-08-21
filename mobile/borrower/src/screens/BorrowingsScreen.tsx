@@ -5,9 +5,9 @@ import {
   ScrollView, Image, RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import api from '../api/client';
+import api from '../api/client';  
 
-const BASE_URL = 'http://10.234.136.48:8000';
+const BASE_URL = 'http://192.168.1.81:8000';
 
 const C = {
   deepGreen:   '#0f4c2a',

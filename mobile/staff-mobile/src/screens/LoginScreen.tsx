@@ -22,7 +22,7 @@ type LoginScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'Login'>;
 };
 
-const BASE_URL = 'http://10.234.136.48:8000';
+const BASE_URL = 'http://192.168.1.81:8000';
 
 export default function LoginScreen({ navigation }: LoginScreenProps) {
   // Main steps

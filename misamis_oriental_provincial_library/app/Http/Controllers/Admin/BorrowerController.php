@@ -15,17 +15,17 @@ class BorrowerController extends Controller
         $type = $request->get('type'); // null, 'verified', 'pending', 'rejected'
         $query = Borrower::with('user');
 
-        // Apply type-based filters
-        if ($type === 'verified') {
-            $query->where('verification_status', 'verified')
+        // Apply type-based filters using constants
+        if ($type === Borrower::VERIFICATION_VERIFIED) {
+            $query->where('verification_status', Borrower::VERIFICATION_VERIFIED)
                   ->where('is_active', true);
-        } elseif ($type === 'pending') {
-            $query->where('verification_status', 'pending');
-        } elseif ($type === 'rejected') {
-            $query->where('verification_status', 'rejected');
+        } elseif ($type === Borrower::VERIFICATION_PENDING) {
+            $query->where('verification_status', Borrower::VERIFICATION_PENDING);
+        } elseif ($type === Borrower::VERIFICATION_REJECTED) {
+            $query->where('verification_status', Borrower::VERIFICATION_REJECTED);
         } else {
             // DEFAULT: verified, active, and have at least one active borrowing (not returned)
-            $query->where('verification_status', 'verified')
+            $query->where('verification_status', Borrower::VERIFICATION_VERIFIED)
                   ->where('is_active', true)
                   ->whereHas('borrowings', function ($q) {
                       $q->whereNull('returned_at');
@@ -57,7 +57,7 @@ class BorrowerController extends Controller
 
         $borrowers = $query->orderBy('created_at', 'desc')->paginate(15);
 
-        // Calculate borrowing stats using borrower_id
+        // Calculate borrowing stats
         foreach ($borrowers as $borrower) {
             $borrower->total_borrowed = Borrowing::where('borrower_id', $borrower->id)
                 ->whereNotNull('returned_at')
@@ -125,7 +125,11 @@ class BorrowerController extends Controller
             'barangay' => 'required|string',
             'street' => 'required|string',
             'postal_code' => 'required|string',
-            'verification_status' => 'required|in:pending,verified,rejected',
+            'verification_status' => 'required|in:' . implode(',', [
+                Borrower::VERIFICATION_PENDING,
+                Borrower::VERIFICATION_VERIFIED,
+                Borrower::VERIFICATION_REJECTED
+            ]),
             'is_active' => 'required|boolean',
         ]);
 
@@ -141,9 +145,9 @@ class BorrowerController extends Controller
             $borrower->user->update(['email' => $request->email]);
         }
 
-        if ($oldStatus !== 'verified' && $newStatus === 'verified') {
+        if ($oldStatus !== Borrower::VERIFICATION_VERIFIED && $newStatus === Borrower::VERIFICATION_VERIFIED) {
             $this->sendVerificationNotification($borrower->user_id, true);
-        } elseif ($oldStatus !== 'rejected' && $newStatus === 'rejected') {
+        } elseif ($oldStatus !== Borrower::VERIFICATION_REJECTED && $newStatus === Borrower::VERIFICATION_REJECTED) {
             $this->sendVerificationNotification($borrower->user_id, false);
         }
 
@@ -167,7 +171,7 @@ class BorrowerController extends Controller
 
     public function verify(Borrower $borrower)
     {
-        $borrower->update(['verification_status' => 'verified']);
+        $borrower->update(['verification_status' => Borrower::VERIFICATION_VERIFIED]);
         $this->sendVerificationNotification($borrower->user_id, true);
         return redirect()->route('admin.borrowers.index')
             ->with('success', 'Borrower verified successfully.');
@@ -175,7 +179,7 @@ class BorrowerController extends Controller
 
     public function reject(Borrower $borrower)
     {
-        $borrower->update(['verification_status' => 'rejected']);
+        $borrower->update(['verification_status' => Borrower::VERIFICATION_REJECTED]);
         $this->sendVerificationNotification($borrower->user_id, false);
         return redirect()->route('admin.borrowers.index')
             ->with('success', 'Borrower rejected.');

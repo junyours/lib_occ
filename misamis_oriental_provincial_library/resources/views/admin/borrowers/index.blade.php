@@ -3,6 +3,7 @@
 @section('content')
 
 <style>
+    /* ── All existing styles remain unchanged ── */
     .staff-card {
         background: #fff;
         border-radius: 18px;
@@ -157,8 +158,11 @@
     .action-btn.deactivate:hover { background: #fee2e2; color: #b91c1c; }
     .action-btn.activate { color: var(--green-mid); }
     .action-btn.activate:hover { background: var(--green-light); color: var(--green-deep); }
+    .action-btn.reject { color: #dc2626; }
+    .action-btn.reject:hover { background: #fee2e2; color: #b91c1c; }
+    .action-btn.approve { color: var(--green-mid); }
+    .action-btn.approve:hover { background: var(--green-light); color: var(--green-deep); }
 
-    /* Modal */
     .modal-overlay {
         position: fixed; inset: 0;
         background: rgba(0,0,0,0.35);
@@ -221,9 +225,59 @@
         font-size: .72rem;
         font-weight: 700;
     }
+
+    .reject-reason-text {
+        font-size: 0.7rem;
+        color: #b91c1c;
+        background: #fee2e2;
+        padding: 4px 8px;
+        border-radius: 4px;
+        margin-top: 4px;
+        border: 1px solid #fecaca;
+        display: inline-block;
+        max-width: 250px;
+    }
 </style>
 
-<div x-data="{ showDeactivateModal: false, borrowerToDeactivate: null }">
+<div
+    x-data="{
+        showDeactivateModal: false,
+        borrowerToDeactivate: null,
+        showRejectModal: false,
+        rejectBorrowerId: null,
+        rejectionField: 'id_image',
+        rejectionReason: '',
+        fields: [
+            { value: 'id_image', label: 'Valid ID Image' },
+            { value: 'id_number', label: 'ID Number' },
+            { value: 'id_type', label: 'ID Type' },
+            { value: 'first_name', label: 'First Name' },
+            { value: 'last_name', label: 'Last Name' },
+            { value: 'email', label: 'Email Address' },
+            { value: 'phone', label: 'Phone Number' },
+            { value: 'address', label: 'Address Details' },
+            { value: 'other', label: 'Other' },
+        ],
+        openRejectModal(id) {
+            this.rejectBorrowerId = id;
+            this.rejectionField = 'id_image';
+            this.rejectionReason = '';
+            this.showRejectModal = true;
+        },
+        submitReject() {
+            if (!this.rejectionReason.trim()) {
+                alert('Please provide a reason for rejection.');
+                return;
+            }
+            const form = document.getElementById('reject-form-' + this.rejectBorrowerId);
+            if (form) {
+                document.getElementById('reject-field-' + this.rejectBorrowerId).value = this.rejectionField;
+                document.getElementById('reject-reason-' + this.rejectBorrowerId).value = this.rejectionReason;
+                form.submit();
+            }
+        }
+    }"
+>
 
     <!-- Page Header -->
     <div class="flex items-center justify-between mb-6">
@@ -308,7 +362,12 @@
                 <tr>
                     <th class="text-left" style="border-radius:18px 0 0 0;">Borrower</th>
                     <th class="text-left">Email</th>
+                    <th class="text-left">Verification</th>
                     <th class="text-left">Status</th>
+                    {{-- Rejection Details column visible only when viewing Rejected Accounts --}}
+                    @if(isset($type) && $type === 'rejected')
+                        <th class="text-left" style="min-width:180px;">Rejection Details</th>
+                    @endif
                     <th class="text-left">Actions</th>
                 </tr>
             </thead>
@@ -323,7 +382,18 @@
                             @endif
                         </span>
                     </td>
-                    <td style="color:var(--muted);">{{ $b->user->email }}</td>
+                    <td style="color:var(--muted);">{{ $b->email ?? 'N/A' }}</td>
+                    <td>
+                        @if($b->verification_status == 'verified')
+                            <span class="badge-active"><i class="fas fa-check-circle"></i> Verified</span>
+                        @elseif($b->verification_status == 'pending')
+                            <span class="badge-pending"><i class="fas fa-clock"></i> Pending</span>
+                        @elseif($b->verification_status == 'rejected')
+                            <span class="badge-rejected"><i class="fas fa-times-circle"></i> Rejected</span>
+                        @else
+                            <span class="badge-inactive">Unknown</span>
+                        @endif
+                    </td>
                     <td>
                         @if($b->is_active)
                             <span class="badge-active"><i class="fas fa-circle" style="font-size:0.45rem;vertical-align:middle;margin-right:4px;"></i>Active</span>
@@ -331,11 +401,42 @@
                             <span class="badge-inactive"><i class="fas fa-circle" style="font-size:0.45rem;vertical-align:middle;margin-right:4px;"></i>Inactive</span>
                         @endif
                     </td>
+                    {{-- Show rejection details only if type is 'rejected' --}}
+                    @if(isset($type) && $type === 'rejected')
+                        <td>
+                            @if($b->verification_status === 'rejected' && $b->rejection_reason)
+                                <div style="font-size:0.75rem; color:#b91c1c; background:#fee2e2; padding:4px 8px; border-radius:4px; border:1px solid #fecaca;">
+                                    <strong>Field:</strong> {{ $b->rejection_field ?? 'N/A' }}<br>
+                                    <strong>Reason:</strong> {{ $b->rejection_reason }}
+                                </div>
+                            @else
+                                <span style="color:var(--muted); font-size:0.75rem;">—</span>
+                            @endif
+                        </td>
+                    @endif
                     <td>
                         <div class="flex items-center gap-1">
                             <a href="{{ route('admin.borrowers.show', $b) }}" class="action-btn view" title="View">
                                 <i class="fas fa-eye"></i>
                             </a>
+
+                            @if($b->verification_status == 'pending')
+                                <form action="{{ route('admin.borrowers.approve', $b) }}" method="POST" class="inline-flex">
+                                    @csrf
+                                    <button type="submit" class="action-btn approve" title="Approve">
+                                        <i class="fas fa-check"></i>
+                                    </button>
+                                </form>
+                                <button type="button" class="action-btn reject" title="Reject" @click="openRejectModal({{ $b->id }})">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                                <form id="reject-form-{{ $b->id }}" method="POST" action="{{ route('admin.borrowers.reject', $b) }}" style="display:none;">
+                                    @csrf
+                                    <input type="hidden" name="field" id="reject-field-{{ $b->id }}" value="">
+                                    <input type="hidden" name="reason" id="reject-reason-{{ $b->id }}" value="">
+                                </form>
+                            @endif
+
                             @if($b->is_active)
                                 <button type="button" class="action-btn deactivate" title="Deactivate"
                                         @click="borrowerToDeactivate = {{ $b->id }}; showDeactivateModal = true">
@@ -359,7 +460,8 @@
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="4" style="text-align:center;padding:48px 20px;">
+                    @php $colspan = (isset($type) && $type === 'rejected') ? 6 : 5; @endphp
+                    <td colspan="{{ $colspan }}" style="text-align:center;padding:48px 20px;">
                         <div style="color:var(--muted);">
                             <i class="fas fa-users" style="font-size:2rem;opacity:.3;display:block;margin-bottom:12px;"></i>
                             <div style="font-weight:600;margin-bottom:4px;color:var(--charcoal);">No borrowers found</div>
@@ -393,6 +495,42 @@
                 <button type="button" class="modal-btn-danger"
                         @click="document.getElementById('deactivate-form-' + borrowerToDeactivate).submit(); showDeactivateModal = false">
                     <i class="fas fa-ban mr-1" style="font-size:0.8rem;"></i> Deactivate
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reject Modal -->
+    <div
+        x-show="showRejectModal"
+        x-cloak
+        style="position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center;"
+        @click.away="showRejectModal = false"
+    >
+        <div style="background: #fff; border-radius: 18px; max-width: 480px; width: 90%; padding: 24px; box-shadow: 0 20px 60px rgba(0,0,0,0.3);">
+            <h3 style="font-size: 1.1rem; font-weight: 800; color: var(--charcoal); margin-bottom: 6px;">Reject Verification</h3>
+            <p style="font-size: .85rem; color: var(--muted); margin-bottom: 16px;">Select the field that needs correction and provide a reason.</p>
+
+            <div style="margin-bottom: 16px;">
+                <label style="display: block; font-size: .8rem; font-weight: 700; color: var(--muted); margin-bottom: 4px;">Rejected Field</label>
+                <select x-model="rejectionField" style="width: 100%; border: 1.5px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: .85rem; background: #fff;">
+                    <template x-for="field in fields" :key="field.value">
+                        <option :value="field.value" x-text="field.label"></option>
+                    </template>
+                </select>
+            </div>
+
+            <div style="margin-bottom: 16px;">
+                <label style="display: block; font-size: .8rem; font-weight: 700; color: var(--muted); margin-bottom: 4px;">Rejection Reason</label>
+                <textarea x-model="rejectionReason" placeholder="Describe the issue with this field..." style="width: 100%; border: 1.5px solid var(--border); border-radius: 12px; padding: 12px; font-size: .85rem; min-height: 80px; resize: vertical; outline: none; font-family: 'DM Sans', sans-serif;" @focus="this.style.borderColor='var(--green-mid)'" @blur="this.style.borderColor='var(--border)'"></textarea>
+            </div>
+
+            <div style="display: flex; gap: 10px; margin-top: 16px; justify-content: flex-end;">
+                <button type="button" @click="showRejectModal = false" style="padding: 9px 18px; border: 1.5px solid var(--border); border-radius: 10px; background: #fff; color: var(--muted); font-weight: 700; font-size: .85rem; cursor: pointer; transition: background .15s;" onmouseover="this.style.background='var(--green-pale)'" onmouseout="this.style.background='#fff'">
+                    Cancel
+                </button>
+                <button type="button" @click="submitReject()" style="padding: 9px 18px; border: none; border-radius: 10px; background: #dc2626; color: #fff; font-weight: 700; font-size: .85rem; cursor: pointer; transition: background .15s;" onmouseover="this.style.background='#b91c1c'" onmouseout="this.style.background='#dc2626'">
+                    Confirm Rejection
                 </button>
             </div>
         </div>

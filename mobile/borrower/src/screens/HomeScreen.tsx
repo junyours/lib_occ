@@ -1,21 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StyleSheet,
-  ActivityIndicator,
-  Image,
-  ScrollView,
-  SafeAreaView,
-  StatusBar,
-  Animated,
-  Alert,
-  Modal,
-  FlatList,
+  View, Text, TextInput, TouchableOpacity, StyleSheet,
+  ActivityIndicator, Image, FlatList, StatusBar, Alert,
+  Modal, ScrollView, Platform, Animated,
 } from 'react-native';
-
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { RootStackParamList } from '../navigation/AppNavigator';
@@ -23,24 +12,24 @@ import api from '../api/client';
 import { Ionicons } from '@expo/vector-icons';
 import BorrowOutModal from './BorrowOutModal';
 
-const BASE_URL = 'http://10.234.136.48:8000';
+const BASE_URL = 'http://192.168.1.81:8000';
 
-// ── Design tokens ──────────────────────────────────────────────
 const C = {
   deepGreen:   '#0f4c2a',
   midGreen:    '#1a7a42',
   brightGreen: '#22c55e',
   lightGreen:  '#dcfce7',
   paleGreen:   '#f0fdf4',
-  cream:       '#fffdf7',
   charcoal:    '#1c2b22',
   muted:       '#5a7265',
   border:      '#c6e8d4',
   white:       '#ffffff',
-  bg:          '#f4fbf6',
+  bg:          '#f6fdf8',
   red:         '#ef4444',
   amber:       '#f59e0b',
 };
+
+const HEADER_HEIGHT_ESTIMATE = 150;
 
 type Book = {
   id: number;
@@ -51,12 +40,10 @@ type Book = {
   category?: { id: number; name: string };
   cover_image: string | null;
   available_copies: number;
+  location?: string;
 };
 
-type Category = {
-  id: number;
-  name: string;
-};
+type Category = { id: number; name: string };
 
 type Notification = {
   id: number;
@@ -65,49 +52,61 @@ type Notification = {
   is_read: boolean;
   created_at: string;
   data?: any;
-  type?: string; // include type for checking
+  type?: string;
 };
+
+type VerificationStatus = 'verified' | 'pending' | 'rejected';
 
 type HomeScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'Main'>;
 };
 
 export default function HomeScreen({ navigation }: HomeScreenProps) {
-  const [books, setBooks] = useState<Book[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
+  const [books, setBooks]                     = useState<Book[]>([]);
+  const [categories, setCategories]           = useState<Category[]>([]);
+  const [loading, setLoading]                 = useState(true);
+  const [search, setSearch]                   = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
-  const [actionLoading, setActionLoading] = useState<{ id: number; type: string } | null>(null);
-  const [userName, setUserName] = useState('User');
+  const [actionLoading, setActionLoading]     = useState<{ id: number; type: string } | null>(null);
+  const [userName, setUserName]               = useState('User');
+  const [verificationStatus, setVerificationStatus] = useState<VerificationStatus>('verified');
+  const [rejectionReason, setRejectionReason] = useState<string | null>(null);
 
-  // ── Borrow-out modal state ────────────────────────────────
+  // ── Stats state ──────────────────────────────────────────────────────
+  const [statsLoading, setStatsLoading] = useState(false);
+  const [topBorrower, setTopBorrower] = useState<{ name: string; count: number } | null>(null);
+  const [topBooks, setTopBooks] = useState<any[]>([]);
+
+  const isVerified = verificationStatus === 'verified';
+  const isPending  = verificationStatus === 'pending';
+  const isRejected = verificationStatus === 'rejected';
+
   const [showBorrowModal, setShowBorrowModal] = useState(false);
-  const [selectedBookId, setSelectedBookId] = useState<number | null>(null);
-
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [selectedBookId, setSelectedBookId]   = useState<number | null>(null);
+  const [notifications, setNotifications]     = useState<Notification[]>([]);
+  const [unreadCount, setUnreadCount]         = useState(0);
   const [showNotifications, setShowNotifications] = useState(false);
   const [loadingNotifications, setLoadingNotifications] = useState(false);
-
   const [selectedNotification, setSelectedNotification] = useState<Notification | null>(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
+  const [savedBooks, setSavedBooks]           = useState<Set<number>>(new Set());
 
+  // ── Header scroll animation ─────────────────────────────────────
   const scrollY = useRef(new Animated.Value(0)).current;
-
-  const headerHeight = scrollY.interpolate({
-    inputRange: [0, 140],
-    outputRange: [220, 85],
+  const [headerHeight, setHeaderHeight] = useState(HEADER_HEIGHT_ESTIMATE);
+  const onHeaderLayout = (e: any) => {
+    const h = e.nativeEvent.layout.height;
+    if (h && Math.abs(h - headerHeight) > 0.5) setHeaderHeight(h);
+  };
+  const clampedScroll = Animated.diffClamp(scrollY, 0, headerHeight);
+  const headerTranslateY = clampedScroll.interpolate({
+    inputRange: [0, headerHeight],
+    outputRange: [0, -headerHeight],
     extrapolate: 'clamp',
   });
-  const headerOpacity = scrollY.interpolate({
-    inputRange: [0, 120],
-    outputRange: [1, 0],
-    extrapolate: 'clamp',
-  });
-  const headerTranslate = scrollY.interpolate({
-    inputRange: [0, 120],
-    outputRange: [0, -35],
+  const headerContentOpacity = clampedScroll.interpolate({
+    inputRange: [0, headerHeight * 0.6, headerHeight],
+    outputRange: [1, 0.3, 0],
     extrapolate: 'clamp',
   });
 
@@ -118,19 +117,16 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
       const res = await api.get('/borrower/notifications');
       setNotifications(res.data);
       setUnreadCount(res.data.filter((n: Notification) => !n.is_read).length);
-    } catch (err) {
-      console.log('Error fetching notifications:', err);
-    } finally {
-      setLoadingNotifications(false);
-    }
+    } catch (err) { console.log('fetchNotifications:', err); }
+    finally { setLoadingNotifications(false); }
   };
 
-  const markAsRead = async (notificationId: number) => {
+  const markAsRead = async (id: number) => {
     try {
-      await api.put(`/borrower/notifications/${notificationId}/read`);
-      setNotifications(prev => prev.map(n => n.id === notificationId ? { ...n, is_read: true } : n));
+      await api.put(`/borrower/notifications/${id}/read`);
+      setNotifications(prev => prev.map(n => n.id === id ? { ...n, is_read: true } : n));
       setUnreadCount(prev => Math.max(0, prev - 1));
-    } catch (err) { console.log('Error marking as read:', err); }
+    } catch (err) { console.log(err); }
   };
 
   const markAllAsRead = async () => {
@@ -138,12 +134,29 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
       await api.put('/borrower/notifications/read-all');
       setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
       setUnreadCount(0);
-    } catch (err) { console.log('Error marking all as read:', err); }
+    } catch (err) { console.log(err); }
+  };
+
+  const fetchStats = async () => {
+    setStatsLoading(true);
+    try {
+      const res = await api.get('/borrower/stats');
+      setTopBorrower(res.data.top_borrower);
+      setTopBooks(res.data.top_books || []);
+    } catch (err) {
+      console.log('fetchStats error:', err);
+    } finally {
+      setStatsLoading(false);
+    }
   };
 
   useEffect(() => {
-    const unsubscribe = navigation.addListener('focus', () => { fetchNotifications(); });
-    return unsubscribe;
+    const unsub = navigation.addListener('focus', () => {
+      fetchNotifications();
+      fetchUser();
+      fetchStats(); // ✅ refresh stats on focus
+    });
+    return unsub;
   }, [navigation]);
 
   useEffect(() => {
@@ -151,9 +164,16 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
     fetchCategories();
     fetchUser();
     fetchNotifications();
+    fetchStats(); // ✅ initial load
   }, []);
 
-  useEffect(() => { fetchBooks(search); }, [selectedCategoryId, search]);
+  useEffect(() => { fetchBooks(); }, [selectedCategoryId]);
+
+  useEffect(() => {
+    if (search === '') return;
+    const timer = setTimeout(() => { fetchBooks(search); }, 400);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const checkAuth = async () => {
     const token = await AsyncStorage.getItem('borrower_token');
@@ -163,9 +183,15 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   const fetchUser = async () => {
     try {
       const res = await api.get('/borrower/profile');
-      const fullName = `${res.data.first_name || ''} ${res.data.last_name || ''}`.trim();
-      setUserName(fullName || 'User');
-    } catch (err) { console.log('Error fetching user profile:', err); }
+      const full = `${res.data.first_name || ''} ${res.data.last_name || ''}`.trim();
+      setUserName(full || 'User');
+      const status: VerificationStatus =
+        res.data.verification_status === 'pending' || res.data.verification_status === 'rejected'
+          ? res.data.verification_status
+          : 'verified';
+      setVerificationStatus(status);
+      setRejectionReason(res.data.rejection_reason || null);
+    } catch (err) { console.log(err); }
   };
 
   const fetchCategories = async () => {
@@ -175,37 +201,110 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
     } catch (err) { console.log(err); }
   };
 
-  const fetchBooks = useCallback(async (query: string = search) => {
+  const searchRef = useRef('');
+  const fetchBooks = useCallback(async (query?: string) => {
     setLoading(true);
     try {
       const params: any = {};
-      if (query) params.search = query;
+      const q = query !== undefined ? query : searchRef.current;
+      if (q) params.search = q;
       if (selectedCategoryId) params.category_id = selectedCategoryId;
       const res = await api.get('/borrower/books', { params });
       setBooks(res.data);
     } catch (err) { console.log(err); }
     finally { setLoading(false); }
-  }, [search, selectedCategoryId]);
+  }, [selectedCategoryId]);
+
+  useEffect(() => { searchRef.current = search; }, [search]);
 
   const handleSearch = () => fetchBooks(search);
-  const handleClearSearch = () => setSearch('');
-
-  // ── Borrow-in (unchanged) ──────────────────────────────────
-  const handleBorrowedIn = async (bookId: number) => {
-    if (actionLoading) return;
-    setActionLoading({ id: bookId, type: 'borrow-in' });
-    try {
-      await api.post('/borrower/borrow-in', { book_id: bookId });
-      Alert.alert('Success', 'Book borrowed (In Library Use).');
-      fetchBooks(search);
-      fetchNotifications();
-    } catch (e: any) {
-      Alert.alert('Error', e.response?.data?.message || 'Failed to borrow.');
-    } finally { setActionLoading(null); }
+  const handleSearchChange = (text: string) => { setSearch(text); };
+  const handleClearSearch = () => {
+    setSearch('');
+    searchRef.current = '';
+    fetchBooks('');
   };
 
-  // ── Borrow-out with confirmation alert + modal ──────────────
+  const toggleSave = (id: number) => {
+    setSavedBooks(prev => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  };
+
+  const goToResubmit = () => {
+    (navigation as any).navigate('Profile', { openResubmit: true });
+  };
+
+  const blockIfRestricted = () => {
+    if (isPending) {
+      Alert.alert(
+        'Verification Pending',
+        "Your account is pending verification by an admin. You can browse the library, but borrowing actions are disabled until your account is verified."
+      );
+      return true;
+    }
+    if (isRejected) {
+      Alert.alert(
+        'Verification Rejected',
+        "Your account's verification was rejected. Borrowing actions are disabled until you resubmit your information and an admin verifies your account. You can do this from your Profile."
+      );
+      return true;
+    }
+    return false;
+  };
+
+  const handleBorrowedIn = (bookId: number) => {
+    if (actionLoading) return;
+    if (blockIfRestricted()) return;
+
+    Alert.alert(
+      'Confirm Borrow‑in',
+      'Do you want to borrow this book for in‑library use only?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Proceed',
+          onPress: async () => {
+            setActionLoading({ id: bookId, type: 'borrow-in' });
+            try {
+              const response = await api.post('/borrower/request-borrow-in', { book_id: bookId });
+              const borrowing = response.data.borrowing;
+              const borrowedBook = books.find(b => b.id === bookId);
+
+              Alert.alert(
+                'Success',
+                'Request submitted. Please locate the book and proceed to staff for confirmation.',
+                [
+                  { text: 'OK', style: 'cancel' },
+                  {
+                    text: 'Locate Book',
+                    onPress: () => {
+                      navigation.navigate('LocateBook', {
+                        borrowingId: borrowing.id,
+                        bookId: bookId,
+                        location: borrowedBook?.location || 'Main Floor',
+                      });
+                    },
+                  },
+                ]
+              );
+              fetchBooks(search);
+              fetchNotifications();
+            } catch (e: any) {
+              Alert.alert('Error', e.response?.data?.message || 'Failed to submit request.');
+            } finally {
+              setActionLoading(null);
+            }
+          },
+        },
+      ]
+    );
+  };
+
   const handleBorrowedOut = (bookId: number) => {
+    if (blockIfRestricted()) return;
     Alert.alert(
       'Borrow Out',
       'Do you want to borrow this book and take home?',
@@ -223,75 +322,92 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   };
 
   // ── Book Card ─────────────────────────────────────────────────
-  const renderBook = ({ item }: { item: Book }) => {
-    const isLoading       = actionLoading?.id === item.id;
-    const isBorrowInLoad  = isLoading && actionLoading?.type === 'borrow-in';
-    const isBorrowOutLoad = isLoading && actionLoading?.type === 'borrow-out';
+  const BookCard = ({ item }: { item: Book }) => {
+    const isLoading      = actionLoading?.id === item.id;
+    const isBorrowInLoad = isLoading && actionLoading?.type === 'borrow-in';
+    const isBorrowOutLoad= isLoading && actionLoading?.type === 'borrow-out';
+    const saved          = savedBooks.has(item.id);
+    const avail          = item.available_copies > 0;
 
     return (
       <TouchableOpacity
         style={s.card}
-        activeOpacity={0.92}
+        activeOpacity={0.93}
         onPress={() => navigation.navigate('BookDetail', { bookId: item.id })}
       >
         <Image
           source={{
             uri: item.cover_image
               ? `${BASE_URL}/storage/${item.cover_image}`
-              : 'https://placehold.co/120x170/dcfce7/0f4c2a?text=No+Cover',
+              : `https://placehold.co/100x150/dcfce7/0f4c2a?text=${encodeURIComponent(item.title[0])}`,
           }}
           style={s.cover}
+          resizeMode="cover"
         />
         <View style={s.info}>
-          <Text style={s.title} numberOfLines={2}>{item.title}</Text>
+          {item.category && <Text style={s.catTag}>{item.category.name}</Text>}
+          <View style={s.titleRow}>
+            <Text style={s.title} numberOfLines={2}>{item.title}</Text>
+            <TouchableOpacity onPress={() => toggleSave(item.id)} style={s.bookmarkBtn}>
+              <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={18} color={saved ? C.midGreen : C.muted} />
+            </TouchableOpacity>
+          </View>
           <Text style={s.author}>by {item.author}</Text>
-
           <View style={s.metaRow}>
-            <View style={s.metaBadge}>
-              <Ionicons name="calendar-outline" size={11} color={C.muted} />
-              <Text style={s.metaText}>{item.year || 'N/A'}</Text>
-            </View>
+            {item.year && (
+              <View style={s.metaPill}>
+                <Ionicons name="calendar-outline" size={10} color={C.muted} />
+                <Text style={s.metaTxt}>{item.year}</Text>
+              </View>
+            )}
             {item.category && (
-              <View style={s.metaBadge}>
-                <Ionicons name="book-outline" size={11} color={C.muted} />
-                <Text numberOfLines={1} style={s.metaText}>{item.category.name}</Text>
+              <View style={s.metaPill}>
+                <Ionicons name="layers-outline" size={10} color={C.muted} />
+                <Text style={s.metaTxt} numberOfLines={1}>{item.category.name}</Text>
               </View>
             )}
           </View>
-
           <Text style={s.desc} numberOfLines={2}>
-            {item.description || 'No description available'}
+            {item.description || 'No description available.'}
           </Text>
-
-          <View style={s.stockRow}>
-            <Ionicons
-              name={item.available_copies > 0 ? 'checkmark-circle' : 'close-circle'}
-              size={14}
-              color={item.available_copies > 0 ? C.brightGreen : C.red}
-            />
-            <Text style={[s.stockText, item.available_copies > 0 ? s.avail : s.unavail]}>
-              {item.available_copies > 0 ? `${item.available_copies} Available` : 'Unavailable'}
+          <View style={s.availRow}>
+            <Ionicons name={avail ? 'checkmark-circle' : 'close-circle'} size={13} color={avail ? C.brightGreen : C.red} />
+            <Text style={[s.availTxt, { color: avail ? C.brightGreen : C.red }]}>
+              {avail ? `${item.available_copies} Available` : 'Unavailable'}
             </Text>
+            {!isVerified && (
+              <View style={[s.pendingPill, isRejected && s.rejectedPill]}>
+                <Ionicons name={isRejected ? 'close-circle-outline' : 'time-outline'} size={10} color={isRejected ? C.red : C.amber} />
+                <Text style={[s.pendingPillTxt, isRejected && s.rejectedPillTxt]}>
+                  {isRejected ? 'Verification rejected' : 'Pending verification'}
+                </Text>
+              </View>
+            )}
           </View>
-
-          <View style={s.actions}>
+          <View style={s.btnRow}>
             <TouchableOpacity
-              style={[s.btnIn, (!item.available_copies || isBorrowInLoad) && s.btnDisabled]}
-              disabled={!item.available_copies || isBorrowInLoad}
+              style={[s.btnIn, (!avail || isBorrowInLoad || !isVerified) && s.btnDis]}
+              disabled={!avail || !!isBorrowInLoad || !isVerified}
               onPress={() => handleBorrowedIn(item.id)}
             >
-              {isBorrowInLoad
-                ? <ActivityIndicator size={12} color="#fff" />
-                : <><Ionicons name="library-outline" size={13} color="#fff" /><Text style={s.btnTxt}>In Library</Text></>}
+              {isBorrowInLoad ? <ActivityIndicator size={12} color="#fff" /> : (
+                <>
+                  <Ionicons name={!isVerified ? 'lock-closed-outline' : 'library-outline'} size={13} color="#fff" />
+                  <Text style={s.btnTxt}>Borrowed-In</Text>
+                </>
+              )}
             </TouchableOpacity>
             <TouchableOpacity
-              style={[s.btnOut, (!item.available_copies || isBorrowOutLoad) && s.btnDisabled]}
-              disabled={!item.available_copies || isBorrowOutLoad}
+              style={[s.btnOut, (!avail || isBorrowOutLoad || !isVerified) && s.btnDis]}
+              disabled={!avail || !!isBorrowOutLoad || !isVerified}
               onPress={() => handleBorrowedOut(item.id)}
             >
-              {isBorrowOutLoad
-                ? <ActivityIndicator size={12} color="#fff" />
-                : <><Ionicons name="home-outline" size={13} color="#fff" /><Text style={s.btnTxt}>Take Home</Text></>}
+              {isBorrowOutLoad ? <ActivityIndicator size={12} color="#fff" /> : (
+                <>
+                  <Ionicons name={!isVerified ? 'lock-closed-outline' : 'home-outline'} size={13} color="#fff" />
+                  <Text style={s.btnTxt}>Borrowed-Out</Text>
+                </>
+              )}
             </TouchableOpacity>
           </View>
         </View>
@@ -299,289 +415,357 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
     );
   };
 
-  // ── Notification Detail Modal (updated with Locate Book button) ──
-  const NotificationDetailModal = () => {
-    if (!selectedNotification) return null;
-    const payload = selectedNotification.data || {};
-    const isApproved = selectedNotification.type === 'borrow_approved';
-
-    return (
-      <Modal
-        visible={showDetailModal}
-        animationType="slide"
-        transparent={false}
-        onRequestClose={() => setShowDetailModal(false)}
-      >
-        <SafeAreaView style={s.modalWrap}>
-          <View style={s.modalHead}>
-            <Text style={s.modalHeadTitle}>Notification Details</Text>
-            <TouchableOpacity onPress={() => setShowDetailModal(false)} style={s.closeBtn}>
-              <Ionicons name="close" size={26} color={C.deepGreen} />
-            </TouchableOpacity>
-          </View>
-          <ScrollView contentContainerStyle={s.detailBody}>
-            <View style={s.detailBanner}>
-              <Ionicons name="notifications" size={22} color={C.midGreen} />
-            </View>
-            <Text style={s.detailTitle}>{selectedNotification.title}</Text>
-            <Text style={s.detailMsg}>{selectedNotification.message}</Text>
-            <View style={s.divider} />
-
-            <View style={s.detailRow}>
-              <Text style={s.detailLabel}>📅 Date</Text>
-              <Text style={s.detailVal}>{new Date(selectedNotification.created_at).toLocaleString()}</Text>
-            </View>
-            {payload.book_title && (
-              <View style={s.detailRow}>
-                <Text style={s.detailLabel}>📖 Book</Text>
-                <Text style={s.detailVal}>{payload.book_title}</Text>
-              </View>
-            )}
-            {payload.due_date && (
-              <View style={s.detailRow}>
-                <Text style={s.detailLabel}>⏰ Due Date</Text>
-                <Text style={s.detailVal}>{new Date(payload.due_date).toLocaleString()}</Text>
-              </View>
-            )}
-            {payload.loan_type && (
-              <View style={s.detailRow}>
-                <Text style={s.detailLabel}>🏷️ Loan Type</Text>
-                <Text style={s.detailVal}>{payload.loan_type === 'borrowed_out' ? 'Take Home' : 'In‑Library'}</Text>
-              </View>
-            )}
-            {payload.status && (
-              <View style={s.detailRow}>
-                <Text style={s.detailLabel}>📌 Status</Text>
-                <Text style={s.detailVal}>{payload.status}</Text>
-              </View>
-            )}
-
-            {/* ✅ If this is a borrow_approved notification, show Locate Book button */}
-            {isApproved && payload.borrowing_id && payload.book_id && (
-              <TouchableOpacity
-                style={[s.viewLoanBtn, { backgroundColor: C.amber, marginTop: 12 }]}
-                onPress={() => {
-                  setShowDetailModal(false);
-                  navigation.navigate('LocateBook', {
-                    borrowingId: payload.borrowing_id,
-                    bookId: payload.book_id,
-                    location: payload.location || 'Main Floor',
-                  });
-                }}
-              >
-                <Ionicons name="map-outline" size={18} color="#fff" />
-                <Text style={[s.viewLoanTxt, { color: '#fff' }]}>Locate Book on Floor</Text>
-              </TouchableOpacity>
-            )}
-
-            {/* Existing Loan Detail button */}
-            {payload.loan_id && (
-              <TouchableOpacity
-                style={s.viewLoanBtn}
-                onPress={() => {
-                  setShowDetailModal(false);
-                  (navigation as any).navigate('LoanDetail', { loanId: payload.loan_id });
-                }}
-              >
-                <Ionicons name="document-text-outline" size={16} color="#fff" />
-                <Text style={s.viewLoanTxt}>View Full Loan Details</Text>
-              </TouchableOpacity>
-            )}
-          </ScrollView>
-        </SafeAreaView>
-      </Modal>
-    );
-  };
-
-  // ── Notifications Modal ───────────────────────────────────────
-  const NotificationsModal = () => (
-    <Modal
-      visible={showNotifications}
-      animationType="slide"
-      transparent={false}
-      onRequestClose={() => setShowNotifications(false)}
-    >
-      <SafeAreaView style={s.modalWrap}>
-        <View style={s.modalHead}>
-          <Text style={s.modalHeadTitle}>Notifications</Text>
-          <TouchableOpacity onPress={() => setShowNotifications(false)} style={s.closeBtn}>
-            <Ionicons name="close" size={26} color={C.deepGreen} />
-          </TouchableOpacity>
-        </View>
-
-        {/* Greeting */}
-        <View style={s.greetBanner}>
-          <View style={s.greetIcon}>
-            <Ionicons name="person-circle-outline" size={32} color={C.midGreen} />
-          </View>
-          <View>
-            <Text style={s.greetName}>Hello, {userName}!</Text>
-            <Text style={s.greetSub}>Here are your latest updates</Text>
-          </View>
-        </View>
-
-        {unreadCount > 0 && (
-          <TouchableOpacity style={s.markAllBtn} onPress={markAllAsRead}>
-            <Ionicons name="checkmark-done-outline" size={15} color={C.midGreen} />
-            <Text style={s.markAllTxt}>Mark all as read</Text>
-          </TouchableOpacity>
-        )}
-
-        {loadingNotifications
-          ? <ActivityIndicator size="large" color={C.midGreen} style={{ marginTop: 50 }} />
-          : notifications.length === 0
-            ? (
-              <View style={s.emptyNotif}>
-                <Ionicons name="notifications-off-outline" size={52} color={C.border} />
-                <Text style={s.emptyNotifTxt}>No notifications yet</Text>
-              </View>
-            )
-            : (
-              <FlatList
-                data={notifications}
-                keyExtractor={item => item.id.toString()}
-                contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}
-                renderItem={({ item }) => (
-                  <View style={[s.notifItem, !item.is_read && s.notifUnread]}>
-                    <View style={[s.notifDot, item.is_read && s.notifDotRead]} />
-                    <View style={s.notifIconWrap}>
-                      <Ionicons
-                        name={item.is_read ? 'mail-open-outline' : 'mail-outline'}
-                        size={20}
-                        color={item.is_read ? C.muted : C.midGreen}
-                      />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={s.notifTitle}>{item.title}</Text>
-                      <Text style={s.notifMsg} numberOfLines={2}>{item.message}</Text>
-                      <Text style={s.notifDate}>{new Date(item.created_at).toLocaleString()}</Text>
-                      <TouchableOpacity
-                        style={s.viewDetailsBtn}
-                        onPress={() => {
-                          markAsRead(item.id);
-                          setSelectedNotification(item);
-                          setShowDetailModal(true);
-                        }}
-                      >
-                        <Text style={s.viewDetailsTxt}>View Details →</Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                )}
-              />
-            )}
-      </SafeAreaView>
-    </Modal>
-  );
-
   // ── Main render ───────────────────────────────────────────────
   return (
-    <SafeAreaView style={s.safe}>
+    <SafeAreaView style={s.safe} edges={['top']}>
       <StatusBar barStyle="light-content" backgroundColor={C.deepGreen} />
 
-      {/* Animated Header */}
-      <Animated.View style={[s.header, { height: headerHeight }]}>
-        <Animated.View style={{ opacity: headerOpacity, transform: [{ translateY: headerTranslate }] }}>
-          <View style={s.libraryRow}>
-            <Image
-              source={{ uri: `${BASE_URL}/storage/images/lib.png` }}
-              style={s.libraryLogo}
-            />
-            <Text style={s.libraryName}>Misamis Oriental Provincial Library</Text>
-          </View>
-          <View style={s.welcomeRow}>
-            <Text style={s.welcome} numberOfLines={1}>Welcome back, {userName}!</Text>
-            <TouchableOpacity style={s.notifBtn} onPress={() => setShowNotifications(true)}>
+      <Animated.View
+        onLayout={onHeaderLayout}
+        style={[s.header, { transform: [{ translateY: headerTranslateY }] }]}
+      >
+        <Animated.View style={{ opacity: headerContentOpacity }}>
+          <View style={s.headerTop}>
+            <View style={s.brandRow}>
+              <Image source={{ uri: `${BASE_URL}/storage/images/lib.png` }} style={s.logo} />
+              <View>
+                <Text style={s.libName}>Misamis Oriental</Text>
+                <Text style={s.libSub}>Provincial Library</Text>
+              </View>
+            </View>
+            <TouchableOpacity style={s.bellBtn} onPress={() => setShowNotifications(true)}>
               <Ionicons name="notifications-outline" size={22} color="#fff" />
               {unreadCount > 0 && (
-                <View style={s.badge}>
-                  <Text style={s.badgeTxt}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
+                <View style={s.bellBadge}>
+                  <Text style={s.bellBadgeTxt}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
                 </View>
               )}
             </TouchableOpacity>
           </View>
-          <Text style={s.headerTitle}>Browse Library Books</Text>
+          <Text style={s.welcomeTxt}>Welcome back, {userName}! 👋</Text>
+          <Text style={s.headerHeadline}>Browse Library Books</Text>
           <Text style={s.headerSub}>Discover your next favourite read</Text>
+          <View style={s.headerDecor} pointerEvents="none">
+            <Ionicons name="leaf-outline" size={80} color="rgba(255,255,255,0.06)" />
+          </View>
         </Animated.View>
       </Animated.View>
 
-      {/* Book List */}
       <Animated.FlatList
         data={books}
         keyExtractor={item => item.id.toString()}
-        renderItem={renderBook}
+        renderItem={({ item }) => <BookCard item={item} />}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={s.list}
+        contentContainerStyle={[s.list, { paddingTop: headerHeight + 16 }]}
+        onScroll={Animated.event(
+          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+          { useNativeDriver: false }
+        )}
+        scrollEventThrottle={16}
         ListHeaderComponent={
-          <>
-            {/* Search */}
-            <View style={s.searchBox}>
-              <Ionicons name="search-outline" size={19} color={C.muted} />
+          <View>
+            {/* Verification banner */}
+            {!isVerified && (
+              <View style={[s.pendingBanner, isRejected && s.rejectedBanner]}>
+                <Ionicons name={isRejected ? 'close-circle-outline' : 'time-outline'} size={16} color={isRejected ? C.red : C.amber} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[s.pendingBannerTxt, isRejected && s.rejectedBannerTxt]}>
+                    {isRejected
+                      ? `Your account verification was rejected${rejectionReason ? `: ${rejectionReason}` : '.'} You can browse freely, but borrowing is disabled until you resubmit and get verified.`
+                      : 'Your account is pending verification. You can browse freely, but borrowing is disabled until an admin verifies your account.'}
+                  </Text>
+                  {isRejected && (
+                    <TouchableOpacity style={s.resubmitBannerBtn} onPress={goToResubmit}>
+                      <Ionicons name="refresh-circle-outline" size={13} color="#fff" />
+                      <Text style={s.resubmitBannerBtnTxt}>Resubmit Verification</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </View>
+            )}
+
+            {/* Search bar */}
+            <View style={s.searchBar}>
+              <Ionicons name="search-outline" size={18} color={C.muted} />
               <TextInput
-                placeholder="Search books..."
+                style={s.searchInput}
+                placeholder="Search books by title, author, or keyword..."
                 placeholderTextColor={C.muted}
                 value={search}
-                onChangeText={setSearch}
+                onChangeText={handleSearchChange}
                 onSubmitEditing={handleSearch}
-                style={s.searchInput}
                 returnKeyType="search"
               />
               {search !== '' && (
-                <TouchableOpacity onPress={handleClearSearch} activeOpacity={0.7}>
-                  <Ionicons name="close-circle" size={20} color={C.red} />
+                <TouchableOpacity onPress={handleClearSearch}>
+                  <Ionicons name="close-circle" size={18} color={C.red} />
                 </TouchableOpacity>
               )}
+              <TouchableOpacity style={s.filterBtn} onPress={handleSearch}>
+                <Ionicons name="options-outline" size={18} color={C.deepGreen} />
+              </TouchableOpacity>
             </View>
 
             {/* Category chips */}
-            <View style={{ marginTop: 14, marginBottom: 8 }}>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingRight: 8 }}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={s.chipsRow}
+              style={{ marginBottom: 12 }}
+            >
+              <TouchableOpacity
+                style={[s.chip, !selectedCategoryId && s.chipActive]}
+                onPress={() => setSelectedCategoryId(null)}
+              >
+                <Text style={[s.chipTxt, !selectedCategoryId && s.chipTxtActive]}>All</Text>
+              </TouchableOpacity>
+              {categories.map(cat => (
                 <TouchableOpacity
-                  style={[s.chip, !selectedCategoryId && s.chipActive]}
-                  onPress={() => setSelectedCategoryId(null)}
+                  key={cat.id}
+                  style={[s.chip, selectedCategoryId === cat.id && s.chipActive]}
+                  onPress={() => setSelectedCategoryId(cat.id)}
                 >
-                  <Text style={[s.chipTxt, !selectedCategoryId && s.chipTxtActive]}>All</Text>
+                  <Text style={[s.chipTxt, selectedCategoryId === cat.id && s.chipTxtActive]} numberOfLines={1}>
+                    {cat.name}
+                  </Text>
                 </TouchableOpacity>
-                {categories.map(cat => (
-                  <TouchableOpacity
-                    key={cat.id}
-                    style={[s.chip, selectedCategoryId === cat.id && s.chipActive]}
-                    onPress={() => setSelectedCategoryId(cat.id)}
-                  >
-                    <Text numberOfLines={1} style={[s.chipTxt, selectedCategoryId === cat.id && s.chipTxtActive]}>
-                      {cat.name}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            </View>
-          </>
+              ))}
+            </ScrollView>
+
+            {/* ── STATS SECTION ── */}
+            {!loading && (
+              <View style={s.statsContainer}>
+                {/* Top Borrower */}
+                {topBorrower && (
+                  <View style={s.topBorrowerCard}>
+                    <View style={s.topBorrowerHeader}>
+                      <Ionicons name="trophy" size={16} color={C.amber} />
+                      <Text style={s.topBorrowerTitle}>🏆 Most Active Borrower</Text>
+                    </View>
+                    <Text style={s.topBorrowerName}>{topBorrower.name}</Text>
+                    <Text style={s.topBorrowerCount}>{topBorrower.count} books borrowed</Text>
+                  </View>
+                )}
+
+                {/* Top 5 Most Borrowed Books */}
+                {topBooks.length > 0 && (
+                  <View style={s.topBooksContainer}>
+                    <View style={s.topBooksHeader}>
+                      <Ionicons name="trending-up" size={16} color={C.midGreen} />
+                      <Text style={s.topBooksTitle}>📚 Most Borrowed Books</Text>
+                    </View>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.topBooksScroll}>
+                      {topBooks.map((book, index) => (
+                        <TouchableOpacity
+                          key={book.id}
+                          style={s.topBookItem}
+                          onPress={() => navigation.navigate('BookDetail', { bookId: book.id })}
+                        >
+                          <View style={s.topBookRank}>
+                            <Text style={s.topBookRankTxt}>#{index + 1}</Text>
+                          </View>
+                          <Image
+                            source={{
+                              uri: book.cover_image
+                                ? `${BASE_URL}/storage/${book.cover_image}`
+                                : `https://placehold.co/80x100/dcfce7/0f4c2a?text=${encodeURIComponent(book.title[0])}`,
+                            }}
+                            style={s.topBookCover}
+                            resizeMode="cover"
+                          />
+                          <Text style={s.topBookTitle} numberOfLines={2}>{book.title}</Text>
+                          <Text style={s.topBookBorrowCount}>{book.borrow_count} borrows</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </ScrollView>
+                  </View>
+                )}
+              </View>
+            )}
+          </View>
         }
         ListEmptyComponent={
           !loading ? (
             <View style={s.empty}>
-              <Ionicons name="book-outline" size={56} color={C.border} />
+              <Ionicons name="book-outline" size={52} color={C.border} />
               <Text style={s.emptyTitle}>No books found</Text>
               <Text style={s.emptyTxt}>{search ? 'Try a different search term' : 'Try another category'}</Text>
             </View>
           ) : null
         }
-        ListFooterComponent={loading ? <ActivityIndicator size="large" color={C.midGreen} style={{ paddingVertical: 40 }} /> : null}
-        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: false })}
-        scrollEventThrottle={16}
+        ListFooterComponent={
+          loading ? <ActivityIndicator size="large" color={C.midGreen} style={{ paddingVertical: 40 }} /> : null
+        }
       />
 
-      <NotificationsModal />
-      <NotificationDetailModal />
+      {/* ── Notifications Modal ── */}
+      <Modal visible={showNotifications} animationType="slide" transparent={false} onRequestClose={() => setShowNotifications(false)}>
+        <SafeAreaView style={s.modalWrap} edges={['top','bottom']}>
+          <View style={s.modalHead}>
+            <Text style={s.modalHeadTitle}>Notifications</Text>
+            <TouchableOpacity onPress={() => setShowNotifications(false)} style={s.closeBtn}>
+              <Ionicons name="close" size={22} color={C.deepGreen} />
+            </TouchableOpacity>
+          </View>
 
-      {/* Borrow-out modal */}
+          <View style={s.greetBanner}>
+            <View style={s.greetAvatarWrap}>
+              <Ionicons name="person-circle-outline" size={30} color={C.midGreen} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={s.greetName}>Hello, {userName}!</Text>
+              <Text style={s.greetSub}>Your latest updates</Text>
+            </View>
+            {unreadCount > 0 && (
+              <TouchableOpacity style={s.markAllBtn} onPress={markAllAsRead}>
+                <Ionicons name="checkmark-done-outline" size={13} color={C.midGreen} />
+                <Text style={s.markAllTxt}>Mark all read</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {loadingNotifications ? (
+            <ActivityIndicator size="large" color={C.midGreen} style={{ marginTop: 40 }} />
+          ) : notifications.length === 0 ? (
+            <View style={s.emptyNotif}>
+              <Ionicons name="notifications-off-outline" size={48} color={C.border} />
+              <Text style={s.emptyNotifTxt}>No notifications yet</Text>
+            </View>
+          ) : (
+            <FlatList
+              data={notifications}
+              keyExtractor={item => item.id.toString()}
+              contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 30 }}
+              renderItem={({ item }) => (
+                <View style={[s.notifItem, !item.is_read && s.notifUnread]}>
+                  <View style={[s.notifDot, item.is_read && { backgroundColor: 'transparent' }]} />
+                  <View style={s.notifIconWrap}>
+                    <Ionicons name={item.is_read ? 'mail-open-outline' : 'mail-outline'} size={18} color={item.is_read ? C.muted : C.midGreen} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.notifTitle}>{item.title}</Text>
+                    <Text style={s.notifMsg} numberOfLines={2}>{item.message}</Text>
+                    <Text style={s.notifDate}>{new Date(item.created_at).toLocaleString()}</Text>
+                    <TouchableOpacity
+                      style={s.viewDetailsBtn}
+                      onPress={() => {
+                        markAsRead(item.id);
+                        setSelectedNotification(item);
+                        setShowNotifications(false);
+                        setTimeout(() => setShowDetailModal(true), 350);
+                      }}
+                    >
+                      <Text style={s.viewDetailsTxt}>View Details →</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
+            />
+          )}
+        </SafeAreaView>
+      </Modal>
+
+      {/* ── Notification Detail Modal ── */}
+      <Modal visible={showDetailModal} animationType="slide" transparent={false} onRequestClose={() => setShowDetailModal(false)}>
+        <SafeAreaView style={s.modalWrap} edges={['top','bottom']}>
+          <View style={s.modalHead}>
+            <Text style={s.modalHeadTitle}>Notification Details</Text>
+            <TouchableOpacity onPress={() => setShowDetailModal(false)} style={s.closeBtn}>
+              <Ionicons name="close" size={22} color={C.deepGreen} />
+            </TouchableOpacity>
+          </View>
+          {selectedNotification && (() => {
+            const payload = selectedNotification.data || {};
+            const isApproved = selectedNotification.type === 'borrow_approved';
+            return (
+              <ScrollView contentContainerStyle={{ padding: 20 }}>
+                <View style={s.detailIcon}>
+                  <Ionicons name="notifications" size={24} color={C.midGreen} />
+                </View>
+                <Text style={s.detailTitle}>{selectedNotification.title}</Text>
+                <Text style={s.detailMsg}>{selectedNotification.message}</Text>
+                <View style={s.divider} />
+
+                <View style={s.detailRow}>
+                  <Text style={s.detailLbl}>📅 Date</Text>
+                  <Text style={s.detailVal}>{new Date(selectedNotification.created_at).toLocaleString()}</Text>
+                </View>
+                {payload.book_title && (
+                  <View style={s.detailRow}>
+                    <Text style={s.detailLbl}>📖 Book</Text>
+                    <Text style={s.detailVal}>{payload.book_title}</Text>
+                  </View>
+                )}
+                {payload.due_date && (
+                  <View style={s.detailRow}>
+                    <Text style={s.detailLbl}>⏰ Due Date</Text>
+                    <Text style={s.detailVal}>{new Date(payload.due_date).toLocaleString()}</Text>
+                  </View>
+                )}
+                {payload.loan_type && (
+                  <View style={s.detailRow}>
+                    <Text style={s.detailLbl}>🏷️ Loan Type</Text>
+                    <Text style={s.detailVal}>{payload.loan_type === 'borrowed_out' ? 'Take Home' : 'In-Library'}</Text>
+                  </View>
+                )}
+                {payload.status && (
+                  <View style={s.detailRow}>
+                    <Text style={s.detailLbl}>📌 Status</Text>
+                    <Text style={s.detailVal}>{payload.status}</Text>
+                  </View>
+                )}
+
+                {isApproved && payload.borrowing_id && payload.book_id && (
+                  <TouchableOpacity
+                    style={[s.actionBtn, { backgroundColor: C.amber, marginTop: 12 }]}
+                    onPress={() => {
+                      setShowDetailModal(false);
+                      navigation.navigate('LocateBook', {
+                        borrowingId: payload.borrowing_id,
+                        bookId: payload.book_id,
+                        location: payload.location || 'Main Floor',
+                      });
+                    }}
+                  >
+                    <Ionicons name="map-outline" size={17} color="#fff" />
+                    <Text style={s.actionBtnTxt}>Locate Book on Floor</Text>
+                  </TouchableOpacity>
+                )}
+                {payload.loan_id && (
+                  <TouchableOpacity
+                    style={[s.actionBtn, { backgroundColor: C.deepGreen, marginTop: 10 }]}
+                    onPress={() => {
+                      setShowDetailModal(false);
+                      (navigation as any).navigate('LoanDetail', { loanId: payload.loan_id });
+                    }}
+                  >
+                    <Ionicons name="document-text-outline" size={17} color="#fff" />
+                    <Text style={s.actionBtnTxt}>View Loan Details</Text>
+                  </TouchableOpacity>
+                )}
+
+                {payload.rejection_field && (
+                  <TouchableOpacity
+                    style={[s.actionBtn, { backgroundColor: C.amber, marginTop: 12 }]}
+                    onPress={() => {
+                      setShowDetailModal(false);
+                      goToResubmit();
+                    }}
+                  >
+                    <Ionicons name="refresh-circle" size={17} color="#fff" />
+                    <Text style={s.actionBtnTxt}>Resubmit Verification</Text>
+                  </TouchableOpacity>
+                )}
+              </ScrollView>
+            );
+          })()}
+        </SafeAreaView>
+      </Modal>
+
       <BorrowOutModal
         visible={showBorrowModal}
         bookId={selectedBookId!}
-        onClose={() => {
-          setShowBorrowModal(false);
-          setSelectedBookId(null);
-        }}
+        onClose={() => { setShowBorrowModal(false); setSelectedBookId(null); }}
         onSuccess={() => {
           setShowBorrowModal(false);
           setSelectedBookId(null);
@@ -593,196 +777,282 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   );
 }
 
-// ── Styles ────────────────────────────────────────────────────────────────────
+// ── Styles ────────────────────────────────────────────────────────
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: C.bg },
 
-  // Header
   header: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 10,
     backgroundColor: C.deepGreen,
-    paddingTop: 18,
-    paddingHorizontal: 20,
-    borderBottomLeftRadius: 32,
-    borderBottomRightRadius: 32,
+    paddingHorizontal: 18,
+    paddingTop: 12,
+    paddingBottom: 22,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
     overflow: 'hidden',
-    marginBottom: 4,
   },
-  libraryRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
-  libraryLogo: {
-    width: 40, height: 40, borderRadius: 10,
-    backgroundColor: C.lightGreen,
-    borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.25)',
+  headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
+  brandRow:  { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  logo: {
+    width: 42, height: 42, borderRadius: 21,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.3)',
   },
-  libraryName: {
-    flex: 1, fontSize: 14, fontWeight: '700', color: '#e8f5ee',
-    paddingLeft: 12,
+  libName: { fontSize: 13, fontWeight: '800', color: '#fff', lineHeight: 17 },
+  libSub:  { fontSize: 10, color: 'rgba(255,255,255,0.55)', fontWeight: '500' },
+  bellBtn: {
+    width: 40, height: 40, borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    alignItems: 'center', justifyContent: 'center',
+    position: 'relative',
   },
-  welcomeRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 },
-  welcome: { color: '#fff', fontSize: 17, fontWeight: '600', flex: 1, paddingRight: 12 },
-  notifBtn: {
-    width: 40, height: 40, justifyContent: 'center', alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 10, position: 'relative',
+  bellBadge: {
+    position: 'absolute', top: 6, right: 6,
+    width: 16, height: 16, borderRadius: 8,
+    backgroundColor: C.red,
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1.5, borderColor: C.deepGreen,
   },
-  badge: {
-    position: 'absolute', top: 5, right: 5,
-    backgroundColor: C.red, borderRadius: 10,
-    minWidth: 18, height: 18,
-    justifyContent: 'center', alignItems: 'center',
-    paddingHorizontal: 3, borderWidth: 1.5, borderColor: C.deepGreen,
-  },
-  badgeTxt: { color: '#fff', fontSize: 9, fontWeight: '800' },
-  headerTitle: { color: '#e8f5ee', fontSize: 21, fontWeight: '800', textAlign: 'center', marginTop: 4 },
-  headerSub:   { color: 'rgba(255,255,255,0.6)', fontSize: 13, textAlign: 'center', marginTop: 3 },
+  bellBadgeTxt: { fontSize: 8, color: '#fff', fontWeight: '800' },
+  welcomeTxt:     { fontSize: 13, color: 'rgba(255,255,255,0.7)', fontWeight: '500', marginBottom: 4 },
+  headerHeadline: { fontSize: 22, fontWeight: '800', color: '#fff', marginBottom: 3 },
+  headerSub:      { fontSize: 12, color: 'rgba(255,255,255,0.55)' },
+  headerDecor: { position: 'absolute', right: -10, bottom: -10 },
 
-  // List
-  list: { paddingHorizontal: 16, paddingBottom: 120 },
+  list: { paddingHorizontal: 16, paddingBottom: 100, paddingTop: 16 },
 
-  // Search
-  searchBox: {
+  searchBar: {
     flexDirection: 'row', alignItems: 'center',
     backgroundColor: C.white,
-    height: 52, borderRadius: 16,
-    paddingHorizontal: 16, marginTop: 14,
+    borderRadius: 14, paddingHorizontal: 14, height: 50,
     borderWidth: 1.5, borderColor: C.border,
-    shadowColor: C.deepGreen, shadowOpacity: 0.06, shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 }, elevation: 3,
+    marginBottom: 14,
+    shadowColor: C.deepGreen, shadowOpacity: 0.05,
+    shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2,
+    gap: 8,
   },
-  searchInput: { flex: 1, marginLeft: 10, fontSize: 14, color: C.charcoal },
+  searchInput: { flex: 1, fontSize: 13, color: C.charcoal },
+  filterBtn: {
+    width: 32, height: 32, borderRadius: 9,
+    backgroundColor: C.lightGreen, alignItems: 'center', justifyContent: 'center',
+  },
 
-  // Category chips
+  chipsRow: { paddingRight: 8, gap: 8 },
   chip: {
-    backgroundColor: C.lightGreen,
-    paddingHorizontal: 16, paddingVertical: 9,
-    borderRadius: 99, marginRight: 8,
-    minWidth: 60, alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: C.border,
+    paddingHorizontal: 16, paddingVertical: 8,
+    borderRadius: 99, backgroundColor: C.white,
+    borderWidth: 1.5, borderColor: C.border,
   },
-  chipActive: { backgroundColor: C.deepGreen, borderColor: C.deepGreen },
-  chipTxt:    { fontSize: 12, fontWeight: '700', color: C.midGreen },
+  chipActive:    { backgroundColor: C.deepGreen, borderColor: C.deepGreen },
+  chipTxt:       { fontSize: 12, fontWeight: '700', color: C.muted },
   chipTxtActive: { color: '#fff' },
 
-  // Book card
   card: {
-    flexDirection: 'row', backgroundColor: C.white,
-    borderRadius: 20, padding: 14, marginBottom: 16,
+    flexDirection: 'row',
+    backgroundColor: C.white,
+    borderRadius: 18,
+    padding: 14,
+    marginBottom: 14,
     borderWidth: 1, borderColor: C.border,
-    shadowColor: C.deepGreen, shadowOpacity: 0.07,
-    shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 4,
+    shadowColor: C.deepGreen, shadowOpacity: 0.06,
+    shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3,
   },
-  cover: { width: 98, height: 140, borderRadius: 14, backgroundColor: C.lightGreen },
-  info:  { flex: 1, marginLeft: 14 },
-  title: { fontSize: 16, fontWeight: '800', color: C.charcoal, lineHeight: 22 },
-  author:{ marginTop: 3, color: C.muted, fontSize: 12, marginBottom: 8 },
-  metaRow:  { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 },
-  metaBadge:{
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: C.paleGreen,
-    borderRadius: 99, paddingHorizontal: 9, paddingVertical: 5,
-    marginRight: 6, marginBottom: 6, maxWidth: 120,
+  cover: { width: 96, height: 138, borderRadius: 12, backgroundColor: C.lightGreen },
+  info: { flex: 1, marginLeft: 12 },
+
+  catTag: {
+    fontSize: 10, fontWeight: '700', color: C.midGreen,
+    textTransform: 'uppercase', letterSpacing: 0.5,
+    marginBottom: 4,
+  },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginBottom: 3 },
+  title: { flex: 1, fontSize: 15, fontWeight: '800', color: C.charcoal, lineHeight: 21 },
+  bookmarkBtn: { padding: 2, marginTop: 2 },
+  author: { fontSize: 12, color: C.muted, marginBottom: 8, fontWeight: '500' },
+
+  metaRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginBottom: 8 },
+  metaPill: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: C.paleGreen, borderRadius: 99,
+    paddingHorizontal: 8, paddingVertical: 4,
     borderWidth: 1, borderColor: C.border,
   },
-  metaText:  { marginLeft: 4, fontSize: 10, color: C.muted, fontWeight: '600' },
-  desc:      { color: C.muted, fontSize: 11, lineHeight: 16, marginBottom: 8 },
-  stockRow:  { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
-  stockText: { marginLeft: 5, fontSize: 11, fontWeight: '700' },
-  avail:     { color: C.brightGreen },
-  unavail:   { color: C.red },
-  actions:   { flexDirection: 'row', gap: 8 },
+  metaTxt: { fontSize: 10, color: C.muted, fontWeight: '600' },
+
+  desc: { fontSize: 11, color: C.muted, lineHeight: 16, marginBottom: 8 },
+
+  availRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 10, flexWrap: 'wrap' },
+  availTxt: { fontSize: 11, fontWeight: '700' },
+  pendingPill: {
+    flexDirection: 'row', alignItems: 'center', gap: 3,
+    backgroundColor: '#fffbeb', borderRadius: 99,
+    paddingHorizontal: 7, paddingVertical: 2,
+    borderWidth: 1, borderColor: '#fde68a',
+    marginLeft: 4,
+  },
+  pendingPillTxt: { fontSize: 9.5, color: '#92400e', fontWeight: '700' },
+  rejectedPill: { backgroundColor: '#fef2f2', borderColor: '#fecaca' },
+  rejectedPillTxt: { color: '#991b1b' },
+
+  pendingBanner: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 8,
+    backgroundColor: '#fffbeb', borderRadius: 12,
+    borderWidth: 1, borderColor: '#fde68a',
+    padding: 12, marginBottom: 12,
+  },
+  pendingBannerTxt: { flex: 1, fontSize: 12, color: '#92400e', lineHeight: 17, fontWeight: '500' },
+  rejectedBanner: { backgroundColor: '#fef2f2', borderColor: '#fecaca' },
+  rejectedBannerTxt: { color: '#991b1b' },
+  resubmitBannerBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5,
+    backgroundColor: C.red, borderRadius: 9,
+    paddingHorizontal: 12, paddingVertical: 8,
+    marginTop: 9, alignSelf: 'flex-start',
+  },
+  resubmitBannerBtnTxt: { color: '#fff', fontSize: 12, fontWeight: '700' },
+
+  btnRow: { flexDirection: 'row', gap: 8 },
   btnIn: {
-    flex: 1, backgroundColor: C.midGreen, height: 40, borderRadius: 12,
-    alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 5,
+    flex: 1, height: 38, borderRadius: 10,
+    backgroundColor: C.deepGreen,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5,
   },
   btnOut: {
-    flex: 1, backgroundColor: C.amber, height: 40, borderRadius: 12,
-    alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 5,
+    flex: 1, height: 38, borderRadius: 10,
+    backgroundColor: C.deepGreen,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5,
   },
-  btnDisabled: { opacity: 0.45 },
-  btnTxt: { color: '#fff', fontSize: 11, fontWeight: '700' },
+  btnDis:  { opacity: 0.38 },
+  btnTxt:  { color: '#fff', fontSize: 11, fontWeight: '700' },
 
-  // Empty state
-  empty:      { alignItems: 'center', justifyContent: 'center', paddingVertical: 60 },
-  emptyTitle: { fontSize: 18, fontWeight: '700', color: C.charcoal, marginTop: 14 },
-  emptyTxt:   { color: C.muted, marginTop: 5, fontSize: 13 },
+  empty:      { alignItems: 'center', paddingVertical: 60 },
+  emptyTitle: { fontSize: 17, fontWeight: '700', color: C.charcoal, marginTop: 14 },
+  emptyTxt:   { fontSize: 13, color: C.muted, marginTop: 5 },
 
-  // Shared modal wrapper
   modalWrap: { flex: 1, backgroundColor: C.white },
   modalHead: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: 20, paddingTop: 16, paddingBottom: 14,
+    paddingHorizontal: 18, paddingVertical: 14,
     borderBottomWidth: 1, borderBottomColor: C.border,
   },
-  modalHeadTitle: { fontSize: 20, fontWeight: '800', color: C.deepGreen },
+  modalHeadTitle: { fontSize: 18, fontWeight: '800', color: C.deepGreen },
   closeBtn: {
-    width: 34, height: 34, borderRadius: 8,
+    width: 32, height: 32, borderRadius: 9,
     backgroundColor: C.paleGreen, alignItems: 'center', justifyContent: 'center',
   },
 
-  // Notifications modal
   greetBanner: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    backgroundColor: C.paleGreen, borderWidth: 1, borderColor: C.border,
-    margin: 16, borderRadius: 16, padding: 14,
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    backgroundColor: C.paleGreen, margin: 14, borderRadius: 14,
+    padding: 12, borderWidth: 1, borderColor: C.border,
   },
-  greetIcon: {
-    width: 46, height: 46, borderRadius: 23,
+  greetAvatarWrap: {
+    width: 44, height: 44, borderRadius: 22,
     backgroundColor: C.lightGreen, alignItems: 'center', justifyContent: 'center',
   },
-  greetName: { fontSize: 17, fontWeight: '800', color: C.deepGreen },
-  greetSub:  { fontSize: 12, color: C.muted, marginTop: 2 },
+  greetName:   { fontSize: 15, fontWeight: '800', color: C.deepGreen },
+  greetSub:    { fontSize: 11, color: C.muted, marginTop: 1 },
   markAllBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    alignSelf: 'flex-end', marginRight: 20, marginBottom: 10,
-    backgroundColor: C.lightGreen, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 7,
+    marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: C.lightGreen, borderRadius: 8,
+    paddingHorizontal: 10, paddingVertical: 6,
   },
-  markAllTxt: { color: C.midGreen, fontSize: 12, fontWeight: '700' },
-  emptyNotif: { alignItems: 'center', justifyContent: 'center', marginTop: 80 },
-  emptyNotifTxt: { marginTop: 12, fontSize: 15, color: C.muted },
+  markAllTxt: { fontSize: 11, fontWeight: '700', color: C.midGreen },
+
+  emptyNotif:    { alignItems: 'center', marginTop: 80 },
+  emptyNotifTxt: { fontSize: 14, color: C.muted, marginTop: 10 },
+
   notifItem: {
     flexDirection: 'row', alignItems: 'flex-start',
-    paddingVertical: 14, paddingHorizontal: 4,
+    paddingVertical: 12, paddingHorizontal: 2,
     borderBottomWidth: 1, borderBottomColor: C.paleGreen,
-    position: 'relative',
   },
-  notifUnread: { backgroundColor: '#f0fdf4' },
-  notifDot: {
-    width: 7, height: 7, borderRadius: 4,
-    backgroundColor: C.brightGreen, marginTop: 6, marginRight: 6, flexShrink: 0,
-  },
-  notifDotRead: { backgroundColor: 'transparent' },
+  notifUnread: { backgroundColor: '#f0fdf4', borderRadius: 10 },
+  notifDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.brightGreen, marginTop: 7, marginRight: 6, flexShrink: 0 },
   notifIconWrap: {
-    width: 36, height: 36, borderRadius: 10,
+    width: 34, height: 34, borderRadius: 9,
     backgroundColor: C.paleGreen, alignItems: 'center', justifyContent: 'center',
-    marginRight: 12, flexShrink: 0,
+    marginRight: 10, flexShrink: 0,
   },
-  notifTitle: { fontSize: 14, fontWeight: '700', color: C.charcoal },
-  notifMsg:   { fontSize: 12, color: C.muted, marginTop: 2, lineHeight: 17 },
-  notifDate:  { fontSize: 10, color: C.border, marginTop: 4 },
+  notifTitle: { fontSize: 13, fontWeight: '700', color: C.charcoal },
+  notifMsg:   { fontSize: 12, color: C.muted, marginTop: 2, lineHeight: 16 },
+  notifDate:  { fontSize: 10, color: '#aaa', marginTop: 4 },
   viewDetailsBtn: {
-    marginTop: 8, alignSelf: 'flex-start',
+    marginTop: 7, alignSelf: 'flex-start',
     backgroundColor: C.lightGreen, borderRadius: 7,
     paddingHorizontal: 10, paddingVertical: 5,
   },
-  viewDetailsTxt: { color: C.midGreen, fontSize: 11, fontWeight: '700' },
+  viewDetailsTxt: { fontSize: 11, fontWeight: '700', color: C.midGreen },
 
-  // Detail modal
-  detailBody:   { padding: 20 },
-  detailBanner: {
-    width: 52, height: 52, borderRadius: 14,
+  detailIcon: {
+    width: 50, height: 50, borderRadius: 14,
     backgroundColor: C.lightGreen, alignItems: 'center', justifyContent: 'center',
     marginBottom: 14,
   },
-  detailTitle: { fontSize: 19, fontWeight: '800', color: C.charcoal, marginBottom: 6 },
-  detailMsg:   { fontSize: 14, color: C.muted, lineHeight: 21, marginBottom: 16 },
-  divider:     { height: 1, backgroundColor: C.border, marginBottom: 16 },
+  detailTitle: { fontSize: 18, fontWeight: '800', color: C.charcoal, marginBottom: 6 },
+  detailMsg:   { fontSize: 13, color: C.muted, lineHeight: 20, marginBottom: 16 },
+  divider:     { height: 1, backgroundColor: C.border, marginBottom: 14 },
   detailRow: {
     backgroundColor: C.paleGreen, borderRadius: 10,
-    padding: 12, marginBottom: 10, borderWidth: 1, borderColor: C.border,
+    padding: 11, marginBottom: 8,
+    borderWidth: 1, borderColor: C.border,
   },
-  detailLabel: { fontSize: 11, fontWeight: '700', color: C.muted, marginBottom: 3, textTransform: 'uppercase', letterSpacing: 0.5 },
-  detailVal:   { fontSize: 14, color: C.charcoal, fontWeight: '600' },
-  viewLoanBtn: {
+  detailLbl: { fontSize: 10, fontWeight: '700', color: C.muted, marginBottom: 3, textTransform: 'uppercase', letterSpacing: 0.4 },
+  detailVal: { fontSize: 13, color: C.charcoal, fontWeight: '600' },
+  actionBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    backgroundColor: C.deepGreen, padding: 14, borderRadius: 14, marginTop: 20,
+    padding: 13, borderRadius: 13,
   },
-  viewLoanTxt: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  actionBtnTxt: { color: '#fff', fontSize: 14, fontWeight: '700' },
+
+  // ── Stats styles ──────────────────────────────────────────────
+  statsContainer: { marginTop: 8, marginBottom: 12 },
+  topBorrowerCard: {
+    backgroundColor: '#fff',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: C.border,
+    shadowColor: C.deepGreen,
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  topBorrowerHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 },
+  topBorrowerTitle: { fontSize: 12, fontWeight: '700', color: C.muted },
+  topBorrowerName: { fontSize: 16, fontWeight: '800', color: C.charcoal },
+  topBorrowerCount: { fontSize: 12, color: C.muted, marginTop: 2 },
+  topBooksContainer: {
+    backgroundColor: '#fff',
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: C.border,
+    shadowColor: C.deepGreen,
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  topBooksHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 },
+  topBooksTitle: { fontSize: 12, fontWeight: '700', color: C.muted },
+  topBooksScroll: { flexDirection: 'row' },
+  topBookItem: { width: 80, marginRight: 12, alignItems: 'center' },
+  topBookRank: {
+    backgroundColor: C.paleGreen,
+    borderRadius: 99,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    marginBottom: 4,
+  },
+  topBookRankTxt: { fontSize: 9, fontWeight: '700', color: C.midGreen },
+  topBookCover: { width: 60, height: 80, borderRadius: 8, backgroundColor: C.lightGreen, marginBottom: 4 },
+  topBookTitle: { fontSize: 10, fontWeight: '600', color: C.charcoal, textAlign: 'center', marginBottom: 2 },
+  topBookBorrowCount: { fontSize: 9, color: C.muted, textAlign: 'center' },
 });

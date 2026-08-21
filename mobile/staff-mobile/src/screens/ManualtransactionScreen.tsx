@@ -247,7 +247,7 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
 
   // Loan / Book (step 5 or 4)
   const [dueDate,   setDueDate]   = useState(computeDueDate('borrowed_out'));
-  const [notes,     setNotes]     = useState('');
+  
 
   const [allBooks,      setAllBooks]      = useState<Book[]>([]);
   const [booksLoading,  setBooksLoading]  = useState(false);
@@ -365,7 +365,6 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
     setCountry(''); setProvince('');
     setAddress('');
     setCapitolEmployee(''); setOffice(''); setStatus('');
-    setLoanType('borrowed_out'); setNotes('');
     clearBook();
     setErrors({});
   };
@@ -410,7 +409,6 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
     } else if (currentLabel === 'Book & Loan') {
       if (!bookId)            e.bookId     = 'Please select a book';
       if (!copyId)            e.copyId     = 'No available copy found for this book';
-      if (!notes.trim())      e.notes      = 'Notes are required';
     }
 
     setErrors(e);
@@ -458,7 +456,6 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
       copy_id: copyId,
       type: loanType,
       due_date: dueDate,
-      notes,
     };
 
     try {
@@ -654,12 +651,12 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
             </View>
             <View style={{ flex: 1 }}>
               <Field label="Country" required error={errors.country}>
-                <TInput value={country} onChangeText={setCountry} placeholder="Philippines" icon="globe-outline" />
+                <TInput value={country} onChangeText={setCountry} placeholder="e.g. Philippines" icon="globe-outline" />
               </Field>
             </View>
           </View>
           <Field label="Province" required error={errors.province}>
-            <TInput value={province} onChangeText={setProvince} placeholder="Misamis Oriental" icon="location-outline" />
+            <TInput value={province} onChangeText={setProvince} placeholder="e.g. Misamis Oriental" icon="location-outline" />
           </Field>
         </>
       );
@@ -683,8 +680,8 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
             <TInput value={email} onChangeText={setEmail} placeholder="Email" icon="mail-outline" keyboardType="email-address" />
           </Field>
           {/* ✅ Status moved up */}
-          <Field label="Status (Student / Senior Citizen / Reviewee / Other)">
-            <TInput value={status} onChangeText={setStatus} placeholder="Student / Senior Citizen / Reviewee / Other" icon="person-outline" />
+          <Field label="Status (Student / Senior Citizen / Researcher / Other)">
+            <TInput value={status} onChangeText={setStatus} placeholder="" icon="person-outline" />
           </Field>
           <Field label="Address">
             <TInput
@@ -696,11 +693,11 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
               numberOfLines={3}
             />
           </Field>
-          <Field label="Capitol Employee">
-            <TInput value={capitolEmployee} onChangeText={setCapitolEmployee} placeholder="Yes / No" icon="business-outline" />
+          <Field label="Capitol Employee / Guarantor">
+            <TInput value={capitolEmployee} onChangeText={setCapitolEmployee} placeholder="" icon="business-outline" />
           </Field>
-          <Field label="Office / Department / School">
-            <TInput value={office} onChangeText={setOffice} placeholder="Office / Department / School" icon="business-outline" />
+          <Field label="Office / Department / School / Other">
+            <TInput value={office} onChangeText={setOffice} placeholder="" icon="business-outline" />
           </Field>
           {/* ✅ Phone moved down */}
           <Field label="Phone / Contact No.">
@@ -886,20 +883,7 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
             <Text style={s.hint}>Calculated automatically. Adjust at the counter if needed.</Text>
           </Field>
 
-          <Field label="Notes" required error={errors.notes}>
-            <View style={[s.inputWrap, { alignItems: 'flex-start', paddingTop: 10, minHeight: 80 }]}>
-              <Ionicons name="document-text-outline" size={15} color={C.muted} style={{ marginTop: 2 }} />
-              <TextInput
-                style={[s.input, { textAlignVertical: 'top' }]}
-                value={notes}
-                onChangeText={setNotes}
-                placeholder="Enter any notes (condition, purpose, etc.)"
-                placeholderTextColor={C.muted}
-                multiline
-                numberOfLines={3}
-              />
-            </View>
-          </Field>
+          
         </>
       );
     }

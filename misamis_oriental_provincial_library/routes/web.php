@@ -6,7 +6,7 @@ use App\Http\Controllers\Auth\OtpController;
 use App\Models\AdminNotification;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Admin\CategoryController;
-
+use App\Http\Controllers\Admin\ReportController;
 /*
 |--------------------------------------------------------------------------
 | Web Routes
@@ -126,12 +126,15 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::get('/most-borrowed', [App\Http\Controllers\Admin\ReportController::class, 'mostBorrowed'])->name('most-borrowed');
     Route::get('/most-borrowed/excel', [ReportController::class, 'exportMostBorrowedExcel'])->name('most-borrowed.excel');
     Route::get('/most-borrowed/pdf', [ReportController::class, 'exportMostBorrowedPdf'])->name('most-borrowed.pdf');
-
+    
     Route::get('/borrowed-list', [App\Http\Controllers\Admin\ReportController::class, 'borrowedList'])->name('borrowed-list');
     Route::get('/borrowed-list/excel', [ReportController::class, 'exportBorrowedListExcel'])->name('borrowed-list.excel');
     Route::get('/borrowed-list/pdf', [ReportController::class, 'exportBorrowedListPdf'])->name('borrowed-list.pdf');
     Route::get('/overdue', [App\Http\Controllers\Admin\ReportController::class, 'overdue'])->name('overdue');
     Route::get('/lost-damaged', [App\Http\Controllers\Admin\ReportController::class, 'lostDamaged'])->name('lost-damaged');
+
+    Route::get('/lost-damaged/excel', [App\Http\Controllers\Admin\ReportController::class, 'exportLostDamagedExcel'])->name('lost-damaged.excel');
+    Route::get('/lost-damaged/pdf', [App\Http\Controllers\Admin\ReportController::class, 'exportLostDamagedPdf'])->name('lost-damaged.pdf');
 
     // ================= EXPORT REPORTS =================
     Route::get('/books/excel', [App\Http\Controllers\Admin\ReportController::class, 'exportBooksExcel'])->name('books.excel');

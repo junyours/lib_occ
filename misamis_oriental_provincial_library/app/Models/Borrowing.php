@@ -94,8 +94,14 @@ class Borrowing extends Model
     public function markAsBorrowed()
     {
         $this->status = self::STATUS_BORROWED;
-        $this->borrowed_at = now('Asia/Manila');
-        $this->due_date = now('Asia/Manila')->addDays(5)->setTime(16, 0, 0);
+
+        // If borrowed_at is not set, set it now
+        if (!$this->borrowed_at) {
+            $this->borrowed_at = now('Asia/Manila');
+        }
+
+        // Calculate due date based on loan type
+        $this->due_date = self::calculateDueDate($this->type, $this->borrowed_at);
     }
 
     public function markAsReturned()

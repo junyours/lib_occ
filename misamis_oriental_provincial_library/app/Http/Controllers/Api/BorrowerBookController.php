@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Book;
+use App\Models\Borrower; // ✅ Added
 use App\Models\Category;
 use Illuminate\Http\Request;
 
@@ -53,5 +54,36 @@ class BorrowerBookController extends Controller
     {
         $categories = Category::orderBy('name')->get(['id', 'name']);
         return response()->json($categories);
+    }
+
+    // ✅ GET DASHBOARD STATS (top borrower + top borrowed books)
+    public function stats()
+    {
+        // Top 1 most active borrower (highest total borrowings)
+        $topBorrower = Borrower::withCount('borrowings')
+            ->orderBy('borrowings_count', 'desc')
+            ->first();
+
+        // Top 5 most borrowed books
+        $topBooks = Book::withCount('borrowings')
+            ->orderBy('borrowings_count', 'desc')
+            ->limit(5)
+            ->get();
+
+        return response()->json([
+            'top_borrower' => $topBorrower ? [
+                'name'  => $topBorrower->full_name,
+                'count' => $topBorrower->borrowings_count,
+            ] : null,
+            'top_books' => $topBooks->map(function ($book) {
+                return [
+                    'id'            => $book->id,
+                    'title'         => $book->title,
+                    'author'        => $book->author,
+                    'cover_image'   => $book->cover_image,
+                    'borrow_count'  => $book->borrowings_count,
+                ];
+            }),
+        ]);
     }
 }

@@ -11,26 +11,43 @@ use Illuminate\Support\Facades\Log;
 
 class BorrowerProfileController extends Controller
 {
-    public function show()
+   public function show()
     {
         $borrower = auth()->user()->borrower;
-        $user = auth()->user();
+        if (!$borrower) {
+            return response()->json(['message' => 'Borrower profile not found'], 404);
+        }
 
         return response()->json([
-            'first_name' => $borrower->first_name,
-            'last_name' => $borrower->last_name,
-            'middle_name' => $borrower->middle_name,
-            'email' => $user->email,
-            'phone' => $borrower->phone,
-            'street' => $borrower->street,
-            'barangay' => $borrower->barangay,
-            'city' => $borrower->city,
-            'postal_code' => $borrower->postal_code,
+            'id'                  => $borrower->id,
+            'first_name'          => $borrower->first_name,
+            'last_name'           => $borrower->last_name,
+            'middle_name'         => $borrower->middle_name,
+            'email'               => $borrower->email ?? auth()->user()->email,
+            'phone'               => $borrower->phone,
+            'gender'              => $borrower->gender,
+            'civil_status'        => $borrower->civil_status,
+            'age'                 => $borrower->age,
+            'id_type'             => $borrower->id_type,
+            'id_number'           => $borrower->id_number,
+            'id_image_path'       => $borrower->id_image_path,
+            'country'             => $borrower->country,
+            'province'            => $borrower->province,
+            'city'                => $borrower->city,
+            'barangay'            => $borrower->barangay,
+            'street'              => $borrower->street,
+            'postal_code'         => $borrower->postal_code,
+            'profile_image_url'   => $borrower->profile_image_url,
             'verification_status' => $borrower->verification_status,
-            'profile_image_url' => $borrower->profile_image_url,
+            'is_active'           => $borrower->is_active,
+            'rejection_field'     => $borrower->rejection_field,
+            'rejection_reason'    => $borrower->rejection_reason,
+            'created_at'          => $borrower->created_at,
+            'active_loans'        => $borrower->borrowings()->whereNull('returned_at')->count(),
+            'total_borrowed'      => $borrower->borrowings()->count(),
+            'overdue_loans'       => $borrower->borrowings()->whereNull('returned_at')->where('due_date', '<', now())->count(),
         ]);
     }
-
     public function update(Request $request)
     {
         $borrower = auth()->user()->borrower;

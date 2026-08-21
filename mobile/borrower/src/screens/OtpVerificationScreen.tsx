@@ -16,7 +16,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { RootStackParamList } from '../navigation/types';
 import api from '../api/client';
 
-const BASE_URL = 'http://10.234.136.48:8000';
+const BASE_URL = 'http://192.168.1.81:8000';
 
 type OtpVerificationProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'OtpVerification'>;
@@ -44,22 +44,28 @@ export default function OtpVerificationScreen({ navigation, route }: OtpVerifica
 
       const { token, borrower } = response.data;
 
-      // 🔍 DEBUG LOGS
-      console.log('OTP VERIFIED - TOKEN:', token);
-      console.log('BORROWER:', borrower);
-
       // 💾 STORE USING ASYNC STORAGE
+      // borrower.verification_status is the source of truth other screens
+      // (HomeScreen, BookDetailScreen) read to decide whether borrowing
+      // actions should be enabled or shown as view-only/pending.
       await AsyncStorage.setItem('borrower_token', token);
       await AsyncStorage.setItem('borrower_data', JSON.stringify(borrower));
 
-      console.log('TOKEN SAVED IN ASYNCSTORAGE');
+      const isPending = borrower?.verification_status === 'pending';
 
-      // 🚀 GO TO MAIN APP
-      navigation.replace('Main');
-
+      // Everyone gets into the app regardless of status — pending accounts
+      // just get view-only access until an admin verifies them. Let the
+      // person know that up front instead of silently limiting them later.
+      if (isPending) {
+        Alert.alert(
+          'Account Pending Verification',
+          "You're in! Your account is still pending verification by an admin, so for now you can browse the library, but Borrow In / Borrow Out will stay disabled until your account is verified.",
+          [{ text: 'Got it', onPress: () => navigation.replace('Main') }]
+        );
+      } else {
+        navigation.replace('Main');
+      }
     } catch (error: any) {
-      console.log('OTP VERIFY ERROR:', error.response?.data || error.message);
-
       Alert.alert(
         'Error',
         error.response?.data?.message || 'Invalid or expired OTP'
@@ -75,7 +81,6 @@ export default function OtpVerificationScreen({ navigation, route }: OtpVerifica
       await api.post('/borrower/send-otp', { email });
       Alert.alert('Success', 'OTP resent successfully');
     } catch (error: any) {
-      console.log('RESEND OTP ERROR:', error.response?.data || error.message);
       Alert.alert('Error', 'Failed to resend OTP');
     } finally {
       setLoading(false);

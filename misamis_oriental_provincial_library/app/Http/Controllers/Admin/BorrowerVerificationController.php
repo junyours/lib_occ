@@ -39,28 +39,45 @@ class BorrowerVerificationController extends Controller
             ->with('success', 'Borrower approved successfully.');
     }
 
-    public function reject(Borrower $borrower)
+    /**
+ * Reject a borrower verification with a specific field and reason.
+ */
+    public function reject(Request $request, Borrower $borrower)
     {
-        $borrower->update([
-            'verification_status' => 'rejected',
-            'is_active' => false,
+        $request->validate([
+            'field'  => 'required|string|max:255',
+            'reason' => 'required|string|max:500',
         ]);
 
+        $borrower->update([
+            'verification_status' => 'rejected',
+            'is_active'           => true,
+            'rejection_field'     => $request->field,
+            'rejection_reason'    => $request->reason,
+            'rejected_at'         => now(),
+        ]);
+
+        // Mark admin notifications as read
         AdminNotification::where('notifiable_type', 'App\\Models\\Borrower')
             ->where('notifiable_id', $borrower->id)
             ->where('type', 'borrower_registration')
             ->update(['is_read' => true, 'read_at' => now()]);
 
+        // Notify borrower with field and reason
         Notification::create([
             'type'    => 'verification',
             'title'   => 'Account Rejected',
-            'message' => 'Your library account application has been rejected. Please contact the library for more information.',
+            'message' => "Your {$request->field} was rejected. Reason: {$request->reason}",
             'user_id' => $borrower->user_id,
             'is_read' => false,
+            'data'    => [
+                'rejection_field'  => $request->field,
+                'rejection_reason' => $request->reason,
+            ],
         ]);
 
         return redirect()->route('admin.borrowers.index')
-            ->with('success', 'Borrower rejected.');
+            ->with('success', "Borrower rejected. Field: {$request->field} – Reason: {$request->reason}");
     }
 
     // ==================== NEW: Borrow-out request approval/rejection ====================

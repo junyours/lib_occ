@@ -33,10 +33,7 @@
     .alert-error ul { margin:0; padding-left:18px; }
     .alert-error li { margin-bottom:2px; }
     .req { color:#dc2626; }
-    .staff-badge {
-        display:inline-flex; align-items:center; gap:6px;
-        padding:4px 12px; border-radius:99px; font-size:.72rem; font-weight:700;
-    }
+    .staff-badge { display:inline-flex; align-items:center; gap:6px; padding:4px 12px; border-radius:99px; font-size:.72rem; font-weight:700; }
     .badge-active   { background:var(--green-light); color:var(--green-mid); border:1px solid var(--border); }
     .badge-inactive { background:#fef2f2; color:#dc2626; border:1px solid #fecaca; }
     @media(max-width:640px){ .f-grid-2{grid-template-columns:1fr;} .f-span-2{grid-column:span 1;} }
@@ -79,11 +76,12 @@
         </div>
     @endif
 
-    <form action="{{ route('admin.staff.update', $staff) }}" method="POST">
+    {{-- ── MAIN EDIT FORM ── --}}
+    <form action="{{ route('admin.staff.update', $staff) }}" method="POST" id="edit-staff-form">
         @csrf
         @method('PUT')
 
-        {{-- ── Account Details ── --}}
+        {{-- Account Details --}}
         <div class="section-divider"><span>Account Details</span></div>
         <div class="f-grid-2">
 
@@ -113,7 +111,7 @@
 
         </div>
 
-        {{-- ── Staff Details ── --}}
+        {{-- Staff Details --}}
         <div class="section-divider"><span>Staff Details</span></div>
         <div class="f-grid-2">
 
@@ -135,21 +133,16 @@
 
         </div>
 
-        {{-- ── Actions ── --}}
+        {{-- Actions row --}}
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;
                     margin-top:10px;padding-top:20px;border-top:1px solid var(--border);">
 
-            {{-- Deactivate (left side) --}}
+            {{-- Deactivate placeholder (button submits the separate form below) --}}
             <div>
                 @if($staff->is_active)
-                    <form action="{{ route('admin.staff.destroy', $staff) }}" method="POST"
-                          onsubmit="return confirm('Are you sure you want to deactivate {{ $staff->user->name }}?')">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" class="btn-danger">
-                            <i class="fas fa-ban" style="font-size:.82rem;"></i> Deactivate
-                        </button>
-                    </form>
+                    <button type="button" class="btn-danger" onclick="submitDeactivate()">
+                        <i class="fas fa-ban" style="font-size:.82rem;"></i> Deactivate
+                    </button>
                 @else
                     <span style="font-size:.8rem;color:var(--muted);display:flex;align-items:center;gap:6px;">
                         <i class="fas fa-ban" style="color:#fca5a5;"></i> This account is inactive
@@ -157,7 +150,7 @@
                 @endif
             </div>
 
-            {{-- Cancel + Save (right side) --}}
+            {{-- Cancel + Save --}}
             <div style="display:flex;gap:10px;">
                 <a href="{{ route('admin.staff.index') }}" class="btn-ghost">Cancel</a>
                 <button type="submit" class="btn-primary">
@@ -168,6 +161,27 @@
         </div>
 
     </form>
+    {{-- END MAIN FORM --}}
+
 </div>
+
+{{-- ── DEACTIVATE FORM — outside the card and the edit form so it never interferes ── --}}
+@if($staff->is_active)
+<form id="deactivate-form"
+      action="{{ route('admin.staff.destroy', $staff) }}"
+      method="POST"
+      style="display:none;">
+    @csrf
+    @method('DELETE')
+</form>
+@endif
+
+<script>
+function submitDeactivate() {
+    if (confirm('Are you sure you want to deactivate {{ addslashes($staff->user->name) }}?')) {
+        document.getElementById('deactivate-form').submit();
+    }
+}
+</script>
 
 @endsection

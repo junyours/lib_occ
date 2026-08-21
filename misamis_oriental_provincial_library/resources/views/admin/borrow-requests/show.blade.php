@@ -67,9 +67,9 @@
                             'street'           => 'Street',
                             'postal_code'      => 'Postal Code',
                             'address'          => 'Address',
-                            'capitol_employee' => 'Capitol Employee',
-                            'office'           => 'Office / Department',
-                            'status'           => 'Status',
+                            'capitol_employee' => 'Capitol Employee / Guarantor',
+                            'office'           => 'Office / Department / School',
+                            'status'           => 'Status (Student / Senior Citizen / Researcher / Other)',
                             'notes'            => 'Notes',
                         ];
                     @endphp

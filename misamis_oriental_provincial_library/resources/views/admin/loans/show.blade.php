@@ -17,7 +17,7 @@
     </div>
 
     <div class="bg-white rounded-2xl shadow-sm p-6">
-        <h3 class="text-lg font-semibold border-b pb-2 mb-4">Loan Information</h3>
+        <h3 class="text-lg font-semibold border-b pb-2 mb-4">Transaction Information</h3>
         <div class="space-y-2">
             <p><strong>Borrowed Date:</strong> {{ $loan->borrowed_at ? $loan->borrowed_at->format('F d, Y H:i') : '—' }}</p>
             <p><strong>Due Date:</strong>
@@ -30,7 +30,7 @@
                 @endif
             </p>
             <p><strong>Returned Date:</strong> {{ $loan->returned_at ? $loan->returned_at->format('F d, Y H:i') : '—' }}</p>
-            <p><strong>Type:</strong>
+            <p><strong> Transaction Type:</strong>
                 @if(($loan->type ?? '') === 'borrowed_in')
                     <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">In‑Library</span>
                 @elseif(($loan->type ?? '') === 'borrowed_out')

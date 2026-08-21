@@ -1,77 +1,150 @@
 @extends('layouts.admin')
 
 @section('content')
-<div class="container mx-auto">
-    <!-- Filter Form -->
-    <div class="bg-white rounded-2xl shadow-sm p-4 mb-6">
-        <form method="GET" action="{{ route('admin.reports.lost-damaged') }}" class="flex flex-wrap gap-4 items-end">
+<div class="container mx-auto" style="font-family: 'DM Sans', sans-serif;">
+
+    <!-- Page header -->
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom: 20px;">
+        <div>
+            <h1 style="font-size:1.35rem; font-weight:800; color: var(--green-deep); margin:0;">Lost &amp; Damaged Books</h1>
+            <p style="font-size:.85rem; color: var(--muted); margin-top:2px;">Books reported lost or damaged across the library</p>
+        </div>
+    </div>
+
+    <!-- Stat cards -->
+    <div style="display:flex; gap:14px; margin-bottom: 20px; flex-wrap:wrap;">
+        <div style="flex:1; min-width:150px; background:#fff; border:1px solid var(--border); border-radius:16px; padding:16px 18px;">
+            <div style="font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--muted);">Records Shown</div>
+            <div style="font-size:1.25rem; font-weight:800; color:var(--green-deep); margin-top:3px;">{{ $lostDamagedBooks->total() }}</div>
+        </div>
+        <div style="flex:1; min-width:150px; background:#fff; border:1px solid var(--border); border-radius:16px; padding:16px 18px;">
+            <div style="font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--muted);">On This Page</div>
+            <div style="font-size:1.25rem; font-weight:800; color:var(--green-deep); margin-top:3px;">{{ $lostDamagedBooks->count() }}</div>
+        </div>
+        @if($lostDamagedBooks->currentPage() === 1 && $lostDamagedBooks->isNotEmpty())
+        <div style="flex:2; min-width:220px; background:#fff; border:1px solid var(--border); border-radius:16px; padding:16px 18px;">
+            <div style="font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--muted);">⚠️ Latest Report</div>
+            <div style="font-size:1rem; font-weight:800; color:var(--green-deep); margin-top:3px; line-height:1.3;">{{ $lostDamagedBooks->first()->book->title ?? '—' }}</div>
+        </div>
+        @endif
+    </div>
+    <p style="font-size:.72rem; color:var(--muted); margin:-12px 0 18px;">
+        <i class="fas fa-circle-info" style="margin-right:4px;"></i>
+        "On This Page" reflects only the rows currently shown for the selected filters.
+    </p>
+
+    <!-- Filter form -->
+    <div style="background:#fff; border:1px solid var(--border); border-radius:18px; padding:18px 20px; margin-bottom: 18px; box-shadow: 0 4px 16px rgba(15,76,42,.05);">
+        <form method="GET" action="{{ route('admin.reports.lost-damaged') }}" style="display:flex; flex-wrap:wrap; gap:16px; align-items:flex-end;">
             <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">Status</label>
-                <select name="type" class="border border-gray-300 rounded-lg px-3 py-2">
-                    <option value="">All</option>
-                    <option value="lost" {{ request('type') == 'lost' ? 'selected' : '' }}>Lost</option>
-                    <option value="damaged" {{ request('type') == 'damaged' ? 'selected' : '' }}>Damaged</option>
-                </select>
+                <label style="display:block; font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--green-deep); margin-bottom:6px;">Day</label>
+                <input type="date" name="day" value="{{ request('day') }}" style="
+                    border:1.5px solid var(--border); border-radius:10px;
+                    padding:8px 12px; font-size:.85rem; color:var(--charcoal);
+                    background:var(--green-pale); font-family:'DM Sans', sans-serif;
+                    outline:none;
+                " onfocus="this.style.borderColor='var(--green-mid)';this.style.background='#fff'" onblur="this.style.borderColor='var(--border)';this.style.background='var(--green-pale)'">
             </div>
             <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">Year</label>
-                <select name="year" class="border border-gray-300 rounded-lg px-3 py-2">
+                <label style="display:block; font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--green-deep); margin-bottom:6px;">Month</label>
+                <input type="month" name="month" value="{{ request('month') }}" style="
+                    border:1.5px solid var(--border); border-radius:10px;
+                    padding:8px 12px; font-size:.85rem; color:var(--charcoal);
+                    background:var(--green-pale); font-family:'DM Sans', sans-serif;
+                    outline:none;
+                " onfocus="this.style.borderColor='var(--green-mid)';this.style.background='#fff'" onblur="this.style.borderColor='var(--border)';this.style.background='var(--green-pale)'">
+            </div>
+            <div>
+                <label style="display:block; font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--green-deep); margin-bottom:6px;">Year</label>
+                <select name="year" style="
+                    border:1.5px solid var(--border); border-radius:10px;
+                    padding:8px 30px 8px 12px; font-size:.85rem; color:var(--charcoal);
+                    background:var(--green-pale); font-family:'DM Sans', sans-serif;
+                    outline:none; appearance:none; cursor:pointer;
+                    background-image: url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%235a7265' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E&quot;);
+                    background-repeat:no-repeat; background-position:right 12px center;
+                " onfocus="this.style.borderColor='var(--green-mid)';this.style.background='#fff'" onblur="this.style.borderColor='var(--border)';this.style.background='var(--green-pale)'">
                     <option value="">All Years</option>
                     @for($i = date('Y'); $i >= 2000; $i--)
                         <option value="{{ $i }}" {{ request('year') == $i ? 'selected' : '' }}>{{ $i }}</option>
                     @endfor
                 </select>
             </div>
-            <div>
-                <button type="submit" class="bg-gray-800 text-white px-4 py-2 rounded-lg">Filter</button>
-                <a href="{{ route('admin.reports.lost-damaged') }}" class="ml-2 text-gray-600 underline">Reset</a>
+            <div style="display:flex; gap:10px; align-items:center;">
+                <button type="submit" style="
+                    background:var(--green-mid); color:#fff; border:none;
+                    border-radius:10px; padding:9px 18px; font-size:.85rem; font-weight:700;
+                    cursor:pointer; transition:background .15s; display:inline-flex; align-items:center; gap:6px;
+                " onmouseover="this.style.background='var(--green-deep)'" onmouseout="this.style.background='var(--green-mid)'">
+                    <i class="fas fa-filter" style="font-size:.75rem;"></i> Filter
+                </button>
+                <a href="{{ route('admin.reports.lost-damaged') }}" style="
+                    font-size:.83rem; font-weight:600; color:var(--muted); text-decoration:none;
+                    padding:9px 6px;
+                " onmouseover="this.style.color='var(--green-deep)'" onmouseout="this.style.color='var(--muted)'">
+                    Reset
+                </a>
             </div>
         </form>
     </div>
 
-    <!-- Export Buttons (optional – you may need to create these routes) -->
-    <div class="flex gap-3 mb-6">
-        <a href="{{ route('admin.reports.lost-damaged.excel', request()->query()) }}" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700">
+    <!-- Export buttons -->
+    <div style="display:flex; gap:10px; margin-bottom: 18px;">
+        <a href="{{ route('admin.reports.lost-damaged.excel', request()->query()) }}" style="
+            background:var(--green-mid); color:#fff; text-decoration:none;
+            padding:9px 18px; border-radius:10px; font-size:.85rem; font-weight:700;
+            display:inline-flex; align-items:center; gap:7px; transition:background .15s;
+        " onmouseover="this.style.background='var(--green-deep)'" onmouseout="this.style.background='var(--green-mid)'">
             <i class="fas fa-file-excel"></i> Export to Excel
         </a>
-        <a href="{{ route('admin.reports.lost-damaged.pdf', request()->query()) }}" class="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700">
+        <a href="{{ route('admin.reports.lost-damaged.pdf', request()->query()) }}" style="
+            background:#dc2626; color:#fff; text-decoration:none;
+            padding:9px 18px; border-radius:10px; font-size:.85rem; font-weight:700;
+            display:inline-flex; align-items:center; gap:7px; transition:background .15s;
+        " onmouseover="this.style.background='#b91c1c'" onmouseout="this.style.background='#dc2626'">
             <i class="fas fa-file-pdf"></i> Export to PDF
         </a>
     </div>
 
-    <!-- Lost/Damaged Table -->
-    <div class="bg-white rounded-2xl shadow-sm overflow-hidden">
-        <table class="min-w-full divide-y divide-gray-200">
-            <thead class="bg-gray-50">
-                <tr>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Book Title</th>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">ISBN</th>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Reason</th>
-                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Reported Date</th>
+    <!-- Lost/Damaged table -->
+    <div style="background:#fff; border:1px solid var(--border); border-radius:18px; overflow:hidden; box-shadow: 0 4px 16px rgba(15,76,42,.05);">
+        <table style="width:100%; border-collapse:collapse;">
+            <thead>
+                <tr style="background:var(--green-deep);">
+                    <th style="padding:11px 16px; text-align:left; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--green-light);">Book Title</th>
+                    <th style="padding:11px 16px; text-align:left; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--green-light);">ISBN</th>
+                    <th style="padding:11px 16px; text-align:center; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--green-light);">Status</th>
+                    <th style="padding:11px 16px; text-align:left; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--green-light);">Reason</th>
+                    <th style="padding:11px 16px; text-align:left; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--green-light);">Reported Date</th>
                 </tr>
             </thead>
             <tbody>
-                @forelse($lostDamagedBooks as $item)
-                <tr>
-                    <td class="px-4 py-3 text-sm">{{ $item->book->title ?? '—' }}</td>
-                    <td class="px-4 py-3 text-sm">{{ $item->book->isbn ?? '—' }}</td>
-                    <td class="px-4 py-3 text-sm">
-                        <span class="px-2 py-1 rounded {{ $item->status == 'lost' ? 'bg-red-100 text-red-800' : 'bg-orange-100 text-orange-800' }}">
-                            {{ ucfirst($item->status) }}
-                        </span>
-                    </td>
-                    <td class="px-4 py-3 text-sm">{{ $item->reason ?? '—' }}</td>
-                    <td class="px-4 py-3 text-sm">{{ $item->created_at ? $item->created_at->format('M d, Y') : '—' }}</td>
-                </tr>
+                @forelse($lostDamagedBooks as $index => $item)
+                    <tr style="background: {{ $index % 2 === 1 ? 'var(--green-pale)' : '#fff' }}; border-bottom:1px solid #e6f8ed;">
+                        <td style="padding:10px 16px; font-size:.83rem; font-weight:700; color:var(--green-deep);">{{ $item->book->title ?? '—' }}</td>
+                        <td style="padding:10px 16px; font-size:.82rem; color:var(--muted); font-family:monospace;">{{ $item->book->isbn ?? '—' }}</td>
+                        <td style="padding:10px 16px; text-align:center;">
+                            <span style="
+                                display:inline-block; border-radius:6px; padding:2px 12px;
+                                font-size:.8rem; font-weight:700;
+                                {{ $item->status == 'lost'
+                                    ? 'background:#fee2e2; color:#ef4444;'
+                                    : 'background:#fef3c7; color:#92400e;' }}
+                            ">{{ ucfirst($item->status) }}</span>
+                        </td>
+                        <td style="padding:10px 16px; font-size:.83rem; color:var(--charcoal);">{{ $item->reason ?? '—' }}</td>
+                        <td style="padding:10px 16px; font-size:.83rem; color:var(--charcoal);">{{ $item->created_at ? $item->created_at->format('M d, Y') : '—' }}</td>
+                    </tr>
                 @empty
-                <tr>
-                    <td colspan="5" class="text-center py-4">No lost/damaged records found.</td>
-                </tr>
+                    <tr>
+                        <td colspan="5" style="text-align:center; padding:36px; color:var(--muted); font-style:italic; font-size:.85rem;">
+                            No lost or damaged records found.
+                        </td>
+                    </tr>
                 @endforelse
             </tbody>
         </table>
-        <div class="px-6 py-4">
+        <div style="padding:16px 20px; border-top:1px solid var(--border);">
             {{ $lostDamagedBooks->appends(request()->query())->links() }}
         </div>
     </div>

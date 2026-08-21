@@ -34,7 +34,7 @@
                     </div>
                 </div>
             </div>
-            <div class="flex items-center gap-3 bg-green-50 border border-green-100 rounded-xl p-4 max-w-xs">
+            <!-- <div class="flex items-center gap-3 bg-green-50 border border-green-100 rounded-xl p-4 max-w-xs">
                 <div class="w-9 h-9 bg-green-600 rounded-full flex items-center justify-center flex-shrink-0">
                     <i class="fas fa-shield-alt text-white text-sm"></i>
                 </div>
@@ -42,7 +42,7 @@
                     <p class="text-green-700 font-medium text-sm">Already Verified</p>
                     <p class="text-green-600 text-xs mt-0.5">This borrower's account has been verified and is in good standing.</p>
                 </div>
-            </div>
+            </div> -->
         </div>
     </div>
 
@@ -204,7 +204,7 @@
                                 <tr>
                                     <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Book Title</th>
                                     <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Copy Barcode</th>
-                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Loan Type</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Transaction Type</th>
                                     <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Borrowed Date</th>
                                     <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Due Date</th>
                                     <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Returned Date</th>
