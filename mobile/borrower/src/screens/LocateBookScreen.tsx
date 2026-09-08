@@ -38,6 +38,8 @@ export default function LocateBookScreen({ route, navigation }: LocateBookScreen
   const [loading, setLoading] = useState(true);
   const [floorLayoutId, setFloorLayoutId] = useState<number | null>(null);
   const [routeData, setRouteData] = useState<string | null>(null);
+  const [activeShelfId, setActiveShelfId] = useState<number | null>(null);
+  const [activeSectionId, setActiveSectionId] = useState<number | null>(null);
   const webViewRef = useRef<WebView>(null);
 
   useEffect(() => {
@@ -48,7 +50,11 @@ export default function LocateBookScreen({ route, navigation }: LocateBookScreen
     try {
       const res = await api.get(`/borrower/books/${bookId}`);
       const book = res.data;
-      setFloorLayoutId(book.floor_layout_id || null);
+
+      const layoutId = book.section?.shelf?.floor_layout_id || book.floor_layout_id;
+      setFloorLayoutId(layoutId || null);
+      setActiveShelfId(book.section?.shelf?.id || null);
+      setActiveSectionId(book.section?.id || null);
       setRouteData(book.route_data ? JSON.stringify(book.route_data) : null);
     } catch (error) {
       console.error('Failed to fetch book details:', error);
@@ -62,6 +68,8 @@ export default function LocateBookScreen({ route, navigation }: LocateBookScreen
       const message = {
         type: 'LOAD_MAP',
         floorLayoutId: floorLayoutId,
+        activeShelfId: activeShelfId,
+        activeSectionId: activeSectionId,
         routeDataJson: routeData || '[]',
       };
       webViewRef.current.postMessage(JSON.stringify(message));

@@ -29,7 +29,7 @@
 
     <script>
         let stage, layer;
-        function loadFloorMap(floorLayoutId, routeDataJson) {
+        function loadFloorMap(floorLayoutId, routeDataJson, activeShelfId, activeSectionId) {
             if (!floorLayoutId) return;
             fetch(`http://192.168.1.81/api/floor-layouts/${floorLayoutId}`)
                 .then(res => res.json())
@@ -40,22 +40,26 @@
                     stage = new Konva.Stage({ container: 'container', width: width, height: height });
                     layer = new Konva.Layer();
                     stage.add(layer);
+                    
+                    // Center and scale map roughly if needed or leave at 1:1
+                    // For mobile, maybe we scale to fit? We'll leave it as is.
+                    
                     if (data.background_image) {
                         Konva.Image.fromURL(data.background_image, (img) => {
                             img.setAttrs({ width: width, height: height });
                             layer.add(img);
                             img.moveToBottom();
-                            drawOverlays(data, routeDataJson);
+                            drawOverlays(data, routeDataJson, activeShelfId, activeSectionId);
                             layer.draw();
                         });
                     } else {
-                        drawOverlays(data, routeDataJson);
+                        drawOverlays(data, routeDataJson, activeShelfId, activeSectionId);
                         layer.draw();
                     }
                 })
                 .catch(console.error);
         }
-        function drawOverlays(floorData, routeDataJson) {
+        function drawOverlays(floorData, routeDataJson, activeShelfId, activeSectionId) {
             // Entrance
             const entranceCircle = new Konva.Circle({
                 x: floorData.entrance_x, y: floorData.entrance_y, radius: 10,
@@ -67,30 +71,92 @@
             });
             layer.add(entranceCircle);
             layer.add(entranceLabel);
-            if (routeDataJson && routeDataJson !== '[]') {
+            // Draw shelves
+            if (floorData.shelves && Array.isArray(floorData.shelves)) {
+                floorData.shelves.forEach(shelf => {
+                    const W = shelf.width;
+                    const H = shelf.height;
+                    const isActiveShelf = (shelf.id === activeShelfId);
+                    
+                    const group = new Konva.Group({
+                        x: shelf.x_position,
+                        y: shelf.y_position,
+                        rotation: shelf.rotation || 0,
+                    });
+                    
+                    group.add(new Konva.Rect({
+                        width: W, height: H,
+                        fill: isActiveShelf ? '#2563eb' : '#1e3a5f',
+                        stroke: isActiveShelf ? '#fbbf24' : '#0f2040',
+                        strokeWidth: isActiveShelf ? 3 : 2,
+                        cornerRadius: 4
+                    }));
+
+                    if (shelf.sections && shelf.sections.length > 0) {
+                        const stripH = (H - 18) / shelf.sections.length;
+                        shelf.sections.forEach((sec, i) => {
+                            const isActiveSection = (sec.id === activeSectionId);
+                            group.add(new Konva.Rect({
+                                x: 2, y: 18 + i * stripH,
+                                width: W - 4, height: stripH - 1,
+                                fill: isActiveSection ? '#fbbf24' : sec.color,
+                                cornerRadius: 2,
+                                shadowColor: isActiveSection ? '#fbbf24' : null,
+                                shadowBlur: isActiveSection ? 10 : 0,
+                            }));
+                        });
+                    }
+
+                    group.add(new Konva.Text({
+                        text: shelf.code,
+                        fontSize: isActiveShelf ? 10 : 8,
+                        fontStyle: 'bold',
+                        fill: isActiveShelf ? '#fef3c7' : '#fff',
+                        width: W, padding: 4, align: 'center',
+                    }));
+
+                    layer.add(group);
+                });
+            }
+
+            // Draw objects (furniture)
+            if (floorData.objects && Array.isArray(floorData.objects)) {
+                floorData.objects.forEach(obj => {
+                    const group = new Konva.Group({
+                        x: obj.x_position,
+                        y: obj.y_position,
+                        rotation: obj.rotation || 0,
+                    });
+                    
+                    const clr = obj.color || '#94a3b8';
+                    if (obj.type === 'chair') {
+                        group.add(new Konva.Circle({ radius: obj.width / 2, fill: clr, stroke: '#fff', strokeWidth: 1.5 }));
+                    } else {
+                        group.add(new Konva.Rect({ width: obj.width, height: obj.height, fill: clr, cornerRadius: 3, stroke: '#fff', strokeWidth: 1 }));
+                    }
+
+                    if (obj.label && obj.type !== 'chair') {
+                        group.add(new Konva.Text({
+                            text: obj.label,
+                            fontSize: 10, fontStyle: 'bold', fill: '#fff',
+                            width: obj.width, align: 'center', verticalAlign: 'middle', height: obj.height
+                        }));
+                    }
+                    
+                    layer.add(group);
+                });
+            }
+
+            // Target Label Info
+            if (activeShelfId) {
+                document.getElementById('targetLabel').innerText = `📍 Active Area Highlighted`;
+            } else if (routeDataJson && routeDataJson !== '[]') {
                 try {
                     const points = JSON.parse(routeDataJson);
                     if (Array.isArray(points) && points.length >= 4) {
-                        const line = new Konva.Line({
-                            points: points, stroke: '#ef4444', strokeWidth: 4,
-                            lineCap: 'round', lineJoin: 'round', dash: [10, 5]
-                        });
-                        layer.add(line);
                         const targetX = points[points.length - 2];
                         const targetY = points[points.length - 1];
-                        const targetCircle = new Konva.Circle({
-                            x: targetX, y: targetY, radius: 12,
-                            fill: '#f59e0b', stroke: '#b45309', strokeWidth: 3
-                        });
-                        layer.add(targetCircle);
                         document.getElementById('targetLabel').innerText = `📍 Target: (${Math.round(targetX)}, ${Math.round(targetY)})`;
-                        for (let i = 2; i < points.length - 2; i += 2) {
-                            const waypoint = new Konva.Circle({
-                                x: points[i], y: points[i+1], radius: 6,
-                                fill: '#3b82f6', stroke: '#1e40af', strokeWidth: 1
-                            });
-                            layer.add(waypoint);
-                        }
                     }
                 } catch(e) {}
             }
@@ -103,9 +169,9 @@
             }
         });
         window.addEventListener('message', (event) => {
-            const data = event.data;
+            const data = (typeof event.data === 'string') ? JSON.parse(event.data) : event.data;
             if (data.type === 'LOAD_MAP') {
-                loadFloorMap(data.floorLayoutId, data.routeDataJson);
+                loadFloorMap(data.floorLayoutId, data.routeDataJson, data.activeShelfId, data.activeSectionId);
             }
         });
     </script>
