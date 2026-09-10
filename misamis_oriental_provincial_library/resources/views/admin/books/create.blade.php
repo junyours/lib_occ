@@ -232,15 +232,6 @@
                     @enderror
                 </div>
 
-                {{-- Location --}}
-                <div class="f-group">
-                    <label class="f-label">Location <span style="color:#dc2626;">*</span></label>
-                    <input type="text" name="location" value="{{ old('location') }}"
-                           class="f-input" placeholder="e.g. Shelf A3" required>
-                    @error('location')
-                        <p class="f-error"><i class="fas fa-exclamation-circle"></i>{{ $message }}</p>
-                    @enderror
-                </div>
 
                 {{-- Year --}}
                 <div class="f-group">
@@ -254,41 +245,7 @@
                 </div>
             </div>
 
-            {{-- ── Floor map ── --}}
-            <div class="section-divider"><span>Floor Map</span></div>
 
-            <div class="f-group">
-                <label class="f-label">Floor Layout</label>
-                <div style="display:flex;gap:10px;align-items:flex-start;">
-                    <div style="flex:1;position:relative;">
-                        <select name="floor_layout_id" id="floor_select" class="f-select">
-                            <option value="">— Select Floor —</option>
-                            @foreach(\App\Models\FloorLayout::all() as $floor)
-                                <option value="{{ $floor->id }}"
-                                    {{ old('floor_layout_id') == $floor->id ? 'selected' : '' }}>
-                                    {{ $floor->name }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <a href="#" id="editFloorBtn"
-                       class="btn-icon"
-                       style="background:#eff6ff;color:#3b82f6;pointer-events:none;opacity:.4;"
-                       title="Edit floor layout"
-                       onmouseover="this.style.background='#dbeafe'"
-                       onmouseout="this.style.background='#eff6ff'">
-                        <i class="fas fa-pen"></i>
-                    </a>
-                </div>
-                @error('floor_layout_id')
-                    <p class="f-error"><i class="fas fa-exclamation-circle"></i>{{ $message }}</p>
-                @enderror
-            </div>
-
-            {{-- Map editor --}}
-            <div style="margin-top:4px;margin-bottom:8px;">
-                @include('components.floor-map-editor', ['book' => null])
-            </div>
 
             {{-- ── Copies & Cover ── --}}
             <div class="section-divider"><span>Inventory & Media</span></div>
@@ -433,25 +390,6 @@ function categoryModal() {
     };
 }
 
-// Edit floor button
-document.addEventListener('DOMContentLoaded', () => {
-    const sel = document.getElementById('floor_select');
-    const btn = document.getElementById('editFloorBtn');
-    if (!sel || !btn) return;
-    function sync() {
-        if (sel.value) {
-            btn.href = "{{ url('/admin/floors') }}/" + sel.value + "/edit";
-            btn.style.pointerEvents = '';
-            btn.style.opacity = '1';
-        } else {
-            btn.href = '#';
-            btn.style.pointerEvents = 'none';
-            btn.style.opacity = '.4';
-        }
-    }
-    sel.addEventListener('change', sync);
-    sync();
-});
 </script>
 
 @endsection

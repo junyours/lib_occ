@@ -6,24 +6,26 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
-    public function up()
+    public function up(): void
     {
         Schema::table('borrowings', function (Blueprint $table) {
-            $table->unsignedBigInteger('created_by')->nullable()->after('borrower_id');
-            $table->foreign('created_by')->references('id')->on('users')->onDelete('set null');
+            if (!Schema::hasColumn('borrowings', 'created_by')) {
+                if (Schema::hasColumn('borrowings', 'borrower_id')) {
+                    $table->foreignId('created_by')->nullable()->after('borrower_id')->constrained('users')->nullOnDelete();
+                } else {
+                    $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
+                }
+            }
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::table('borrowings', function (Blueprint $table) {
-            //
+            if (Schema::hasColumn('borrowings', 'created_by')) {
+                $table->dropForeign(['created_by']);
+                $table->dropColumn('created_by');
+            }
         });
     }
 };

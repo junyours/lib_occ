@@ -2,21 +2,38 @@
 
 namespace Database\Seeders;
 
-// use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
     /**
      * Seed the application's database.
+     * Run in dependency order:
+     *   1. Categories
+     *   2. Floor layouts
+     *   3. Shelves + shelf sections
+     *   4. Books + book copies
      */
     public function run(): void
     {
-        // \App\Models\User::factory(10)->create();
+        // Create a default admin user
+        \App\Models\User::updateOrCreate(
+            ['email' => 'admin@library.com'],
+            [
+                'name'     => 'Admin User',
+                'email'    => 'admin@library.com',
+                'password' => Hash::make('password'),
+                'role'     => 'admin',
+            ]
+        );
 
-        // \App\Models\User::factory()->create([
-        //     'name' => 'Test User',
-        //     'email' => 'test@example.com',
-        // ]);
+        $this->call([
+            CategorySeeder::class,
+            FloorLayoutSeeder::class,
+            ShelfSeeder::class,
+            BookSeeder::class,
+            BorrowerSeeder::class,
+        ]);
     }
 }

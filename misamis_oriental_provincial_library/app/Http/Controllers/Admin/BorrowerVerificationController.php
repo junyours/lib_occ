@@ -93,12 +93,14 @@ class BorrowerVerificationController extends Controller
 
         try {
             DB::transaction(function () use ($borrowing) {
-                // Load book to access location
-                $borrowing->load('book');
+                $borrowing->load('book.section.shelf.floorLayout');
                 $borrowing->markAsApproved();
                 $borrowing->save();
 
-                $location = $borrowing->book->location ?? 'Main Floor';
+                $section  = $borrowing->book->section;
+                $location = $section
+                    ? ($section->shelf->floorLayout->name . ' › ' . $section->shelf->code . ' › ' . $section->section_code)
+                    : 'the library';
 
                 Notification::create([
                     'user_id'  => $borrowing->borrower->user_id,

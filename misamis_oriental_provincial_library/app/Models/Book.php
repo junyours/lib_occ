@@ -18,7 +18,6 @@ class Book extends Model
         'barcode_image',
         'call_number',
         'category_id',
-        'location',
         'year',
         'cover_image',
         'floor_layout_id',
@@ -26,6 +25,7 @@ class Book extends Model
         'target_y',
         'route_data',
         'is_active',
+        'shelf_section_row_id',
     ];
 
     protected $casts = [
@@ -82,5 +82,10 @@ class Book extends Model
     public function floorLayout()
     {
         return $this->belongsTo(FloorLayout::class);
+    }
+
+    public function row()
+    {
+        return $this->belongsTo(ShelfSectionRow::class, 'shelf_section_row_id');
     }
 }

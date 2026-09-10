@@ -1,179 +1,316 @@
 <!DOCTYPE html>
 <html>
+
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
     <title>Floor Map</title>
     <style>
-        body { margin: 0; padding: 0; overflow: hidden; background: #f1f5f9; }
-        #container { width: 100%; height: 100%; position: relative; }
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            /* Enable native scrolling for large maps */
+            background: #f1f5f9;
+        }
+
+        #container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+
+        svg {
+            display: block;
+        }
+
         .target-label {
-            position: absolute;
-            bottom: 10px;
-            left: 10px;
-            background: rgba(0,0,0,0.6);
+            position: fixed;
+            bottom: 15px;
+            left: 15px;
+            background: rgba(0, 0, 0, 0.7);
             color: white;
-            padding: 4px 8px;
+            padding: 6px 12px;
             border-radius: 6px;
-            font-size: 12px;
+            font-size: 13px;
             font-family: monospace;
             pointer-events: none;
             z-index: 10;
         }
+
+        /* SVG Text Styling */
+        .shelf-text,
+        .obj-text,
+        .entrance-text {
+            font-family: Arial, sans-serif;
+            font-weight: bold;
+            text-anchor: middle;
+            dominant-baseline: central;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        .entrance-text {
+            text-anchor: start;
+        }
     </style>
-    <script src="https://unpkg.com/konva@9.3.6/konva.min.js"></script>
 </head>
+
 <body>
     <div id="container"></div>
-    <div id="targetLabel" class="target-label">📍 Target: --</div>
+    <div id="targetLabel" class="target-label">Loading map...</div>
 
     <script>
-        let stage, layer;
-        function loadFloorMap(floorLayoutId, routeDataJson, activeShelfId, activeSectionId) {
-            if (!floorLayoutId) return;
-            fetch(`http://192.168.1.81/api/floor-layouts/${floorLayoutId}`)
-                .then(res => res.json())
-                .then(data => {
-                    const container = document.getElementById('container');
-                    const width = window.innerWidth;
-                    const height = window.innerHeight;
-                    stage = new Konva.Stage({ container: 'container', width: width, height: height });
-                    layer = new Konva.Layer();
-                    stage.add(layer);
-                    
-                    // Center and scale map roughly if needed or leave at 1:1
-                    // For mobile, maybe we scale to fit? We'll leave it as is.
-                    
-                    if (data.background_image) {
-                        Konva.Image.fromURL(data.background_image, (img) => {
-                            img.setAttrs({ width: width, height: height });
-                            layer.add(img);
-                            img.moveToBottom();
-                            drawOverlays(data, routeDataJson, activeShelfId, activeSectionId);
-                            layer.draw();
+        function loadFloorMap(floorLayoutId, routeDataJson, activeShelfId, activeSectionId, apiBaseUrl) {
+            if (!floorLayoutId) {
+                document.getElementById('targetLabel').innerText = 'No floor map assigned.';
+                return;
+            }
+            document.getElementById('targetLabel').innerText = 'Loading floor map...';
+
+            var targetUrl = (apiBaseUrl || 'http://10.97.155.34:8000') + '/api/floor-layouts/' + floorLayoutId;
+
+            fetch(targetUrl)
+                .then(function (res) { return res.json(); })
+                .then(function (data) {
+                    var container = document.getElementById('container');
+                    container.innerHTML = ''; // clear previous map
+
+                    // Determine max map dimensions for viewBox calculation
+                    var maxX = window.innerWidth;
+                    var maxY = window.innerHeight;
+
+                    if (data.shelves && Array.isArray(data.shelves)) {
+                        data.shelves.forEach(function (s) {
+                            if (s.x_position + s.width > maxX) maxX = s.x_position + s.width;
+                            if (s.y_position + s.height > maxY) maxY = s.y_position + s.height;
                         });
-                    } else {
-                        drawOverlays(data, routeDataJson, activeShelfId, activeSectionId);
-                        layer.draw();
                     }
+                    if (data.objects && Array.isArray(data.objects)) {
+                        data.objects.forEach(function (o) {
+                            var w = o.width || 0;
+                            var h = o.height || 0;
+                            if (o.type === 'chair') { w = o.width; h = w; }
+                            if (o.x_position + w > maxX) maxX = o.x_position + w;
+                            if (o.y_position + h > maxY) maxY = o.y_position + h;
+                        });
+                    }
+
+                    maxX += 50; // padding
+                    maxY += 50; // padding
+
+                    var svgNS = "http://www.w3.org/2000/svg";
+                    var svg = document.createElementNS(svgNS, "svg");
+
+                    if (data.background_image) {
+                        svg.setAttribute("width", "100%");
+                        svg.setAttribute("height", "100%");
+                    } else {
+                        // Provide ample scrolling space
+                        svg.setAttribute("width", Math.max(maxX, window.innerWidth));
+                        svg.setAttribute("height", Math.max(maxY, window.innerHeight));
+                    }
+
+                    container.appendChild(svg);
+
+                    if (data.background_image) {
+                        var image = document.createElementNS(svgNS, "image");
+                        image.setAttribute("href", data.background_image);
+                        image.setAttribute("width", window.innerWidth);
+                        image.setAttribute("height", window.innerHeight);
+                        image.setAttribute("preserveAspectRatio", "xMidYMid slice");
+                        svg.appendChild(image);
+                    }
+
+                    // Render map objects natively in SVG
+                    drawOverlaysSVG(svg, data, routeDataJson, activeShelfId, activeSectionId);
                 })
-                .catch(console.error);
+                .catch(function (err) {
+                    document.getElementById('targetLabel').innerText = 'Error loading map: ' + err.message;
+                    console.error(err);
+                });
         }
-        function drawOverlays(floorData, routeDataJson, activeShelfId, activeSectionId) {
-            // Entrance
-            const entranceCircle = new Konva.Circle({
-                x: floorData.entrance_x, y: floorData.entrance_y, radius: 10,
-                fill: '#10b981', stroke: '#047857', strokeWidth: 2
-            });
-            const entranceLabel = new Konva.Text({
-                x: floorData.entrance_x + 12, y: floorData.entrance_y - 8,
-                text: 'Entrance', fontSize: 12, fill: '#047857', fontStyle: 'bold'
-            });
-            layer.add(entranceCircle);
-            layer.add(entranceLabel);
+
+        function createSVGRect(x, y, w, h, fill, stroke, strokeWidth, rx, ry) {
+            var svgNS = "http://www.w3.org/2000/svg";
+            var rect = document.createElementNS(svgNS, "rect");
+            rect.setAttribute("x", x);
+            rect.setAttribute("y", y);
+            rect.setAttribute("width", w);
+            rect.setAttribute("height", h);
+            rect.setAttribute("fill", fill);
+            if (stroke) rect.setAttribute("stroke", stroke);
+            if (strokeWidth) rect.setAttribute("stroke-width", strokeWidth);
+            if (rx) rect.setAttribute("rx", rx);
+            if (ry) rect.setAttribute("ry", ry);
+            return rect;
+        }
+
+        function drawOverlaysSVG(svg, floorData, routeDataJson, activeShelfId, activeSectionId) {
+            var svgNS = "http://www.w3.org/2000/svg";
+
+            // Entrance marker
+            if (floorData.entrance_x != null && floorData.entrance_y != null) {
+                var entranceGroup = document.createElementNS(svgNS, "g");
+                var circle = document.createElementNS(svgNS, "circle");
+                circle.setAttribute("cx", floorData.entrance_x);
+                circle.setAttribute("cy", floorData.entrance_y);
+                circle.setAttribute("r", 10);
+                circle.setAttribute("fill", "#10b981");
+                circle.setAttribute("stroke", "#047857");
+                circle.setAttribute("stroke-width", 2);
+                entranceGroup.appendChild(circle);
+
+                var eLabel = document.createElementNS(svgNS, "text");
+                eLabel.setAttribute("x", floorData.entrance_x + 12);
+                eLabel.setAttribute("y", floorData.entrance_y);
+                eLabel.setAttribute("class", "entrance-text");
+                eLabel.setAttribute("fill", "#047857");
+                eLabel.setAttribute("font-size", "12px");
+                eLabel.textContent = "Entrance";
+                entranceGroup.appendChild(eLabel);
+
+                svg.appendChild(entranceGroup);
+            }
+
             // Draw shelves
             if (floorData.shelves && Array.isArray(floorData.shelves)) {
-                floorData.shelves.forEach(shelf => {
-                    const W = shelf.width;
-                    const H = shelf.height;
-                    const isActiveShelf = (shelf.id === activeShelfId);
-                    
-                    const group = new Konva.Group({
-                        x: shelf.x_position,
-                        y: shelf.y_position,
-                        rotation: shelf.rotation || 0,
-                    });
-                    
-                    group.add(new Konva.Rect({
-                        width: W, height: H,
-                        fill: isActiveShelf ? '#2563eb' : '#1e3a5f',
-                        stroke: isActiveShelf ? '#fbbf24' : '#0f2040',
-                        strokeWidth: isActiveShelf ? 3 : 2,
-                        cornerRadius: 4
-                    }));
+                floorData.shelves.forEach(function (shelf) {
+                    var W = shelf.width;
+                    var H = shelf.height;
+                    var isActiveShelf = (String(shelf.id) === String(activeShelfId));
+
+                    var group = document.createElementNS(svgNS, "g");
+                    var transform = `translate(${shelf.x_position}, ${shelf.y_position})`;
+                    if (shelf.rotation) {
+                        transform += ` rotate(${shelf.rotation}, ${W / 2}, ${H / 2})`;
+                    }
+                    group.setAttribute("transform", transform);
+
+                    var shelfRect = createSVGRect(0, 0, W, H,
+                        isActiveShelf ? '#2563eb' : '#1e3a5f',
+                        isActiveShelf ? '#fbbf24' : '#0f2040',
+                        isActiveShelf ? 3 : 2, 4, 4);
+                    group.appendChild(shelfRect);
 
                     if (shelf.sections && shelf.sections.length > 0) {
-                        const stripH = (H - 18) / shelf.sections.length;
-                        shelf.sections.forEach((sec, i) => {
-                            const isActiveSection = (sec.id === activeSectionId);
-                            group.add(new Konva.Rect({
-                                x: 2, y: 18 + i * stripH,
-                                width: W - 4, height: stripH - 1,
-                                fill: isActiveSection ? '#fbbf24' : sec.color,
-                                cornerRadius: 2,
-                                shadowColor: isActiveSection ? '#fbbf24' : null,
-                                shadowBlur: isActiveSection ? 10 : 0,
-                            }));
+                        var stripH = (H - 18) / shelf.sections.length;
+                        shelf.sections.forEach(function (sec, i) {
+                            var isActiveSection = (String(sec.id) === String(activeSectionId));
+                            var secFill = isActiveSection ? '#fbbf24' : (sec.color || '#3b82f6');
+
+                            var secRect = createSVGRect(2, 18 + i * stripH, W - 4, stripH - 1, secFill, null, null, 2, 2);
+
+                            if (isActiveSection) {
+                                secRect.setAttribute("stroke", "#fff");
+                                secRect.setAttribute("stroke-width", "1.5");
+                            }
+                            group.appendChild(secRect);
                         });
                     }
 
-                    group.add(new Konva.Text({
-                        text: shelf.code,
-                        fontSize: isActiveShelf ? 10 : 8,
-                        fontStyle: 'bold',
-                        fill: isActiveShelf ? '#fef3c7' : '#fff',
-                        width: W, padding: 4, align: 'center',
-                    }));
+                    var text = document.createElementNS(svgNS, "text");
+                    text.setAttribute("x", W / 2);
+                    text.setAttribute("y", (H < 25) ? H / 2 : 10);
+                    text.setAttribute("class", "shelf-text");
+                    text.setAttribute("fill", isActiveShelf ? '#fef3c7' : '#fff');
+                    text.setAttribute("font-size", isActiveShelf ? "10px" : "8px");
+                    text.textContent = shelf.code || '';
+                    group.appendChild(text);
 
-                    layer.add(group);
+                    // If active, render last so it appears on top mathematically
+                    if (isActiveShelf) {
+                        svg.appendChild(group);
+                    } else {
+                        svg.insertBefore(group, svg.firstChild);
+                    }
                 });
             }
 
             // Draw objects (furniture)
             if (floorData.objects && Array.isArray(floorData.objects)) {
-                floorData.objects.forEach(obj => {
-                    const group = new Konva.Group({
-                        x: obj.x_position,
-                        y: obj.y_position,
-                        rotation: obj.rotation || 0,
-                    });
-                    
-                    const clr = obj.color || '#94a3b8';
+                floorData.objects.forEach(function (obj) {
+                    var group = document.createElementNS(svgNS, "g");
+                    var transform = `translate(${obj.x_position}, ${obj.y_position})`;
+                    if (obj.rotation) {
+                        transform += ` rotate(${obj.rotation}, ${obj.width / 2}, ${obj.height ? obj.height / 2 : obj.width / 2})`;
+                    }
+                    group.setAttribute("transform", transform);
+
+                    var clr = obj.color || '#94a3b8';
                     if (obj.type === 'chair') {
-                        group.add(new Konva.Circle({ radius: obj.width / 2, fill: clr, stroke: '#fff', strokeWidth: 1.5 }));
+                        var circle = document.createElementNS(svgNS, "circle");
+                        // Konva circle anchor is at center
+                        circle.setAttribute("cx", 0);
+                        circle.setAttribute("cy", 0);
+                        circle.setAttribute("r", obj.width / 2);
+                        circle.setAttribute("fill", clr);
+                        circle.setAttribute("stroke", "#fff");
+                        circle.setAttribute("stroke-width", "1.5");
+                        group.appendChild(circle);
                     } else {
-                        group.add(new Konva.Rect({ width: obj.width, height: obj.height, fill: clr, cornerRadius: 3, stroke: '#fff', strokeWidth: 1 }));
+                        var objRect = createSVGRect(0, 0, obj.width, obj.height, clr, "#fff", 1, 3, 3);
+                        group.appendChild(objRect);
                     }
 
                     if (obj.label && obj.type !== 'chair') {
-                        group.add(new Konva.Text({
-                            text: obj.label,
-                            fontSize: 10, fontStyle: 'bold', fill: '#fff',
-                            width: obj.width, align: 'center', verticalAlign: 'middle', height: obj.height
-                        }));
+                        var text = document.createElementNS(svgNS, "text");
+                        text.setAttribute("x", obj.width / 2);
+                        text.setAttribute("y", obj.height / 2);
+                        text.setAttribute("class", "obj-text");
+                        text.setAttribute("fill", '#fff');
+                        text.setAttribute("font-size", "10px");
+                        text.textContent = obj.label;
+                        group.appendChild(text);
                     }
-                    
-                    layer.add(group);
+
+                    svg.appendChild(group);
                 });
             }
 
-            // Target Label Info
+            // Update status label
             if (activeShelfId) {
-                document.getElementById('targetLabel').innerText = `📍 Active Area Highlighted`;
+                document.getElementById('targetLabel').innerText = 'Floor Layout Map (Active Area Highlighted)';
             } else if (routeDataJson && routeDataJson !== '[]') {
                 try {
-                    const points = JSON.parse(routeDataJson);
+                    var points = JSON.parse(routeDataJson);
                     if (Array.isArray(points) && points.length >= 4) {
-                        const targetX = points[points.length - 2];
-                        const targetY = points[points.length - 1];
-                        document.getElementById('targetLabel').innerText = `📍 Target: (${Math.round(targetX)}, ${Math.round(targetY)})`;
+                        var targetX = points[points.length - 2];
+                        var targetY = points[points.length - 1];
+                        document.getElementById('targetLabel').innerText = 'Target: (' + Math.round(targetX) + ', ' + Math.round(targetY) + ')';
                     }
-                } catch(e) {}
+                } catch (e) { }
+            } else {
+                document.getElementById('targetLabel').innerText = '';
             }
         }
-        window.addEventListener('resize', () => {
-            if (stage) {
-                stage.width(window.innerWidth);
-                stage.height(window.innerHeight);
-                layer.draw();
+
+        // Handle messages from React Native WebView
+        window.addEventListener('message', function (event) {
+            try {
+                var data = (typeof event.data === 'string') ? JSON.parse(event.data) : event.data;
+                if (data.type === 'LOAD_MAP') {
+                    loadFloorMap(data.floorLayoutId, data.routeDataJson, data.activeShelfId, data.activeSectionId, data.apiBaseUrl || '');
+                }
+            } catch (e) {
+                console.error('Message parse error:', e);
             }
         });
-        window.addEventListener('message', (event) => {
-            const data = (typeof event.data === 'string') ? JSON.parse(event.data) : event.data;
-            if (data.type === 'LOAD_MAP') {
-                loadFloorMap(data.floorLayoutId, data.routeDataJson, data.activeShelfId, data.activeSectionId);
+
+        document.addEventListener('message', function (event) {
+            try {
+                var data = (typeof event.data === 'string') ? JSON.parse(event.data) : event.data;
+                if (data.type === 'LOAD_MAP') {
+                    loadFloorMap(data.floorLayoutId, data.routeDataJson, data.activeShelfId, data.activeSectionId, data.apiBaseUrl || '');
+                }
+            } catch (e) {
+                console.error('Message parse error:', e);
             }
         });
     </script>
 </body>
+
 </html>
