@@ -195,6 +195,7 @@
             </div>
 
             <!-- Borrowing History Section (UPDATED) -->
+            <!-- Borrowing History Section (UPDATED) -->
             <div x-show="activeSection === 'history'" x-cloak>
                 <div class="bg-white rounded-2xl shadow-sm p-6">
                     <h3 class="text-lg font-medium text-gray-800 border-b pb-3 mb-4">Borrowing History</h3>
@@ -208,6 +209,8 @@
                                     <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Borrowed Date</th>
                                     <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Due Date</th>
                                     <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Returned Date</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Confirmed By</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Return By</th>
                                     <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
                                 </tr>
                             </thead>
@@ -228,6 +231,8 @@
                                     <td class="px-4 py-3 text-sm text-gray-600">{{ optional($loan->borrowed_at)->format('M d, Y') ?? '—' }}</td>
                                     <td class="px-4 py-3 text-sm text-gray-600">{{ optional($loan->due_date)->format('M d, Y') ?? '—' }}</td>
                                     <td class="px-4 py-3 text-sm text-gray-600">{{ optional($loan->returned_at)->format('M d, Y') ?? '—' }}</td>
+                                    <td class="px-4 py-3 text-sm text-gray-600">{{ $loan->processedBy?->name ?? '—' }}</td>
+                                    <td class="px-4 py-3 text-sm text-gray-600">{{ $loan->returnedBy?->name ?? '—' }}</td>
                                     <td class="px-4 py-3 text-sm">
                                         @php
                                             $status = 'active';
@@ -250,7 +255,7 @@
                                 </tr>
                                 @empty
                                 <tr>
-                                    <td colspan="7" class="px-4 py-6 text-center text-gray-400 text-sm">No borrowing records found.</td>
+                                    <td colspan="9" class="px-4 py-6 text-center text-gray-400 text-sm">No borrowing records found.</td>
                                 </tr>
                                 @endforelse
                             </tbody>

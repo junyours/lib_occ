@@ -42,10 +42,13 @@ type Borrowing = {
   borrowed_at: string;
   due_date: string | null;
   returned_at?: string | null;
+  updated_at?: string | null; // ✅ ADDED for fallback
   type: 'borrowed_in' | 'borrowed_out';
   status: string;
   fine_amount?: number | null;
   notes?: string | null;
+  confirmed_by?: string | null; // ✅ staff who processed/confirmed
+  returned_by?: string | null;  // ✅ staff who returned
 };
 
 type DueInfo = { text: string; color: string; icon: any; urgency: 'ok' | 'warn' | 'overdue' | 'none' | 'returned' };
@@ -85,6 +88,18 @@ function fmt(dateStr: string | null | undefined, fallback = '—') {
 function fmtTime(dateStr: string | null | undefined) {
   if (!dateStr) return '—';
   return new Date(dateStr).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
+// ✅ Helper: return the best available return date
+function getReturnDate(item: Borrowing): string {
+  if (item.returned_at) {
+    return fmtTime(item.returned_at);
+  }
+  // If returned_at is missing but the item is returned, fallback to updated_at
+  if (item.status === 'returned' && item.updated_at) {
+    return fmtTime(item.updated_at);
+  }
+  return '—';
 }
 
 const URGENCY_BG: Record<string, string> = {
@@ -127,6 +142,7 @@ type HistoryDetailModal = { visible: boolean; item: Borrowing | null; onClose: (
 
 function HistoryDetailPopup({ visible, item, onClose }: HistoryDetailModal) {
   if (!item) return null;
+
   const due = formatDue(item);
   return (
     <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
@@ -141,10 +157,12 @@ function HistoryDetailPopup({ visible, item, onClose }: HistoryDetailModal) {
 
           {[
             { label: 'Book Title',     value: item.book.title },
-            { label: 'Type',           value: item.type === 'borrowed_out' ? 'Take Home' : 'In-Library' },
+            { label: 'Type',           value: item.type === 'borrowed_out' ? 'Borrowed-Out' : 'Borrowed-In' },
             { label: 'Borrowed Date',  value: fmtTime(item.borrowed_at) },
             { label: 'Due Date',       value: item.due_date ? fmtTime(item.due_date) : '—' },
-            { label: 'Returned Date',  value: item.returned_at ? fmtTime(item.returned_at) : '—' },
+            { label: 'Returned Date',  value: getReturnDate(item) }, // ✅ updated
+            { label: 'Confirmed By',   value: item.confirmed_by ?? '—' }, // ✅ added
+            { label: 'Return By',      value: item.returned_by ?? '—' },  // ✅ added
           ].map(row => (
             <View key={row.label} style={s.popupRow}>
               <Text style={s.popupLabel}>{row.label}</Text>
@@ -233,6 +251,7 @@ export default function BorrowingsScreen() {
   const fetchBorrowings = async () => {
     try {
       const res = await api.get('/borrower/borrowings');
+      console.log('📦 Raw borrowings data:', JSON.stringify(res.data, null, 2));
       setBorrowings(res.data);
     } catch (err) { console.error(err); }
     finally { setLoading(false); setRefreshing(false); }
@@ -286,7 +305,7 @@ export default function BorrowingsScreen() {
               size={11} color={item.type === 'borrowed_out' ? C.amber : C.midGreen}
             />
             <Text style={[s.typeTxt, item.type === 'borrowed_out' ? { color: C.amber } : { color: C.midGreen }]}>
-              {item.type === 'borrowed_out' ? 'Take Home' : 'In Library'}
+              {item.type === 'borrowed_out' ? 'Borrowed-Out' : 'Borrowed-In'}
             </Text>
           </View>
           <Text style={s.bookTitle} numberOfLines={2}>{item.book.title}</Text>

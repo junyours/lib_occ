@@ -87,6 +87,7 @@
                 <th>Due Date / Time</th>
                 <th>Returned Date</th>
                 <th>Transaction Type</th>
+                <th>Confirmed By</th>   {{-- ✅ NEW COLUMN --}}
                 <th>Status</th>
             </tr>
         </thead>
@@ -113,6 +114,7 @@
                         —
                     @endif
                 </td>
+                <td>{{ $loan->processedBy->name ?? '—' }}</td>
                 <td>
                     @if($loan->status == 'returned')
                         <span class="badge badge-green"><i class="fas fa-circle" style="font-size:.4rem;"></i> Returned</span>
@@ -125,7 +127,7 @@
             </tr>
             @empty
             <tr>
-                <td colspan="7" style="text-align:center;padding:48px 20px;">
+                <td colspan="8" style="text-align:center;padding:48px 20px;">
                     <div style="color:var(--muted);">
                         <i class="fas fa-clock-rotate-left" style="font-size:2rem;opacity:.3;display:block;margin-bottom:12px;"></i>
                         <div style="font-weight:600;margin-bottom:4px;color:var(--charcoal);">No loans found</div>

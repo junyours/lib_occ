@@ -35,7 +35,8 @@ class Borrowing extends Model
         'notes',
         'requested_data',
         'created_by',
-        'rejection_reason', // ✅ NEW
+        'rejection_reason', 
+        'returned_by', // ✅ Add this line
     ];
 
     protected $casts = [
@@ -77,6 +78,11 @@ class Borrowing extends Model
     public function createdBy()
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function returnedBy()
+    {
+        return $this->belongsTo(User::class, 'returned_by');
     }
 
     // ==================== STATUS HELPERS (no save – for transaction control) ====================

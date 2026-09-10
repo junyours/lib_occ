@@ -34,7 +34,7 @@ class BorrowerBorrowingController extends Controller
     public function index()
     {
         $borrowerId = $this->getBorrowerId();
-        $borrowings = Borrowing::with(['book', 'copy'])
+        $borrowings = Borrowing::with(['book', 'copy', 'processedBy', 'returnedBy'])
             ->where('borrower_id', $borrowerId)
             ->orderBy('created_at', 'desc')
             ->get()
@@ -45,8 +45,13 @@ class BorrowerBorrowingController extends Controller
                     'copy_barcode' => $borrowing->copy->barcode ?? null,
                     'borrowed_at'  => $borrowing->borrowed_at,
                     'due_date'     => $borrowing->due_date,
+                    'returned_at'  => $borrowing->returned_at, // ✅ ADD THIS
+                    'updated_at'   => $borrowing->updated_at, // ✅ ADD THIS
                     'type'         => $borrowing->type,
                     'status'       => $borrowing->status,
+                    // ✅ Add staff names
+                    'confirmed_by' => $borrowing->processedBy?->name ?? '—',
+                    'returned_by'  => $borrowing->returnedBy?->name ?? '—',
                 ];
             });
         return response()->json($borrowings);

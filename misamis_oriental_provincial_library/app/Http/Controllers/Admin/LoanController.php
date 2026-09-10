@@ -51,7 +51,7 @@ class LoanController extends Controller
         $borrowers = $query
             ->with([
                 'borrowings' => function ($q) {
-                    $q->orderBy('borrowed_at', 'desc')->with(['book', 'copy']);
+                    $q->orderBy('borrowed_at', 'desc')->with(['book', 'copy', 'processedBy', 'returnedBy']);
                 }
             ])
             ->orderBy('created_at', 'desc')
@@ -80,7 +80,7 @@ class LoanController extends Controller
     {
         $loans = Borrowing::where('borrower_id', $borrower->id)
             ->whereNull('returned_at')
-            ->with(['book', 'copy'])
+            ->with(['book', 'copy', 'processedBy', 'returnedBy'])
             ->orderBy('borrowed_at', 'desc')
             ->get();
 
@@ -112,6 +112,7 @@ class LoanController extends Controller
             'book_id'      => 'required|exists:books,id',
             'copy_id'      => 'required|exists:book_copies,id',
             'type'         => 'required|in:borrowed_out,borrowed_in',
+            'notes'        => 'nullable|string',
         ]);
 
         $user = User::where('email', $validated['email'])->first();
@@ -185,6 +186,7 @@ class LoanController extends Controller
             'borrowed_at'  => $borrowedAt,
             'due_date'     => $dueDate,
             'type'         => $validated['type'],
+            'notes'        => $validated['notes'] ?? null,
         ]);
 
         if ($request->expectsJson()) {
@@ -359,6 +361,8 @@ class LoanController extends Controller
             return back()->with('error', 'Book already returned.');
         }
 
+        $loan->returned_by = auth()->id();
+        
         $loan->markAsReturned();
 
         return redirect()
@@ -388,7 +392,7 @@ class LoanController extends Controller
     {
         $overdueLoans = Borrowing::whereNull('returned_at')
             ->where('due_date', '<', Carbon::now())
-            ->with(['borrower', 'book', 'copy'])
+            ->with(['borrower', 'book', 'copy', 'processedBy', 'returnedBy'])
             ->orderBy('due_date', 'asc')
             ->paginate(20);
 
@@ -396,13 +400,12 @@ class LoanController extends Controller
     }
 
     // ================= MANUAL BORROWINGS (staff-created) =================
-    // ================= MANUAL BORROWINGS (staff-created) =================
     public function manualBorrowings(Request $request)
     {
-        $query = Borrowing::with(['borrower', 'book', 'copy', 'createdBy', 'processedBy'])
+        $query = Borrowing::with(['borrower', 'book', 'copy', 'createdBy', 'processedBy', 'returnedBy'])
             ->where(function ($q) {
                 $q->whereNotNull('created_by')   // pending/staff-created borrow-out requests
-                ->orWhereNotNull('borrowed_by'); // staff-processed borrow-in/out transactions
+                  ->orWhereNotNull('borrowed_by'); // staff-processed borrow-in/out transactions
             })
             ->orderBy('created_at', 'desc');
 
@@ -412,7 +415,7 @@ class LoanController extends Controller
             $query->where(function ($q) use ($search) {
                 $q->whereHas('borrower', function ($b) use ($search) {
                     $b->where('first_name', 'like', "%{$search}%")
-                    ->orWhere('last_name', 'like', "%{$search}%");
+                      ->orWhere('last_name', 'like', "%{$search}%");
                 })->orWhereHas('book', function ($b) use ($search) {
                     $b->where('title', 'like', "%{$search}%");
                 });

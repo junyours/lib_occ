@@ -101,7 +101,7 @@ class BorrowerController extends Controller
             ->count();
 
         $borrowings = Borrowing::where('borrower_id', $borrower->id)
-            ->with('book')
+            ->with(['book', 'copy', 'processedBy', 'returnedBy']) // ✅ added processedBy & returnedBy)
             ->orderBy('borrowed_at', 'desc')
             ->paginate(10);
 

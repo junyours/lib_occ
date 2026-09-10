@@ -82,6 +82,8 @@ class StaffBorrowController extends Controller
             return response()->json(['message' => 'No active borrowing found for this barcode.'], 400);
         }
 
+        $borrowing->returned_by = auth()->id();
+
         $copy->update(['status' => 'available']);
         $borrowing->markAsReturned();
 
@@ -106,6 +108,8 @@ class StaffBorrowController extends Controller
         if (!$borrowing) {
             return response()->json(['message' => 'No active borrowing found for this barcode.'], 400);
         }
+
+        $borrowing->returned_by = auth()->id();
 
         $copy->update(['status' => 'damaged']);
         $borrowing->markAsReturned();
@@ -177,12 +181,12 @@ class StaffBorrowController extends Controller
     public function issueBorrowOut(Request $request)
     {
         $request->validate([
-            'barcode' => 'required|exists:book_copies,barcode',
+        'barcode' => 'required|exists:book_copies,barcode',
         ]);
 
         $copy = BookCopy::where('barcode', $request->barcode)->firstOrFail();
 
-        // UPDATED: Find any approved, active borrowing for this book (both types)
+        // Find any approved, active borrowing for this book (both types)
         $borrowing = Borrowing::where('book_id', $copy->book_id)
             ->where('status', Borrowing::STATUS_APPROVED)
             ->whereNull('returned_at')
@@ -213,10 +217,15 @@ class StaffBorrowController extends Controller
 
                 // Update borrowing record
                 $borrowing->copy_id = $copy->id;
+
+                
+                // ✅ SET the staff who confirmed the borrowing
+                $borrowing->borrowed_by = auth()->id();
+                
                 $borrowing->markAsBorrowed(); // sets status, borrowed_at, due_date (based on type)
                 $borrowing->save();
 
-                // UPDATED: Notify the borrower with correct message
+                // Notify the borrower
                 $loanTypeLabel = $borrowing->type === 'borrowed_out' ? 'take-home' : 'in-library';
                 Notification::create([
                     'user_id'  => $borrowing->borrower->user_id,

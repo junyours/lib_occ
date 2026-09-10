@@ -8,6 +8,8 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use App\Mail\StaffReferenceCodeMail;  // ✅ import Mailable
+use Illuminate\Support\Facades\Mail;  // ✅ import Mail facade
 
 class StaffController extends Controller
 {
@@ -88,6 +90,9 @@ class StaffController extends Controller
             'reference_code'=> $this->generateReferenceCode(),
             'is_active'     => true,
         ]);
+
+        // ✅ Send the email with the reference code
+        Mail::to($user->email)->send(new StaffReferenceCodeMail($user->name, $staff->reference_code));
 
         return redirect()->route('admin.staff.index')
             ->with('success', "Staff created. Reference: {$staff->reference_code}");
