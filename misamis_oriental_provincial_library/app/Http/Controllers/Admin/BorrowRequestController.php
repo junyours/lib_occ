@@ -190,15 +190,19 @@ class BorrowRequestController extends Controller
                     }
                 } else {
                     if ($borrowing->borrower && $borrowing->borrower->user_id) {
+                        $bookSection = $borrowing->book->section;
+                        $locationStr = $bookSection
+                            ? ($bookSection->shelf->floorLayout->name . ' › ' . $bookSection->shelf->code . ' › ' . $bookSection->section_code)
+                            : 'the library';
                         Notification::create([
                             'user_id'  => $borrowing->borrower->user_id,
                             'type'     => 'borrow_approved',
                             'title'    => 'Borrow Request Approved',
-                            'message'  => 'Your request to borrow "' . $borrowing->book->title . '" has been approved. Please locate the book on the floor.',
+                            'message'  => 'Your request to borrow "' . $borrowing->book->title . '" has been approved. Please locate the book on ' . $locationStr . '.',
                             'data'     => [
                                 'borrowing_id' => $borrowing->id,
                                 'book_id'      => $borrowing->book_id,
-                                'location'     => $borrowing->book->location ?? 'Main Floor',
+                                'location'     => $locationStr,
                             ],
                         ]);
                     }

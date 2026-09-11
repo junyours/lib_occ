@@ -10,7 +10,6 @@
     <title>Admin | Misamis Oriental Provincial Library</title>
 
     <script src="https://cdn.tailwindcss.com/3.4.1"></script>
-    <script src="https://cdn.jsdelivr.net/npm/konva@9.3.6/konva.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 
@@ -222,6 +221,14 @@
                :class="sidebarOpen ? 'justify-start' : 'justify-center'">
                 <i class="fas fa-tags w-4 text-center flex-shrink-0"></i>
                 <span x-show="sidebarOpen" style="font-size:0.86rem;">Categories</span>
+            </a>
+
+            <!-- Floor Layouts -->
+            <a href="{{ route('admin.floors.index') }}"
+               class="sidebar-item flex items-center gap-3 mx-2 px-3 py-2.5 rounded-lg {{ request()->routeIs('admin.floors.*') ? 'nav-active' : 'text-gray-300' }}"
+               :class="sidebarOpen ? 'justify-start' : 'justify-center'">
+                <i class="fas fa-map w-4 text-center flex-shrink-0"></i>
+                <span x-show="sidebarOpen" style="font-size:0.86rem;">Floor Layouts</span>
             </a>
 
             <!-- Circulation (Transactions) -->

@@ -113,10 +113,21 @@
                 <span class="info-label">Year</span>
                 <span class="info-val">{{ $book->year ?? '—' }}</span>
             </div>
+@if($book->row)
             <div class="info-row">
                 <span class="info-label">Location</span>
-                <span class="info-val">{{ $book->location ?? '—' }}</span>
+                <span class="info-val" style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                    <span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:{{ $book->row->section->color ?? '#3b82f6' }};flex-shrink:0;"></span>
+                    {{ $book->row->section->shelf->floorLayout->name ?? '—' }}
+                    <span style="color:var(--muted);">›</span>
+                    {{ $book->row->section->shelf->code ?? '—' }}
+                    <span style="color:var(--muted);">›</span>
+                    {{ $book->row->section->section_code ?? '—' }}
+                    <span style="color:var(--muted);">›</span>
+                    {{ $book->row->row_code ?? '—' }}
+                </span>
             </div>
+            @endif
             <div class="info-row">
                 <span class="info-label">Copies</span>
                 <span class="info-val" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -129,6 +140,119 @@
             </div>
         </div>
     </div>
+
+    {{-- ── Physical Location ── --}}
+    @if($book->row)
+    @php
+        $row      = $book->row;
+        $section  = $row->section;
+        $shelf    = $section->shelf;
+        $floor    = $shelf->floorLayout;
+        $allShelves = $floor->shelves;
+
+        $locationJson = [
+            'floor_name'   => $floor->name,
+            'floor_id'     => $floor->id,
+            'bg_image'     => $floor->background_image ? asset('storage/' . $floor->background_image) : null,
+            'active_shelf_id'   => $shelf->id,
+            'active_section_id' => $section->id,
+            'active_row_id'     => $row->id,
+            'active_row_code'   => $row->row_code,
+            'objects' => $floor->objects->map(function($o) {
+                return [
+                    'id' => $o->id, 'type' => $o->type, 'label' => $o->label,
+                    'x_position' => $o->x_position, 'y_position' => $o->y_position,
+                    'width' => $o->width, 'height' => $o->height, 'rotation' => $o->rotation,
+                    'color' => $o->color
+                ];
+            }),
+            'shelves' => $allShelves->map(function($s) {
+                return [
+                    'id'         => $s->id,
+                    'code'       => $s->code,
+                    'x_position' => $s->x_position,
+                    'y_position' => $s->y_position,
+                    'width'      => $s->width  ?? 140,
+                    'height'     => $s->height ?? 70,
+                    'rotation'   => $s->rotation ?? 0,
+                    'sections'   => $s->sections->sortBy('sort_order')->values()->map(function($sec) {
+                        return [
+                            'id'    => $sec->id,
+                            'code'  => $sec->section_code,
+                            'color' => $sec->color ?? '#3b82f6',
+                            'sort_order' => $sec->sort_order,
+                            'rows' => $sec->rows->sortBy('sort_order')->values()->map(function($r) {
+                                return [
+                                    'id' => $r->id,
+                                    'code' => $r->row_code,
+                                    'sort_order' => $r->sort_order
+                                ];
+                            }),
+                        ];
+                    }),
+                ];
+            }),
+        ];
+    @endphp
+
+    <div class="section-divider"><span>📍 Physical Location</span></div>
+
+    <div style="background:#f8fafc;border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:8px;">
+        {{-- Location labels --}}
+        <div style="display:flex;gap:0;border-bottom:1px solid var(--border);">
+            <div style="flex:1;padding:12px 16px;border-right:1px solid var(--border);">
+                <div class="info-label" style="margin-bottom:4px;">Floor</div>
+                <div style="font-weight:700;color:var(--charcoal);font-size:.9rem;">{{ $floor->name }}</div>
+            </div>
+            <div style="flex:1;padding:12px 16px;border-right:1px solid var(--border);">
+                <div class="info-label" style="margin-bottom:4px;">Shelf</div>
+                <div style="font-weight:700;color:#1e3a5f;font-size:.9rem;">{{ $shelf->code }}@if($shelf->name) – {{ $shelf->name }}@endif</div>
+            </div>
+            <div style="flex:1;padding:12px 16px;border-right:1px solid var(--border);">
+                <div class="info-label" style="margin-bottom:4px;">Section</div>
+                <div style="display:flex;align-items:center;gap:6px;">
+                    <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:{{ $section->color ?? '#3b82f6' }};"></span>
+                    <span style="font-weight:700;color:var(--charcoal);font-size:.9rem;">{{ $section->section_code }}@if($section->label) – {{ $section->label }}@endif</span>
+                </div>
+            </div>
+            <div style="flex:1;padding:12px 16px;">
+                <div class="info-label" style="margin-bottom:4px;">Row</div>
+                <div style="font-weight:700;color:var(--charcoal);font-size:.9rem;">{{ $row->row_code }}@if($row->label) – {{ $row->label }}@endif</div>
+            </div>
+        </div>
+
+        {{-- Mini canvas map --}}
+        <div style="padding:12px;">
+            <p style="font-size:.7rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;">Floor Map Preview</p>
+            <div style="position:relative;">
+                <div id="book-location-canvas" style="width:100%;height:420px;border-radius:10px;overflow:hidden;background:#e2e8f0;"></div>
+                <div style="position:absolute;right:10px;bottom:10px;z-index:50;background:rgba(255,255,255,0.95);border-radius:12px;padding:5px;box-shadow:0 2px 8px rgba(0,0,0,.2);display:flex;flex-direction:column;gap:3px;pointer-events:auto;">
+                    <button type="button" onclick="bookMapZoomIn()" title="Zoom in"
+                        style="width:32px;height:32px;border:none;border-radius:8px;background:#f0fdf4;color:#0f4c2a;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:.8rem;">
+                        <i class="fas fa-plus"></i>
+                    </button>
+                    <button type="button" onclick="bookMapZoomReset()" title="Reset zoom"
+                        style="width:32px;height:32px;border:none;border-radius:8px;background:#f0fdf4;color:#0f4c2a;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:.72rem;">
+                        <i class="fas fa-compress"></i>
+                    </button>
+                    <button type="button" onclick="bookMapZoomOut()" title="Zoom out"
+                        style="width:32px;height:32px;border:none;border-radius:8px;background:#f0fdf4;color:#0f4c2a;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:.8rem;">
+                        <i class="fas fa-minus"></i>
+                    </button>
+                </div>
+            </div>
+            <p style="font-size:.68rem;color:var(--muted);margin-top:5px;">
+                🟢 Highlighted shelf &nbsp;·&nbsp; ✨ Highlighted section & row &nbsp;·&nbsp;
+                <a href="{{ route('admin.floors.editor', $floor) }}" style="color:var(--green-mid);font-weight:600;text-decoration:none;">Open Editor →</a>
+            </p>
+        </div>
+    </div>
+    @else
+    <div class="section-divider"><span>📍 Physical Location</span></div>
+    <div style="background:#f8fafc;border:1px dashed var(--border);border-radius:14px;padding:20px;text-align:center;color:var(--muted);font-size:.85rem;margin-bottom:8px;">
+        This book has not been assigned to a shelf section row yet.
+    </div>
+    @endif
 
     {{-- ── Book Copies ── --}}
     <div class="section-divider"><span>Book Copies &amp; Barcodes</span></div>
@@ -306,5 +430,192 @@
         if (e.target === this) closeHistoryModal();
     });
 </script>
+
+@if($book->row)
+<script>
+(function() {
+    const data = {!! json_encode($locationJson) !!};
+
+    const EDITOR_W = 1000;
+    const EDITOR_H = 650;
+    const ZOOM_STEP = 0.3;
+    const MAX_SCALE = 3;
+    const MIN_SCALE_FACTOR = 0.5; // won't zoom out past half of the "fit" scale
+
+    let layer, fitScale, currentScale;
+
+    function applyZoom(newScale) {
+        if (!layer) return;
+        const container = document.getElementById('book-location-canvas');
+        const CW = container.offsetWidth;
+        const CH = container.offsetHeight;
+        currentScale = newScale;
+        const offsetX = (CW - EDITOR_W * currentScale) / 2;
+        const offsetY = (CH - EDITOR_H * currentScale) / 2;
+        layer.scale({ x: currentScale, y: currentScale });
+        layer.position({ x: offsetX, y: offsetY });
+        layer.batchDraw();
+    }
+
+    window.bookMapZoomIn = function() { applyZoom(Math.min(currentScale + ZOOM_STEP, MAX_SCALE)); };
+    window.bookMapZoomOut = function() { applyZoom(Math.max(currentScale - ZOOM_STEP, fitScale * MIN_SCALE_FACTOR)); };
+    window.bookMapZoomReset = function() { applyZoom(fitScale); };
+
+    document.addEventListener('DOMContentLoaded', function() {
+        const container = document.getElementById('book-location-canvas');
+        if (!container || typeof Konva === 'undefined') return;
+
+        const CW = container.offsetWidth;
+        const CH = container.offsetHeight;
+
+        // Fit the entire floor map into the canvas
+        fitScale = Math.min(CW / EDITOR_W, CH / EDITOR_H);
+        currentScale = fitScale;
+        // Center the scaled map
+        const offsetX = (CW - EDITOR_W * fitScale) / 2;
+        const offsetY = (CH - EDITOR_H * fitScale) / 2;
+
+        const stage = new Konva.Stage({ container: 'book-location-canvas', width: CW, height: CH });
+        layer = new Konva.Layer({ scaleX: fitScale, scaleY: fitScale, x: offsetX, y: offsetY });
+        stage.add(layer);
+
+        // Background image
+        if (data.bg_image) {
+            const img = new Image();
+            img.onload = function() {
+                layer.add(new Konva.Image({ x: 0, y: 0, image: img, width: EDITOR_W, height: EDITOR_H, opacity: 0.3 }));
+                layer.draw();
+            };
+            img.src = data.bg_image;
+        }
+
+        // Draw all shelves
+        data.shelves.forEach(function(shelf) {
+            const isActiveShelf = shelf.id === data.active_shelf_id;
+            const W = shelf.width;
+            const H = shelf.height;
+
+            const group = new Konva.Group({
+                x: shelf.x_position,
+                y: shelf.y_position,
+                rotation: shelf.rotation,
+            });
+
+            // Shelf background — green border if this is the book's shelf
+            group.add(new Konva.Rect({
+                width: W, height: H,
+                fill: isActiveShelf ? '#1e3055' : '#2a3f6b',
+                stroke: isActiveShelf ? '#22c55e' : '#0f2040',
+                strokeWidth: isActiveShelf ? 3 : 1.5,
+                cornerRadius: 4,
+                opacity: isActiveShelf ? 1 : 0.55,
+                shadowColor: isActiveShelf ? '#22c55e' : 'transparent',
+                shadowBlur: isActiveShelf ? 12 : 0,
+                shadowOpacity: 0.7,
+            }));
+
+            // Sections
+            if (shelf.sections.length > 0) {
+                const stripH = (H - 18) / shelf.sections.length;
+                shelf.sections.forEach(function(sec, i) {
+                    const isActiveSection = sec.id === data.active_section_id;
+                    group.add(new Konva.Rect({
+                        x: 2, y: 18 + i * stripH,
+                        width: W - 4, height: Math.max(1, stripH - 1),
+                        fill: isActiveSection ? (sec.rows && sec.rows.length > 0 ? '#fbbf24' : '#22c55e') : sec.color,
+                        cornerRadius: 2,
+                        opacity: isActiveSection ? 1 : (isActiveShelf ? 0.85 : 0.5),
+                        strokeWidth: isActiveSection ? 1.5 : 0,
+                        stroke: isActiveSection ? '#fff' : 'transparent',
+                    }));
+                    
+                    if (sec.rows && sec.rows.length > 0) {
+                        const rowW = (W - 4) / sec.rows.length;
+                        sec.rows.forEach(function(row, j) {
+                            const isActiveRow = String(row.id) === String(data.active_row_id);
+                            if (isActiveRow) {
+                                group.add(new Konva.Rect({
+                                    x: 2 + j * rowW, y: 18 + i * stripH,
+                                    width: rowW, height: Math.max(1, stripH - 1),
+                                    fill: '#22c55e',
+                                    cornerRadius: 2,
+                                    strokeWidth: 1.5,
+                                    stroke: '#fff'
+                                }));
+                                
+                                const rowText = data.active_row_code ? ' (Row ' + data.active_row_code + ')' : '';
+                                group.add(new Konva.Text({
+                                    x: 4, y: 18 + i * stripH + 2,
+                                    text: '📌 ' + sec.code + rowText,
+                                    fontSize: 9, fill: '#000', fontStyle: 'bold',
+                                    width: W - 8, ellipsis: true,
+                                }));
+                            } else {
+                                // dividers
+                                if (j > 0) {
+                                    group.add(new Konva.Line({
+                                        points: [2 + j * rowW, 18 + i * stripH, 2 + j * rowW, 18 + i * stripH + stripH - 1],
+                                        stroke: 'rgba(255,255,255,0.4)',
+                                        strokeWidth: 1
+                                    }));
+                                }
+                            }
+                        });
+                    } else if (isActiveSection) {
+                        group.add(new Konva.Text({
+                            x: 4, y: 18 + i * stripH + 2,
+                            text: '📌 ' + sec.code,
+                            fontSize: 9, fill: '#000', fontStyle: 'bold',
+                            width: W - 8, ellipsis: true,
+                        }));
+                    }
+                });
+            }
+
+            // Shelf code label
+            group.add(new Konva.Text({
+                text: shelf.code,
+                fontSize: isActiveShelf ? 12 : 9,
+                fontStyle: 'bold',
+                fill: isActiveShelf ? '#dcfce7' : '#aab',
+                width: W, padding: 4, align: 'center',
+            }));
+
+            layer.add(group);
+        });
+
+        // Draw Objects
+        if(data.objects) {
+            data.objects.forEach(function(obj) {
+                const group = new Konva.Group({
+                    x: obj.x_position,
+                    y: obj.y_position,
+                    rotation: obj.rotation || 0,
+                });
+                
+                const clr = obj.color || '#94a3b8';
+                if (obj.type === 'chair') {
+                    group.add(new Konva.Circle({ radius: obj.width / 2, fill: clr, stroke: '#fff', strokeWidth: 2 }));
+                } else {
+                    group.add(new Konva.Rect({ width: obj.width, height: obj.height, fill: clr, cornerRadius: 4, stroke: '#fff', strokeWidth: 1.5 }));
+                }
+
+                if (obj.label && obj.type !== 'chair') {
+                    group.add(new Konva.Text({
+                        text: obj.label,
+                        fontSize: 10, fontStyle: 'bold', fill: '#fff',
+                        width: obj.width, align: 'center', verticalAlign: 'middle', height: obj.height
+                    }));
+                }
+                
+                layer.add(group);
+            });
+        }
+
+        layer.draw();
+    });
+})();
+</script>
+@endif
 
 @endsection

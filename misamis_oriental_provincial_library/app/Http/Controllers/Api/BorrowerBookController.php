@@ -7,6 +7,7 @@ use App\Models\Book;
 use App\Models\Borrower; // ✅ Added
 use App\Models\Category;
 use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
 
 class BorrowerBookController extends Controller
 {
@@ -38,14 +39,21 @@ class BorrowerBookController extends Controller
         return response()->json($books);
     }
 
-    // ✅ GET SINGLE BOOK (also include available copies)
-    public function show($id)
+    // ✅ GET SINGLE BOOK (also include available copies + floor layout info)
+     public function show($id): JsonResponse
     {
-        $book = Book::with('category')
-            ->withCount(['copies as available_copies' => function ($q) {
-                $q->where('status', 'available');
-            }])
-            ->findOrFail($id);
+        $book = Book::with([
+            'category',
+            'row.section.shelf.floorLayout.objects',
+            'row.section.shelf.floorLayout.shelves.sections.rows',
+            'floorLayout.objects',
+            'floorLayout.shelves.sections.rows',
+        ])
+        ->withCount(['copies as available_copies' => function ($q) {
+            $q->where('status', 'available');
+        }])
+        ->findOrFail($id);
+
         return response()->json($book);
     }
 

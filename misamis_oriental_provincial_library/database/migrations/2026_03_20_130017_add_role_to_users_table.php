@@ -9,16 +9,16 @@ return new class extends Migration
     /**
      * Run the migrations.
      *
-    public function up(): void
-{
+     public function up(): void
+    {
         Schema::table('users', function (Blueprint $table) {
-            $table->string('role')->default('borrower'); // 'admin', 'staff', 'borrower'
-            $table->string('otp')->nullable();
-            $table->timestamp('otp_expires_at')->nullable();
-            $table->unsignedBigInteger('created_by')->nullable();
-            $table->foreign('created_by')->references('id')->on('users')->onDelete('set null');
+                $table->string('role')->default('borrower'); // 'admin', 'staff', 'borrower'
+                $table->string('otp')->nullable();
+                $table->timestamp('otp_expires_at')->nullable();
+                $table->unsignedBigInteger('created_by')->nullable();
+                $table->foreign('created_by')->references('id')->on('users')->onDelete('set null');
     });
-}
+    }
 
     /**
      * Reverse the migrations.

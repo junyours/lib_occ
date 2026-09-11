@@ -6,20 +6,25 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
-            public function up()
-        {
-            Schema::table('staff', function (Blueprint $table) {
+    public function up(): void
+    {
+        Schema::table('staff', function (Blueprint $table) {
+            // Check if column exists; if not, create it first
+            if (!Schema::hasColumn('staff', 'id_number')) {
+                $table->string('id_number')->nullable()->unique();
+            } else {
+                // If the column already exists, just add the unique index
                 $table->unique('id_number');
-            });
-        }
+            }
+        });
+    }
 
-        public function down()
-        {
-            Schema::table('staff', function (Blueprint $table) {
+    public function down(): void
+    {
+        Schema::table('staff', function (Blueprint $table) {
+            if (Schema::hasColumn('staff', 'id_number')) {
                 $table->dropUnique(['id_number']);
-            });
-        }
+            }
+        });
+    }
 };

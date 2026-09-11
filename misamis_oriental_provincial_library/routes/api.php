@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\BorrowerBorrowingController;
 use App\Http\Controllers\Api\BorrowerProfileController;
 use App\Http\Controllers\Api\BorrowerNotificationController;
 use App\Http\Controllers\Api\StaffNotificationController;
+use App\Http\Controllers\Api\FloorLayoutApiController;
 
 /*
 |--------------------------------------------------------------------------
@@ -48,13 +49,8 @@ Route::get('/test', function () {
 });
 
 //🗺️ FLOOR LAYOUT API (PUBLIC)
-Route::get('/floor-layouts/{floor}', function (\App\Models\FloorLayout $floor) {
-    return response()->json([
-        'background_image' => $floor->background_image ? asset('storage/' . $floor->background_image) : null,
-        'entrance_x' => $floor->entrance_x,
-        'entrance_y' => $floor->entrance_y,
-    ]);
-})->name('api.floor-layout');
+Route::get('/floor-layouts/{floor}', [FloorLayoutApiController::class, 'show'])
+    ->name('api.floor-layouts.show');
 
 // 🔒 PROTECTED ROUTES (Require Sanctum Token)
 Route::middleware('auth:sanctum')->group(function () {

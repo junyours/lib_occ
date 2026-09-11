@@ -2,7 +2,7 @@ import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 //  Laravel API base URL
-const API_URL = 'http://192.168.1.81:8000/api';
+export const API_URL = 'http://10.97.155.34:8000/api';
 
 const api = axios.create({
   baseURL: API_URL,

@@ -54,7 +54,14 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
 
     Route::get('/dashboard', [App\Http\Controllers\Admin\DashboardController::class, 'index'])->name('admin.dashboard');
 
-    // Books
+    // Books — specific routes BEFORE resource to avoid wildcard conflicts
+    Route::get('/books/unassigned', [App\Http\Controllers\Admin\BookController::class, 'searchUnassigned'])
+        ->name('admin.books.unassigned');
+    Route::post('/books/{book}/assign-section', [App\Http\Controllers\Admin\BookController::class, 'assignSection'])
+        ->name('admin.books.assign-section');
+    Route::post('/books/bulk-assign-section', [App\Http\Controllers\Admin\BookController::class, 'bulkAssignSection'])
+        ->name('admin.books.bulk-assign-section');
+
     Route::put('/books/{book}/deactivate', [App\Http\Controllers\Admin\BookController::class, 'deactivate'])->name('admin.books.deactivate');
     Route::put('/books/{book}/activate', [App\Http\Controllers\Admin\BookController::class, 'activate'])->name('admin.books.activate');
     Route::get('/books/archive', [App\Http\Controllers\Admin\BookController::class, 'archive'])->name('admin.books.archive');
@@ -63,8 +70,39 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::resource('books', App\Http\Controllers\Admin\BookController::class)->names('admin.books');
 
     // Floors
-    Route::resource('floors', App\Http\Controllers\Admin\FloorLayoutController::class)->only(['index', 'edit', 'update'])->names('admin.floors');
+    Route::resource('floors', App\Http\Controllers\Admin\FloorLayoutController::class)->names('admin.floors');
+    Route::get('/floors/{floor}/editor', [App\Http\Controllers\Admin\FloorLayoutController::class, 'editor'])
+        ->name('admin.floors.editor');
+    Route::post('/floors/{floor}/update-shelves', [App\Http\Controllers\Admin\FloorLayoutController::class, 'updateShelfPositions'])
+        ->name('admin.floors.update-shelves');
 
+    // Shelf CRUD (AJAX)
+    Route::post('/floors/{floor}/shelves', [App\Http\Controllers\Admin\FloorLayoutController::class, 'storeShelf'])
+        ->name('admin.floors.shelves.store');
+    Route::put('/floors/{floor}/shelves/{shelf}', [App\Http\Controllers\Admin\FloorLayoutController::class, 'updateShelf'])
+        ->name('admin.floors.shelves.update');
+    Route::delete('/floors/{floor}/shelves/{shelf}', [App\Http\Controllers\Admin\FloorLayoutController::class, 'destroyShelf'])
+        ->name('admin.floors.shelves.destroy');
+
+    // Shelf Sections (AJAX) - bulk save per shelf
+    Route::post('/floors/{floor}/shelves/{shelf}/sections', [App\Http\Controllers\Admin\FloorLayoutController::class, 'saveSections'])
+        ->name('admin.floors.shelves.sections.save');
+
+    // Shelf Section Rows (AJAX) - bulk save/delete per section
+    Route::post('/floors/{floor}/shelves/{shelf}/sections/{section}/rows', [App\Http\Controllers\Admin\FloorLayoutController::class, 'saveRows'])
+        ->name('admin.floors.shelves.sections.rows.save');
+    Route::delete('/floors/{floor}/shelves/{shelf}/sections/{section}/rows/{row}', [App\Http\Controllers\Admin\FloorLayoutController::class, 'destroyRow'])
+        ->name('admin.floors.shelves.sections.rows.destroy');
+
+    // Floor Objects (AJAX)
+    Route::post('/floors/{floor}/objects', [App\Http\Controllers\Admin\FloorLayoutController::class, 'storeObject'])
+        ->name('admin.floors.objects.store');
+    Route::post('/floors/{floor}/objects/positions', [App\Http\Controllers\Admin\FloorLayoutController::class, 'updateObjectPositions'])
+        ->name('admin.floors.objects.positions');
+    Route::delete('/floors/{floor}/objects/{object}', [App\Http\Controllers\Admin\FloorLayoutController::class, 'destroyObject'])
+        ->name('admin.floors.objects.destroy');
+    
+        
     // Categories
     Route::get('/categories', [App\Http\Controllers\Admin\CategoryController::class, 'index'])->name('admin.categories.index');
     Route::get('/categories/{category}/edit', [App\Http\Controllers\Admin\CategoryController::class, 'edit'])->name('admin.categories.edit');

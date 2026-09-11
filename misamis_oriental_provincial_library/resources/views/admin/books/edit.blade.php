@@ -118,12 +118,6 @@
                        class="f-input" placeholder="e.g. 2024" min="1800" max="{{ date('Y') }}">
                 @error('year')<p class="f-error"><i class="fas fa-exclamation-circle"></i>{{ $message }}</p>@enderror
             </div>
-            <div class="f-group f-span-2">
-                <label class="f-label">Location</label>
-                <input type="text" name="location" value="{{ old('location', $book->location) }}"
-                       placeholder="e.g. Shelf A3" class="f-input">
-                @error('location')<p class="f-error"><i class="fas fa-exclamation-circle"></i>{{ $message }}</p>@enderror
-            </div>
         </div>
 
         {{-- ── Floor Map ── --}}

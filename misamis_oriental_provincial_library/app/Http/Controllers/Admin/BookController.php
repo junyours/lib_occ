@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Book;
 use App\Models\BookCopy;
 use App\Models\Category;
+use App\Models\ShelfSection;
+use App\Models\ShelfSectionRow;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Picqer\Barcode\BarcodeGeneratorPNG;
@@ -24,8 +26,7 @@ class BookController extends Controller
             $query->where(function ($q) use ($search) {
                 $q->where('title', 'like', "%{$search}%")
                     ->orWhere('author', 'like', "%{$search}%")
-                    ->orWhere('isbn', 'like', "%{$search}%")
-                    ->orWhere('location', 'like', "%{$search}%");
+                    ->orWhere('isbn', 'like', "%{$search}%");
             });
         }
 
@@ -52,8 +53,7 @@ class BookController extends Controller
             $query->where(function ($q) use ($search) {
                 $q->where('title', 'like', "%{$search}%")
                     ->orWhere('author', 'like', "%{$search}%")
-                    ->orWhere('isbn', 'like', "%{$search}%")
-                    ->orWhere('location', 'like', "%{$search}%");
+                    ->orWhere('isbn', 'like', "%{$search}%");
             });
         }
 
@@ -81,14 +81,9 @@ class BookController extends Controller
             'isbn'           => 'required|string|unique:books',
             'call_number'    => 'required|string|max:50|unique:books,call_number',
             'category_id'    => 'required|exists:categories,id',
-            'location'       => 'required|string|max:255',
             'year'           => 'required|integer|min:1800|max:' . date('Y'),
             'cover_image'    => 'required|image|mimes:jpeg,png,jpg|max:2048',
             'available_copies' => 'required|integer|min:1',
-            'floor_layout_id' => 'nullable|exists:floor_layouts,id',
-            'target_x'       => 'nullable|integer',
-            'target_y'       => 'nullable|integer',
-            'route_data'     => 'nullable|json',
         ]);
 
         $validated['total_copies'] = $validated['available_copies'];
@@ -124,10 +119,12 @@ class BookController extends Controller
     {
         $book->load([
             'category',
-            'floorLayout',
             'copies',
             'copies.activeBorrowing',
             'copies.activeBorrowing.borrowerInfo',
+            // Location chain for canvas highlight
+            'row.section.shelf.floorLayout.shelves.sections.rows',
+            'row.section.shelf.floorLayout.objects',
         ]);
         return view('admin.books.show', compact('book'));
     }
@@ -173,13 +170,8 @@ class BookController extends Controller
             'isbn'           => 'required|string|unique:books,isbn,' . $book->id,
             'call_number'    => 'required|string|max:50|unique:books,call_number,' . $book->id,
             'category_id'    => 'required|exists:categories,id',
-            'location'       => 'required|string|max:255',
             'year'           => 'required|integer|min:1800|max:' . date('Y'),
             'cover_image'    => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
-            'floor_layout_id' => 'nullable|exists:floor_layouts,id',
-            'target_x'       => 'nullable|integer',
-            'target_y'       => 'nullable|integer',
-            'route_data'     => 'nullable|json',
         ]);
 
         if ($request->hasFile('cover_image')) {
@@ -240,6 +232,135 @@ class BookController extends Controller
     public function apiBooks()
     {
         return response()->json(Book::with('category')->get());
+    }
+
+    /**
+     * Assign or un-assign a book to a shelf section (drag-drop endpoint).
+     */
+    public function assignSection(Request $request, Book $book)
+    {
+        $request->validate([
+            'shelf_section_row_id' => 'nullable|exists:shelf_section_rows,id',
+        ]);
+
+        $rowId = $request->shelf_section_row_id;
+
+        if ($rowId) {
+            $row = ShelfSectionRow::with('section.shelf.sections.rows')->findOrFail($rowId);
+            $section = $row->section;
+            $shelf = $section->shelf;
+
+            // Check Row Capacity
+            if (!is_null($row->max_capacity)) {
+                $currentRowBooks = Book::where('shelf_section_row_id', $row->id)->count();
+                if (($currentRowBooks + 1) > $row->max_capacity) {
+                    return response()->json(['message' => 'Row max capacity exceeded.'], 422);
+                }
+            }
+
+            // Check Shelf Capacity
+            if (!is_null($shelf->max_capacity)) {
+                $rowIds = ShelfSectionRow::whereIn('shelf_section_id', $shelf->sections->pluck('id'))->pluck('id');
+                $currentShelfBooks = Book::whereIn('shelf_section_row_id', $rowIds)->count();
+                if (($currentShelfBooks + 1) > $shelf->max_capacity) {
+                    return response()->json(['message' => 'Shelf max capacity exceeded.'], 422);
+                }
+            }
+        }
+
+        $book->update(['shelf_section_row_id' => $rowId]);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => $rowId
+                ? 'Book assigned to row.'
+                : 'Book removed from row.',
+            'book'    => $book->only('id', 'title', 'call_number', 'shelf_section_row_id'),
+        ]);
+    }
+
+    public function bulkAssignSection(Request $request)
+    {
+        $request->validate([
+            'book_ids'             => 'required|array',
+            'book_ids.*'           => 'exists:books,id',
+            'shelf_section_row_id' => 'nullable|exists:shelf_section_rows,id',
+        ]);
+
+        $rowId = $request->shelf_section_row_id;
+
+        if ($rowId) {
+            $row = ShelfSectionRow::with('section.shelf.sections.rows')->findOrFail($rowId);
+            $section = $row->section;
+            $shelf = $section->shelf;
+
+            $numBooksBeingAdded = count($request->book_ids);
+
+            // Check Row Capacity
+            if (!is_null($row->max_capacity)) {
+                $currentRowBooks = Book::where('shelf_section_row_id', $row->id)->count();
+                if (($currentRowBooks + $numBooksBeingAdded) > $row->max_capacity) {
+                    return response()->json(['message' => 'Row max capacity exceeded.'], 422);
+                }
+            }
+
+            // Check Shelf Capacity
+            if (!is_null($shelf->max_capacity)) {
+                $rowIds = ShelfSectionRow::whereIn('shelf_section_id', $shelf->sections->pluck('id'))->pluck('id');
+                $currentShelfBooks = Book::whereIn('shelf_section_row_id', $rowIds)->count();
+                if (($currentShelfBooks + $numBooksBeingAdded) > $shelf->max_capacity) {
+                    return response()->json(['message' => 'Shelf max capacity exceeded.'], 422);
+                }
+            }
+        }
+
+        Book::whereIn('id', $request->book_ids)->update(['shelf_section_row_id' => $rowId]);
+
+        $updatedBooks = Book::whereIn('id', $request->book_ids)->get(['id', 'title', 'call_number', 'shelf_section_row_id']);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => $rowId ? 'Books assigned to row.' : 'Books removed from row.',
+            'books'   => $updatedBooks,
+        ]);
+    }
+
+    /**
+     * Search books that are NOT yet assigned to any shelf section.
+     * Used by the unassigned books panel in the floor editor.
+     */
+    public function searchUnassigned(Request $request)
+    {
+        $query = Book::where('is_active', true)
+            ->whereNull('shelf_section_row_id');
+
+        if ($request->filled('category_ids') && is_array($request->category_ids)) {
+            $query->whereIn('category_id', $request->category_ids);
+        }
+
+        if ($request->filled('q')) {
+            $search = $request->q;
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                  ->orWhere('call_number', 'like', "%{$search}%")
+                  ->orWhere('author', 'like', "%{$search}%");
+            });
+        }
+
+        $books = $query->select('id', 'title', 'author', 'call_number', 'cover_image')
+            ->limit(30)
+            ->get()
+            ->map(function ($book) {
+                return [
+                    'id'          => $book->id,
+                    'title'       => $book->title,
+                    'author'      => $book->author,
+                    'call_number' => $book->call_number,
+                    'cover_url'   => $book->cover_image ? asset('storage/' . $book->cover_image) : null,
+                ];
+            });
+
+        return response()->json($books);
     }
 
     /* ─── Private Helpers ─── */
