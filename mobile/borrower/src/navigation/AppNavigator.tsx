@@ -13,7 +13,8 @@ import BorrowingsScreen from '../screens/BorrowingsScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import BookDetailScreen from '../screens/BookDetailScreen';
 import BookLocationScreen from '../screens/BookLocationScreen';
-import LocateBookScreen from '../screens/LocateBookScreen'; // ✅ import
+import LocateBookScreen from '../screens/LocateBookScreen';
+import FloorMapScreen from '../screens/FloorMapScreen';
 
 /* ================= TYPES ================= */
 export type RootStackParamList = {
@@ -30,6 +31,7 @@ export type RootStackParamList = {
 export type TabParamList = {
   Home: undefined;
   Borrowings: undefined;
+  FloorMap: undefined;
   Profile: { openResubmit?: boolean };
 };
 
@@ -48,6 +50,8 @@ function MainTabs() {
             iconName = focused ? 'home' : 'home-outline';
           } else if (route.name === 'Borrowings') {
             iconName = focused ? 'book' : 'book-outline';
+          } else if (route.name === 'FloorMap') {
+            iconName = focused ? 'map' : 'map-outline';
           } else if (route.name === 'Profile') {
             iconName = focused ? 'person' : 'person-outline';
           }
@@ -60,6 +64,7 @@ function MainTabs() {
     >
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Borrowings" component={BorrowingsScreen} />
+      <Tab.Screen name="FloorMap" component={FloorMapScreen} options={{ title: 'Floor Map' }} />
       <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
   );

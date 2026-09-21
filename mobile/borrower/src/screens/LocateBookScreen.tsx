@@ -145,6 +145,7 @@ export default function LocateBookScreen({ route, navigation }: LocateBookScreen
                 width={svgW}
                 height={svgH}
                 viewBox={`0 0 ${EDITOR_W} ${EDITOR_H}`}
+                preserveAspectRatio="xMidYMid meet"
               >
                 {/* 1. Background Image */}
                 {floorData?.image_url ? (
@@ -191,10 +192,10 @@ export default function LocateBookScreen({ route, navigation }: LocateBookScreen
                   return (
                     <G
                       key={`obj-${i}`}
-                      transform={`translate(${obj.x_position}, ${obj.y_position}) rotate(${rotation}, ${w / 2}, ${h / 2})`}
+                      transform={`translate(${obj.x_position}, ${obj.y_position}) rotate(${rotation})`}
                     >
                       {obj.type === 'chair' ? (
-                        <Circle cx={w / 2} cy={w / 2} r={w / 2} fill={clr} stroke="#fff" strokeWidth={1.5} />
+                        <Circle cx={0} cy={0} r={w / 2} fill={clr} stroke="#fff" strokeWidth={1.5} />
                       ) : (
                         <Rect width={w} height={h} fill={clr} stroke="#fff" strokeWidth={1} rx={3} ry={3} />
                       )}
@@ -227,7 +228,7 @@ export default function LocateBookScreen({ route, navigation }: LocateBookScreen
                   return (
                     <G
                       key={`shelf-${shelf.id}`}
-                      transform={`translate(${shelf.x_position}, ${shelf.y_position}) rotate(${rotation}, ${W / 2}, ${H / 2})`}
+                      transform={`translate(${shelf.x_position}, ${shelf.y_position}) rotate(${rotation})`}
                     >
                       {/* Outer Shelf Rectangle */}
                       <Rect

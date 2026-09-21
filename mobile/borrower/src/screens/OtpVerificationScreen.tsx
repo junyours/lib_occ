@@ -5,7 +5,6 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  Alert,
   ActivityIndicator,
   Image,
 } from 'react-native';
@@ -15,6 +14,7 @@ import { RouteProp } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { RootStackParamList } from '../navigation/types';
 import api from '../api/client';
+import { AlertModal, useAlert } from '../components/AlertModal';
 
 const BASE_URL = 'http://192.168.1.81:8000';
 
@@ -25,13 +25,13 @@ type OtpVerificationProps = {
 
 export default function OtpVerificationScreen({ navigation, route }: OtpVerificationProps) {
   const { email } = route.params;
-
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
+  const { alertConfig, showAlert, hideAlert } = useAlert();
 
   const handleVerifyOTP = async () => {
     if (!otp.trim()) {
-      Alert.alert('Error', 'Please enter OTP');
+      showAlert('Error', 'Please enter OTP');
       return;
     }
 
@@ -57,7 +57,7 @@ export default function OtpVerificationScreen({ navigation, route }: OtpVerifica
       // just get view-only access until an admin verifies them. Let the
       // person know that up front instead of silently limiting them later.
       if (isPending) {
-        Alert.alert(
+        showAlert(
           'Account Pending Verification',
           "You're in! Your account is still pending verification by an admin, so for now you can browse the library, but Borrow In / Borrow Out will stay disabled until your account is verified.",
           [{ text: 'Got it', onPress: () => navigation.replace('Main') }]
@@ -66,7 +66,7 @@ export default function OtpVerificationScreen({ navigation, route }: OtpVerifica
         navigation.replace('Main');
       }
     } catch (error: any) {
-      Alert.alert(
+      showAlert(
         'Error',
         error.response?.data?.message || 'Invalid or expired OTP'
       );
@@ -79,61 +79,64 @@ export default function OtpVerificationScreen({ navigation, route }: OtpVerifica
     setLoading(true);
     try {
       await api.post('/borrower/send-otp', { email });
-      Alert.alert('Success', 'OTP resent successfully');
+      showAlert('Success', 'OTP resent successfully');
     } catch (error: any) {
-      Alert.alert('Error', 'Failed to resend OTP');
+      showAlert('Error', 'Failed to resend OTP');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <LinearGradient colors={['#085d42', '#0d805a']} style={styles.container}>
-      <View style={styles.innerContainer}>
+    <>
+      <LinearGradient colors={['#085d42', '#0d805a']} style={styles.container}>
+        <View style={styles.innerContainer}>
 
-        <Image
-          source={{ uri: `${BASE_URL}/storage/images/lib.png` }}
-          style={styles.logo}
-        />
-
-        <Text style={styles.title}>Verify OTP</Text>
-        <Text style={styles.subtitle}>Enter the code sent to</Text>
-        <Text style={styles.email}>{email}</Text>
-
-        <View style={styles.card}>
-
-          <TextInput
-            style={styles.input}
-            placeholder="Enter 6-digit OTP"
-            keyboardType="number-pad"
-            value={otp}
-            onChangeText={setOtp}
-            maxLength={6}
-            textAlign="center"
+          <Image
+            source={{ uri: `${BASE_URL}/storage/images/lib.png` }}
+            style={styles.logo}
           />
 
-          <TouchableOpacity
-            style={styles.button}
-            onPress={handleVerifyOTP}
-            disabled={loading}
-          >
-            <LinearGradient colors={['#7c3aed', '#2563eb']} style={styles.buttonInner}>
-              {loading ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <Text style={styles.buttonText}>Verify</Text>
-              )}
-            </LinearGradient>
-          </TouchableOpacity>
+          <Text style={styles.title}>Verify OTP</Text>
+          <Text style={styles.subtitle}>Enter the code sent to</Text>
+          <Text style={styles.email}>{email}</Text>
 
-          <TouchableOpacity onPress={handleResendOTP}>
-            <Text style={styles.resend}>Resend OTP</Text>
-          </TouchableOpacity>
+          <View style={styles.card}>
+
+            <TextInput
+              style={styles.input}
+              placeholder="Enter 6-digit OTP"
+              keyboardType="number-pad"
+              value={otp}
+              onChangeText={setOtp}
+              maxLength={6}
+              textAlign="center"
+            />
+
+            <TouchableOpacity
+              style={styles.button}
+              onPress={handleVerifyOTP}
+              disabled={loading}
+            >
+              <LinearGradient colors={['#7c3aed', '#2563eb']} style={styles.buttonInner}>
+                {loading ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <Text style={styles.buttonText}>Verify</Text>
+                )}
+              </LinearGradient>
+            </TouchableOpacity>
+
+            <TouchableOpacity onPress={handleResendOTP}>
+              <Text style={styles.resend}>Resend OTP</Text>
+            </TouchableOpacity>
+
+          </View>
 
         </View>
-
-      </View>
-    </LinearGradient>
+      </LinearGradient>
+      <AlertModal config={alertConfig} onClose={hideAlert} />
+    </>
   );
 }
 
