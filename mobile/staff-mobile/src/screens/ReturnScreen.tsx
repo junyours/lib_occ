@@ -14,7 +14,6 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { RootStackParamList } from '../navigation/AppNavigator';
-import api from '../api/client';
 import { Ionicons } from '@expo/vector-icons';
 
 const C = {
@@ -31,7 +30,7 @@ const C = {
 };
 
 type ReturnScreenProps = {
-  navigation: NativeStackNavigationProp<RootStackParamList, 'ReturnScreen'>;
+  navigation: NativeStackNavigationProp<RootStackParamList>;
 };
 
 export default function ReturnScreen({ navigation }: ReturnScreenProps) {
@@ -40,7 +39,6 @@ export default function ReturnScreen({ navigation }: ReturnScreenProps) {
   const [scanned, setScanned] = useState(false);
   const [barcode, setBarcode] = useState('');
   const [loading, setLoading] = useState(false);
-  const [damageLoading, setDamageLoading] = useState(false);
 
   const openScanner = async () => {
     const result = await requestPermission();
@@ -52,48 +50,32 @@ export default function ReturnScreen({ navigation }: ReturnScreenProps) {
     }
   };
 
-  const processReturn = async (code: string, isDamaged: boolean = false) => {
-    const setLoadingState = isDamaged ? setDamageLoading : setLoading;
-    setLoadingState(true);
-    try {
-      const endpoint = isDamaged ? '/staff/return-with-damage' : '/staff/return';
-      const response = await api.post(endpoint, { barcode: code });
-      Alert.alert('Success', response.data.message);
-      setBarcode('');
-      navigation.goBack();
-    } catch (error: any) {
-      Alert.alert('Error', error.response?.data?.message || 'Something went wrong');
-    } finally {
-      setLoadingState(false);
-      setShowScanner(false);
-      setScanned(false);
+  const goToLocate = (code: string) => {
+    const trimmed = code.trim();
+    if (!trimmed) {
+      Alert.alert('Error', 'Please enter a barcode');
+      return;
     }
+    setShowScanner(false);
+    setScanned(false);
+    setBarcode(trimmed);
+    navigation.navigate('ReturnLocateScreen', { barcode: trimmed });
   };
 
   const handleBarCodeScanned = ({ data }: { data: string }) => {
     if (scanned) return;
     setScanned(true);
     setBarcode(data);
-    setTimeout(() => {
-      Alert.alert(
-        'Book Scanned',
-        `Barcode: ${data}\n\nWhat would you like to do?`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Return Normally', onPress: () => processReturn(data, false) },
-          { text: 'Report Damage & Return', onPress: () => processReturn(data, true), style: 'destructive' },
-        ],
-        { cancelable: true }
-      );
-    }, 150);
+    goToLocate(data);
   };
 
-  const handleManualSubmit = (isDamaged: boolean = false) => {
-    if (!barcode.trim()) {
-      Alert.alert('Error', 'Please enter a barcode');
-      return;
+  const handleManualLocate = () => {
+    setLoading(true);
+    try {
+      goToLocate(barcode);
+    } finally {
+      setLoading(false);
     }
-    processReturn(barcode, isDamaged);
   };
 
   // Scanner view
@@ -168,36 +150,23 @@ export default function ReturnScreen({ navigation }: ReturnScreenProps) {
             value={barcode}
             onChangeText={setBarcode}
             autoCapitalize="none"
+            onSubmitEditing={handleManualLocate}
           />
 
-          <View style={styles.buttonRow}>
-            <TouchableOpacity
-              style={[styles.submitButton, loading && styles.disabledButton]}
-              onPress={() => handleManualSubmit(false)}
-              disabled={loading || damageLoading}
-            >
-              {loading ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <Text style={styles.submitButtonText}>Return Book</Text>
-              )}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.damageButton, damageLoading && styles.disabledButton]}
-              onPress={() => handleManualSubmit(true)}
-              disabled={loading || damageLoading}
-            >
-              {damageLoading ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <>
-                  <Ionicons name="warning-outline" size={18} color="#fff" />
-                  <Text style={styles.damageButtonText}>Report Damage & Return</Text>
-                </>
-              )}
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity
+            style={[styles.locateButton, loading && styles.disabledButton]}
+            onPress={handleManualLocate}
+            disabled={loading}
+          >
+            {loading ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <>
+                <Ionicons name="locate-outline" size={20} color="#fff" />
+                <Text style={styles.locateButtonText}>Locate Book</Text>
+              </>
+            )}
+          </TouchableOpacity>
         </View>
       </View>
     </SafeAreaView>
@@ -280,20 +249,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     marginBottom: 24,
   },
-  buttonRow: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  submitButton: {
-    flex: 1,
+  locateButton: {
     backgroundColor: C.blue,
-    paddingVertical: 14,
-    borderRadius: 40,
-    alignItems: 'center',
-  },
-  damageButton: {
-    flex: 1,
-    backgroundColor: C.red,
     paddingVertical: 14,
     borderRadius: 40,
     alignItems: 'center',
@@ -301,18 +258,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
   },
-  damageButtonText: {
+  locateButtonText: {
     color: '#fff',
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '600',
   },
   disabledButton: {
     opacity: 0.7,
-  },
-  submitButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
   },
   center: {
     flex: 1,

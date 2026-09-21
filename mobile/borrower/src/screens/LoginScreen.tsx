@@ -5,7 +5,6 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  Alert,
   ActivityIndicator,
   Image,
   KeyboardAvoidingView,
@@ -18,6 +17,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import api from '../api/client';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AlertModal, useAlert } from '../components/AlertModal';
 
 type LoginScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'Login'>;
@@ -31,7 +31,8 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
   const [password, setPassword] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
   const [showTerms, setShowTerms] = useState(false);
-  
+  const { alertConfig, showAlert, hideAlert } = useAlert();
+
   // Forgot Password States
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [resetEmail, setResetEmail] = useState<string>('');
@@ -44,7 +45,7 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
   // ================= LOGIN =================
   const handleLogin = async () => {
     if (!email.trim() || !password.trim()) {
-      Alert.alert('Error', 'Please fill all fields');
+      showAlert('Error', 'Please fill all fields');
       return;
     }
 
@@ -58,7 +59,7 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
       const { token, borrower } = response.data;
 
       if (!token) {
-        Alert.alert('Error', 'No token received from server');
+        showAlert('Error', 'No token received from server');
         return;
       }
 
@@ -68,7 +69,7 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
       navigation.replace('Main');
 
     } catch (error: any) {
-      Alert.alert(
+      showAlert(
         'Login Failed',
         error.response?.data?.message || 'Invalid credentials'
       );
@@ -80,7 +81,7 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
   // ================= FORGOT PASSWORD - SEND OTP =================
   const handleSendResetOtp = async () => {
     if (!resetEmail.trim()) {
-      Alert.alert('Error', 'Please enter your email');
+      showAlert('Error', 'Please enter your email');
       return;
     }
 
@@ -88,9 +89,9 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
     try {
       await api.post('/borrower/forgot-password', { email: resetEmail });
       setResetCodeSent(true);
-      Alert.alert('Success', 'OTP sent to your email');
+      showAlert('Success', 'OTP sent to your email');
     } catch (error: any) {
-      Alert.alert(
+      showAlert(
         'Error',
         error.response?.data?.message || 'Failed to send OTP'
       );
@@ -102,17 +103,17 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
   // ================= FORGOT PASSWORD - VERIFY OTP & RESET =================
   const handleResetPassword = async () => {
     if (!resetOtp.trim() || !newPassword.trim() || !confirmNewPassword.trim()) {
-      Alert.alert('Error', 'Please fill all fields');
+      showAlert('Error', 'Please fill all fields');
       return;
     }
 
     if (newPassword !== confirmNewPassword) {
-      Alert.alert('Error', 'Passwords do not match');
+      showAlert('Error', 'Passwords do not match');
       return;
     }
 
     if (newPassword.length < 8) {
-      Alert.alert('Error', 'Password must be at least 8 characters');
+      showAlert('Error', 'Password must be at least 8 characters');
       return;
     }
 
@@ -125,7 +126,7 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
         password_confirmation: confirmNewPassword,
       });
 
-      Alert.alert('Success', 'Password reset successfully. Please login.');
+      showAlert('Success', 'Password reset successfully. Please login.');
       setShowForgotPassword(false);
       setResetCodeSent(false);
       setResetEmail('');
@@ -133,7 +134,7 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
       setNewPassword('');
       setConfirmNewPassword('');
     } catch (error: any) {
-      Alert.alert(
+      showAlert(
         'Error',
         error.response?.data?.message || 'Failed to reset password'
       );
@@ -204,8 +205,8 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
             />
 
             {/* Forgot Password Link */}
-            <TouchableOpacity 
-              onPress={() => setShowForgotPassword(true)} 
+            <TouchableOpacity
+              onPress={() => setShowForgotPassword(true)}
               style={styles.forgotPasswordContainer}
             >
               <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
@@ -359,6 +360,8 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
           </View>
         </View>
       </Modal>
+
+      <AlertModal config={alertConfig} onClose={hideAlert} />
     </KeyboardAvoidingView>
   );
 }

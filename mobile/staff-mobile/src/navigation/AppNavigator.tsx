@@ -16,6 +16,8 @@ import ReportListScreen from '../screens/ReportListScreen';
 import DamageScreen from '../screens/DamageScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import ManualTransactionModal from '../screens/ManualtransactionScreen';
+import LocateBookScreen from '../screens/LocateBookScreen';
+import ReturnLocateScreen from '../screens/ReturnLocateScreen';
 
 // Extend the param list with all screens used in navigation
 export type RootStackParamList = {
@@ -26,21 +28,23 @@ export type RootStackParamList = {
   // Add missing screens
   BorrowScreen: undefined;
   ReturnScreen: undefined;
+  ReturnLocateScreen: { barcode: string };
   ReportsScreen: undefined;
   DamageScreen: undefined;
   Profile: undefined;
+  LocateBookScreen: undefined;
 };
 
 const Stack = createStackNavigator<RootStackParamList>();
-const Tab   = createBottomTabNavigator();
+const Tab = createBottomTabNavigator();
 
 const C = {
-  deepGreen:  '#0f4c2a',
-  midGreen:   '#1a7a42',
-  muted:      '#5a7265',
-  border:     '#c6e8d4',
-  white:      '#ffffff',
-  bg:         '#f4fbf6',
+  deepGreen: '#0f4c2a',
+  midGreen: '#1a7a42',
+  muted: '#5a7265',
+  border: '#c6e8d4',
+  white: '#ffffff',
+  bg: '#f4fbf6',
 };
 
 // Empty screen for the FAB tab
@@ -54,7 +58,7 @@ function MainTabs() {
       <Tab.Navigator
         screenOptions={({ route }) => ({
           headerShown: false,
-          tabBarActiveTintColor:   C.midGreen,
+          tabBarActiveTintColor: C.midGreen,
           tabBarInactiveTintColor: C.muted,
           tabBarStyle: {
             backgroundColor: C.white,
@@ -67,19 +71,19 @@ function MainTabs() {
           tabBarLabelStyle: { fontSize: 10, fontWeight: '600' },
           tabBarIcon: ({ focused, color, size }) => {
             const icons: Record<string, [string, string]> = {
-              Home:    ['home',              'home-outline'],
-              Borrow:  ['book',              'book-outline'],
-              Manual:  ['add',               'add'],          // placeholder, overridden below
-              Return:  ['return-down-back',  'return-down-back-outline'],
-              Reports: ['bar-chart',         'bar-chart-outline'],
+              Home: ['home', 'home-outline'],
+              Borrow: ['book', 'book-outline'],
+              Manual: ['add', 'add'],          // placeholder, overridden below
+              Return: ['return-down-back', 'return-down-back-outline'],
+              Reports: ['bar-chart', 'bar-chart-outline'],
             };
             const [active, inactive] = icons[route.name] ?? ['ellipse', 'ellipse-outline'];
             return <Ionicons name={(focused ? active : inactive) as any} size={size} color={color} />;
           },
         })}
       >
-        <Tab.Screen name="Home"    component={StaffDashboard} />
-        <Tab.Screen name="Borrow"  component={BorrowScreen} />
+        <Tab.Screen name="Home" component={StaffDashboard} />
+        <Tab.Screen name="Borrow" component={BorrowScreen} />
 
         {/* ── Center FAB tab ── */}
         <Tab.Screen
@@ -96,7 +100,7 @@ function MainTabs() {
           }}
         />
 
-        <Tab.Screen name="Return"  component={ReturnScreen} />
+        <Tab.Screen name="Return" component={ReturnScreen} />
         <Tab.Screen name="Reports" component={ReportsScreen} />
       </Tab.Navigator>
 
@@ -127,16 +131,18 @@ export default function AppNavigator() {
   return (
     <NavigationContainer>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="Login"            component={LoginScreen} />
-        <Stack.Screen name="MainTabs"         component={MainTabs} />
+        <Stack.Screen name="Login" component={LoginScreen} />
+        <Stack.Screen name="MainTabs" component={MainTabs} />
         <Stack.Screen name="ActiveBorrowings" component={ActiveBorrowingsScreen} />
-        <Stack.Screen name="ReportList"       component={ReportListScreen} />
+        <Stack.Screen name="ReportList" component={ReportListScreen} />
         {/* Add missing screens – they may be used for navigation from tab screens */}
-        <Stack.Screen name="BorrowScreen"     component={BorrowScreen} />
-        <Stack.Screen name="ReturnScreen"     component={ReturnScreen} />
-        <Stack.Screen name="ReportsScreen"    component={ReportsScreen} />
-        <Stack.Screen name="DamageScreen"     component={DamageScreen} />
-        <Stack.Screen name="Profile"          component={ProfileScreen} />
+        <Stack.Screen name="BorrowScreen" component={BorrowScreen} />
+        <Stack.Screen name="ReturnScreen" component={ReturnScreen} />
+        <Stack.Screen name="ReportsScreen" component={ReportsScreen} />
+        <Stack.Screen name="DamageScreen" component={DamageScreen} />
+        <Stack.Screen name="Profile" component={ProfileScreen} />
+        <Stack.Screen name="LocateBookScreen" component={LocateBookScreen} />
+        <Stack.Screen name="ReturnLocateScreen" component={ReturnLocateScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );
