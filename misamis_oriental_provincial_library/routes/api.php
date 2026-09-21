@@ -48,9 +48,7 @@ Route::get('/test', function () {
     return response()->json(['message' => 'API is working']);
 });
 
-//🗺️ FLOOR LAYOUT API (PUBLIC)
-Route::get('/floor-layouts/{floor}', [FloorLayoutApiController::class, 'show'])
-    ->name('api.floor-layouts.show');
+//🗺️ FLOOR LAYOUT API — moved to protected borrower routes below
 
 // 🔒 PROTECTED ROUTES (Require Sanctum Token)
 Route::middleware('auth:sanctum')->group(function () {
@@ -73,6 +71,9 @@ Route::middleware('auth:sanctum')->group(function () {
     // ✅ NEW: Staff issues a borrow-out request (only staff)
     Route::post('/staff/issue-borrow-out', [StaffBorrowController::class, 'issueBorrowOut'])->middleware('role:staff');
     
+    // ✅ NEW: Locate book by barcode
+    Route::get('/staff/books/locate/{barcode}', [StaffBorrowController::class, 'locateBook']);
+
     // 📊 REPORT ENDPOINTS (NEW)
     Route::get('/staff/summary-stats', [StaffReportController::class, 'summaryStats']);
 
@@ -105,6 +106,10 @@ Route::middleware('auth:sanctum')->group(function () {
     /* =========================
        BORROWER FUNCTIONS (PROTECTED)
     ========================= */
+    // 🗺️ Floor Layouts (for Floor Map tab)
+    Route::get('/borrower/floor-layouts', [FloorLayoutApiController::class, 'index']);
+    Route::get('/borrower/floor-layouts/{floorLayout}', [FloorLayoutApiController::class, 'show']);
+
     // 📚 Books
     Route::get('/borrower/books', [BorrowerBookController::class, 'index']);
     Route::get('/borrower/books/{id}', [BorrowerBookController::class, 'show']);

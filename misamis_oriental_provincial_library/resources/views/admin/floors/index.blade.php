@@ -26,11 +26,8 @@
                 {{-- Canvas Preview --}}
                 <div class="relative w-full bg-slate-100 overflow-hidden" style="height: 220px;">
 
-                    {{-- Background image --}}
-                    @if($floor->background_image)
-                    <img src="{{ asset('storage/' . $floor->background_image) }}"
-                         class="absolute inset-0 w-full h-full object-cover opacity-40">
-                    @else
+                    {{-- Background image fallback --}}
+                    @if(!$floor->background_image)
                     <div class="absolute inset-0 flex items-center justify-center">
                         <svg class="w-12 h-12 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M4 5a1 1 0 011-1h5a1 1 0 011 1v5a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h5a1 1 0 011 1v5a1 1 0 01-1 1h-5a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h5a1 1 0 011 1v5a1 1 0 01-1 1H5a1 1 0 01-1-1v-5zM14 15a1 1 0 011-1h5a1 1 0 011 1v5a1 1 0 01-1 1h-5a1 1 0 01-1-1v-5z"/></svg>
                     </div>
@@ -66,7 +63,7 @@
                             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h5a1 1 0 011 1v5a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h5a1 1 0 011 1v5a1 1 0 01-1 1h-5a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h5a1 1 0 011 1v5a1 1 0 01-1 1H5a1 1 0 01-1-1v-5zM14 15a1 1 0 011-1h5a1 1 0 011 1v5a1 1 0 01-1 1h-5a1 1 0 01-1-1v-5z"/></svg>
                         </a>
                         <form action="{{ route('admin.floors.destroy', $floor) }}" method="POST"
-                              onsubmit="return confirm('Delete {{ addslashes($floor->name) }} and all its shelves?');">
+                              onsubmit="event.preventDefault(); Swal.fire({title: 'Delete Floor?', text: 'Delete {{ addslashes($floor->name) }} and all its shelves?', icon: 'warning', showCancelButton: true, confirmButtonColor: '#dc2626', confirmButtonText: 'Delete'}).then((result) => { if (result.isConfirmed) this.submit(); });">
                             @csrf @method('DELETE')
                             <button type="submit"
                                     class="w-8 h-8 flex items-center justify-center rounded-lg bg-red-50 hover:bg-red-100 text-red-400 hover:text-red-600 transition-colors"

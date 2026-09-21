@@ -104,6 +104,10 @@
                                 <p class="text-xs text-slate-400 uppercase font-bold mb-1">Code / Name</p>
                                 <p class="text-base font-extrabold text-blue-600 truncate" x-text="selectedShelf.code"></p>
                                 <p class="text-xs text-slate-500 truncate" x-text="selectedShelf.name || '—'"></p>
+                                <div class="mt-2 inline-flex items-center gap-1.5 px-2 py-1 bg-indigo-50 text-indigo-700 text-xs font-bold rounded border border-indigo-100">
+                                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                                    <span x-text="(selectedShelf.sections || []).reduce((acc, sec) => acc + (sec.rows || []).reduce((rAcc, row) => rAcc + (row.books ? row.books.length : 0), 0), 0) + ' Assigned Books'"></span>
+                                </div>
                             </div>
                             <div class="flex gap-1 shrink-0">
                                 <button @click="openEditShelfModal(selectedShelf)"
@@ -131,7 +135,7 @@
                                     {{-- Section header --}}
                                     <div class="flex items-center justify-between px-3 py-2 text-white text-xs font-bold"
                                         :style="'background-color:' + (section.color || '#3b82f6')">
-                                        <span x-text="section.section_code"></span>
+                                        <span x-text="section.section_code + ' (' + (section.rows || []).reduce((acc, row) => acc + (row.books ? row.books.length : 0), 0) + ' books)'"></span>
                                         <button @click="openRowEditor(selectedShelf, section)" class="bg-white bg-opacity-20 hover:bg-opacity-30 rounded px-2 py-0.5 text-[10px]">
                                             + Edit Rows
                                         </button>
@@ -564,6 +568,13 @@ function floorEditor(initialFloor, bgUrl, categories, initialObjects) {
             const H = shelf.height || 70;
             const sections = (shelf.sections || []).slice().sort((a, b) => a.sort_order - b.sort_order);
 
+            let totalBooks = 0;
+            sections.forEach(sec => {
+                (sec.rows || []).forEach(row => {
+                    totalBooks += (row.books ? row.books.length : 0);
+                });
+            });
+
             const group = this.makeDraggableGroup('shelf-', shelf, (s, g) => this.selectShelf(s, g));
 
             // Shelf background
@@ -578,6 +589,9 @@ function floorEditor(initialFloor, bgUrl, categories, initialObjects) {
             if (sections.length > 0) {
                 const stripH = (H - 22) / sections.length; // 22px reserved for label
                 sections.forEach((sec, i) => {
+                    let secBooks = 0;
+                    (sec.rows || []).forEach(row => { secBooks += (row.books ? row.books.length : 0); });
+
                     group.add(new Konva.Rect({
                         x: 2, y: 22 + i * stripH,
                         width: W - 4, height: stripH - 1,
@@ -587,7 +601,7 @@ function floorEditor(initialFloor, bgUrl, categories, initialObjects) {
                     }));
                     group.add(new Konva.Text({
                         x: 4, y: 22 + i * stripH + 2,
-                        text: sec.section_code,
+                        text: sec.section_code + ' (' + secBooks + ')',
                         fontSize: 9, fill: '#fff', fontStyle: 'bold',
                         width: W - 8, ellipsis: true,
                     }));
@@ -596,7 +610,7 @@ function floorEditor(initialFloor, bgUrl, categories, initialObjects) {
 
             // Shelf code label (top)
             group.add(new Konva.Text({
-                text: shelf.code,
+                text: shelf.code + '\n(' + totalBooks + (totalBooks === 1 ? ' book)' : ' books)'),
                 fontSize: 11, fontStyle: 'bold', fill: '#ffffff',
                 width: W, padding: 5, align: 'center',
             }));
@@ -690,7 +704,8 @@ function floorEditor(initialFloor, bgUrl, categories, initialObjects) {
 
         async deleteSelectedObject() {
             if (!this.selectedObject) return;
-            if (!confirm('Delete this floor object?')) return;
+            const isConfirmed = await Swal.fire({ title: 'Delete object?', text: 'Are you sure you want to delete this floor object?', icon: 'warning', showCancelButton: true, confirmButtonColor: '#dc2626', confirmButtonText: 'Delete' }).then(r => r.isConfirmed);
+            if (!isConfirmed) return;
             const objId = this.selectedObject.id;
             try {
                 const res = await this.authFetch(`/admin/floors/${this.floor.id}/objects/${objId}`, 'DELETE');
@@ -764,7 +779,8 @@ function floorEditor(initialFloor, bgUrl, categories, initialObjects) {
         },
 
         async confirmDeleteShelf(shelf) {
-            if (!confirm(`Delete shelf "${shelf.code}"? This will also un-assign all books in its sections.`)) return;
+            const isConfirmed = await Swal.fire({ title: 'Delete Shelf?', text: `Delete shelf "${shelf.code}"? This will also un-assign all books in its sections.`, icon: 'warning', showCancelButton: true, confirmButtonColor: '#dc2626', confirmButtonText: 'Delete' }).then(r => r.isConfirmed);
+            if (!isConfirmed) return;
             try {
                 const res = await this.authFetch(`/admin/floors/${this.floor.id}/shelves/${shelf.id}`, 'DELETE');
                 if (res.ok) {
