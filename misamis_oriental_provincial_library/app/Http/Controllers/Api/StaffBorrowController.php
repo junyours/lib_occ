@@ -255,4 +255,48 @@ class StaffBorrowController extends Controller
             return response()->json(['message' => 'An error occurred while issuing the book.'], 500);
         }
     }
+
+    /**
+     * Locate a book by its copy barcode on the floor map.
+     */
+    public function locateBook($barcode)
+    {
+        $copy = \App\Models\BookCopy::where('barcode', $barcode)->first();
+        if (!$copy) {
+            return response()->json(['message' => 'Barcode not found'], 404);
+        }
+
+        $book = $copy->book;
+        if (!$book) {
+            return response()->json(['message' => 'Book not found for this barcode'], 404);
+        }
+
+        if (!$book->shelf_section_row_id) {
+            return response()->json(['message' => 'Location not set for this book'], 400);
+        }
+
+        $row = \App\Models\ShelfSectionRow::with([
+            'section.shelf.floorLayout.objects',
+            'section.shelf.floorLayout.shelves.sections.rows'
+        ])->find($book->shelf_section_row_id);
+
+        if (!$row || !$row->section || !$row->section->shelf || !$row->section->shelf->floorLayout) {
+             return response()->json(['message' => 'Incomplete shelf configuration or layout missing'], 400);
+        }
+
+        $shelf = $row->section->shelf;
+        $floorLayout = $shelf->floorLayout;
+
+        return response()->json([
+            'floor_layout' => $floorLayout,
+            'shelf_id' => $shelf->id,
+            'section_id' => $row->section->id,
+            'row_id' => $row->id,
+            'floor_name' => $floorLayout->name,
+            'shelf_code' => $shelf->code,
+            'shelf_name' => $shelf->name,
+            'section_code' => $row->section->section_code,
+            'row_code' => $row->row_code,
+        ]);
+    }
 }
