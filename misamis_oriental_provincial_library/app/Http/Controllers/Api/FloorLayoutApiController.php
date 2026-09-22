@@ -62,6 +62,14 @@ class FloorLayoutApiController extends Controller
             'shelves.sections.rows',
         ]);
 
+        $floorLayout->shelves->each(function ($shelf) {
+            $shelf->category_ids = collect($shelf->category_ids ?? [])
+                ->map(fn ($id) => (int) $id)
+                ->filter()
+                ->values()
+                ->all();
+        });
+
         return response()->json($floorLayout);
     }
 
