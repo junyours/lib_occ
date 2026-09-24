@@ -197,7 +197,7 @@
     <!-- Page Header -->
     <div class="flex items-center justify-between mb-6">
         <div>
-            <h1 style="font-family:'DM Serif Display',serif;font-size:1.6rem;color:var(--green-deep);margin:0;">Manage Books</h1>
+            <h1 style="font-family:'DM Serif Display',serif;font-size:1.6rem;color:var(--green-deep);margin:0;">Manage Collections</h1>
             <p style="color:var(--muted);font-size:0.85rem;margin-top:3px;">Manage your library's book collection.</p>
         </div>
         <div class="flex items-center gap-3">
@@ -280,7 +280,7 @@
                     </td>
                     <td>
                         <div class="flex items-center gap-1">
-                            <a href="{{ route('admin.books.show', $book) }}" class="action-btn view" title="View">
+                            <a href="{{ route('admin.books.show', ['book' => $book, 'redirect' => request()->fullUrl()]) }}" class="action-btn view" title="View">
                                 <i class="fas fa-eye"></i>
                             </a>
                             {{-- Updated edit link to include redirect parameter --}}

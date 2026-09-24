@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View, Text, FlatList, StyleSheet, ActivityIndicator,
-  SafeAreaView, StatusBar, TouchableOpacity, Modal,
+  StatusBar, TouchableOpacity, Modal,
   ScrollView, Image, RefreshControl,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context'; // ✅ use this instead
 import { Ionicons } from '@expo/vector-icons';
 import api from '../api/client';  
 
@@ -42,13 +43,13 @@ type Borrowing = {
   borrowed_at: string;
   due_date: string | null;
   returned_at?: string | null;
-  updated_at?: string | null; // ✅ ADDED for fallback
+  updated_at?: string | null;
   type: 'borrowed_in' | 'borrowed_out';
   status: string;
   fine_amount?: number | null;
   notes?: string | null;
-  confirmed_by?: string | null; // ✅ staff who processed/confirmed
-  returned_by?: string | null;  // ✅ staff who returned
+  confirmed_by?: string | null;
+  returned_by?: string | null;
 };
 
 type DueInfo = { text: string; color: string; icon: any; urgency: 'ok' | 'warn' | 'overdue' | 'none' | 'returned' };
@@ -90,12 +91,10 @@ function fmtTime(dateStr: string | null | undefined) {
   return new Date(dateStr).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
-// ✅ Helper: return the best available return date
 function getReturnDate(item: Borrowing): string {
   if (item.returned_at) {
     return fmtTime(item.returned_at);
   }
-  // If returned_at is missing but the item is returned, fallback to updated_at
   if (item.status === 'returned' && item.updated_at) {
     return fmtTime(item.updated_at);
   }
@@ -117,7 +116,6 @@ const URGENCY_BORDER: Record<string, string> = {
   returned: C.border,
 };
 
-// ── Status chip helper ─────────────────────────────────────────────────────────
 function StatusChip({ item }: { item: Borrowing }) {
   const due = formatDue(item);
   const label =
@@ -137,7 +135,6 @@ function StatusChip({ item }: { item: Borrowing }) {
   );
 }
 
-// ── Borrowing History Table ────────────────────────────────────────────────────
 type HistoryDetailModal = { visible: boolean; item: Borrowing | null; onClose: () => void };
 
 function HistoryDetailPopup({ visible, item, onClose }: HistoryDetailModal) {
@@ -160,9 +157,9 @@ function HistoryDetailPopup({ visible, item, onClose }: HistoryDetailModal) {
             { label: 'Type',           value: item.type === 'borrowed_out' ? 'Borrowed-Out' : 'Borrowed-In' },
             { label: 'Borrowed Date',  value: fmtTime(item.borrowed_at) },
             { label: 'Due Date',       value: item.due_date ? fmtTime(item.due_date) : '—' },
-            { label: 'Returned Date',  value: getReturnDate(item) }, // ✅ updated
-            { label: 'Confirmed By',   value: item.confirmed_by ?? '—' }, // ✅ added
-            { label: 'Return By',      value: item.returned_by ?? '—' },  // ✅ added
+            { label: 'Returned Date',  value: getReturnDate(item) },
+            { label: 'Confirmed By',   value: item.confirmed_by ?? '—' },
+            { label: 'Return By',      value: item.returned_by ?? '—' },
           ].map(row => (
             <View key={row.label} style={s.popupRow}>
               <Text style={s.popupLabel}>{row.label}</Text>
@@ -360,7 +357,7 @@ export default function BorrowingsScreen() {
         transparent={false}
         onRequestClose={() => setSelected(null)}
       >
-        <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['top', 'bottom']}>
           <StatusBar barStyle="dark-content" />
 
           <View style={s.mHead}>
@@ -427,8 +424,8 @@ export default function BorrowingsScreen() {
               <DR
                 icon="log-out-outline"
                 label="Return Date"
-                value={selected.returned_at ? fmtTime(selected.returned_at) : 'Not yet returned'}
-                valueColor={selected.returned_at ? C.emerald : C.muted}
+                value={getReturnDate(selected)}
+                valueColor={selected.returned_at || (selected.status === 'returned' && selected.updated_at) ? C.emerald : C.muted}
               />
               {selected.fine_amount != null && selected.fine_amount > 0 && (
                 <DR icon="cash-outline" label="Fine Amount" value={`₱${Number(selected.fine_amount).toFixed(2)}`} valueColor={C.red} />
@@ -479,9 +476,9 @@ export default function BorrowingsScreen() {
                 <TimelineStep
                   icon="checkmark-circle-outline"
                   label="Returned"
-                  date={selected.returned_at ? fmtTime(selected.returned_at) : 'Pending'}
-                  color={selected.returned_at ? C.emerald : C.muted}
-                  done={!!selected.returned_at}
+                  date={getReturnDate(selected)}
+                  color={selected.returned_at || (selected.status === 'returned' && selected.updated_at) ? C.emerald : C.muted}
+                  done={!!(selected.returned_at || (selected.status === 'returned' && selected.updated_at))}
                   last
                 />
               </View>
@@ -505,9 +502,11 @@ export default function BorrowingsScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
+    // ✅ SafeAreaView from react-native-safe-area-context with top edge
+    <SafeAreaView style={{ flex: 1, backgroundColor: C.deepGreen }} edges={['top']}>
       <StatusBar barStyle="light-content" backgroundColor={C.deepGreen} />
 
+      {/* Header is now inside the safe area — no more overlap */}
       <View style={s.header}>
         <View style={{ flex: 1 }}>
           <Text style={s.headerTitle}>My Borrowings</Text>
@@ -526,39 +525,41 @@ export default function BorrowingsScreen() {
         </View>
       </View>
 
-      <View style={s.filterBar}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingVertical: 2 }}>
-          <FilterPill id="all"      label="All"      count={counts.all} />
-          <FilterPill id="active"   label="Active"   count={counts.active} />
-          <FilterPill id="overdue"  label="Overdue"  count={counts.overdue} />
-          <FilterPill id="returned" label="Returned" count={counts.returned} />
-        </ScrollView>
-      </View>
+      <View style={{ flex: 1, backgroundColor: C.bg }}>
+        <View style={s.filterBar}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingVertical: 2 }}>
+            <FilterPill id="all"      label="All"      count={counts.all} />
+            <FilterPill id="active"   label="Active"   count={counts.active} />
+            <FilterPill id="overdue"  label="Overdue"  count={counts.overdue} />
+            <FilterPill id="returned" label="Returned" count={counts.returned} />
+          </ScrollView>
+        </View>
 
-      <FlatList
-        data={filtered}
-        keyExtractor={item => item.id.toString()}
-        renderItem={renderItem}
-        contentContainerStyle={s.list}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={C.midGreen}
-            colors={[C.midGreen]}
-          />
-        }
-        ListEmptyComponent={
-          <View style={s.empty}>
-            <Ionicons name="book-outline" size={52} color={C.border} />
-            <Text style={s.emptyTitle}>No borrowings found</Text>
-            <Text style={s.emptyTxt}>
-              {filter === 'all' ? 'You have no borrowing history yet' : `No ${filter} borrowings`}
-            </Text>
-          </View>
-        }
-      />
+        <FlatList
+          data={filtered}
+          keyExtractor={item => item.id.toString()}
+          renderItem={renderItem}
+          contentContainerStyle={s.list}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={C.midGreen}
+              colors={[C.midGreen]}
+            />
+          }
+          ListEmptyComponent={
+            <View style={s.empty}>
+              <Ionicons name="book-outline" size={52} color={C.border} />
+              <Text style={s.emptyTitle}>No borrowings found</Text>
+              <Text style={s.emptyTxt}>
+                {filter === 'all' ? 'You have no borrowing history yet' : `No ${filter} borrowings`}
+              </Text>
+            </View>
+          }
+        />
+      </View>
 
       <DetailModal />
     </SafeAreaView>
@@ -568,10 +569,9 @@ export default function BorrowingsScreen() {
 const s = StyleSheet.create({
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: C.bg },
 
-  // Header
   header: {
     backgroundColor: C.deepGreen,
-    paddingHorizontal: 20, paddingTop: 16, paddingBottom: 18,
+    paddingHorizontal: 20, paddingTop: 12, paddingBottom: 18,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -593,7 +593,6 @@ const s = StyleSheet.create({
   },
   overdueChipTxt: { color: C.red, fontSize: 11, fontWeight: '700' },
 
-  // Filters
   filterBar: { backgroundColor: C.white, borderBottomWidth: 1, borderBottomColor: C.border, paddingVertical: 10 },
   filterPill: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
@@ -609,10 +608,8 @@ const s = StyleSheet.create({
   filterBadgeTxt:       { fontSize: 10, fontWeight: '800', color: C.midGreen },
   filterBadgeTxtActive: { color: C.white },
 
-  // List
   list: { padding: 14, paddingBottom: 100 },
 
-  // Card
   card: {
     flexDirection: 'row', alignItems: 'center',
     borderRadius: 16, padding: 14, marginBottom: 10,
@@ -634,12 +631,10 @@ const s = StyleSheet.create({
   dueTxt:       { fontSize: 12, fontWeight: '600' },
   detailBtn:    { padding: 4 },
 
-  // Empty
   empty:      { alignItems: 'center', paddingTop: 70 },
   emptyTitle: { fontSize: 17, fontWeight: '700', color: C.charcoal, marginTop: 14 },
   emptyTxt:   { fontSize: 13, color: C.muted, marginTop: 4 },
 
-  // Modal header
   mHead: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     paddingHorizontal: 18, paddingVertical: 14,
@@ -652,7 +647,6 @@ const s = StyleSheet.create({
     backgroundColor: C.paleGreen, alignItems: 'center', justifyContent: 'center',
   },
 
-  // Book banner
   bookBanner: {
     flexDirection: 'row', gap: 14,
     backgroundColor: C.white, borderRadius: 18,
@@ -675,7 +669,6 @@ const s = StyleSheet.create({
   },
   catTxt: { fontSize: 10, fontWeight: '700', color: C.midGreen },
 
-  // Status banner
   statusBanner: {
     flexDirection: 'row', alignItems: 'center', gap: 12,
     borderRadius: 14, padding: 14, marginBottom: 12, borderWidth: 1.5,
@@ -685,7 +678,6 @@ const s = StyleSheet.create({
   statusChip:    { borderRadius: 99, paddingHorizontal: 10, paddingVertical: 5 },
   statusChipTxt: { fontSize: 11, fontWeight: '800' },
 
-  // Info cards
   infoCard: {
     backgroundColor: C.white, borderRadius: 18,
     padding: 16, marginBottom: 12,
@@ -696,7 +688,6 @@ const s = StyleSheet.create({
     textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 6,
   },
 
-  // Detail row
   dr: {
     flexDirection: 'row', alignItems: 'flex-start', gap: 10,
     paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: C.paleGreen,
@@ -711,7 +702,6 @@ const s = StyleSheet.create({
   descBlock: { paddingTop: 10 },
   descTxt:   { fontSize: 13, color: C.muted, lineHeight: 19, marginTop: 4 },
 
-  // Timeline
   timeline: { paddingTop: 4 },
   tlDot: {
     width: 32, height: 32, borderRadius: 16,
@@ -721,7 +711,6 @@ const s = StyleSheet.create({
   tlLabel: { fontSize: 13, fontWeight: '700' },
   tlDate:  { fontSize: 12, color: C.muted, marginTop: 2 },
 
-  // History table
   historySubtitle: {
     fontSize: 12, color: C.muted, marginBottom: 12,
     fontStyle: 'italic',
@@ -745,7 +734,6 @@ const s = StyleSheet.create({
   tdCell: { fontSize: 11, color: C.charcoal, fontWeight: '500', lineHeight: 15 },
   currentTag: { fontSize: 9, color: C.midGreen, fontWeight: '700', fontStyle: 'italic' },
 
-  // Type pill inside table
   typePill: {
     borderRadius: 99, paddingHorizontal: 7, paddingVertical: 3,
     alignSelf: 'flex-start', borderWidth: 1,
@@ -754,11 +742,9 @@ const s = StyleSheet.create({
   typePillIn:  { backgroundColor: C.lightGreen, borderColor: C.border },
   typePillTxt: { fontSize: 9, fontWeight: '800' },
 
-  // Status chip (small, for table)
   statusChipSmall:    { borderRadius: 99, paddingHorizontal: 7, paddingVertical: 3 },
   statusChipSmallTxt: { fontSize: 9, fontWeight: '800' },
 
-  // Popup
   popupOverlay: {
     flex: 1, backgroundColor: 'rgba(0,0,0,0.45)',
     justifyContent: 'center', alignItems: 'center', padding: 24,
@@ -787,7 +773,6 @@ const s = StyleSheet.create({
   popupLabel: { fontSize: 12, fontWeight: '700', color: C.muted, flex: 1 },
   popupValue: { fontSize: 13, fontWeight: '600', color: C.charcoal, flex: 1.4, textAlign: 'right' },
 
-  // Legend
   tableLegend: {
     flexDirection: 'row', gap: 16, marginTop: 10,
     paddingTop: 10, borderTopWidth: 1, borderTopColor: C.border,

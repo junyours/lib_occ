@@ -39,7 +39,7 @@
 <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:22px;">
     <div>
         <h1 style="font-family:'DM Serif Display',serif;font-size:1.6rem;color:var(--green-deep);margin:0;line-height:1.2;">
-            Overdue Loans Report
+            Overdue Transaction Report
         </h1>
         <p style="color:var(--muted);font-size:.83rem;margin-top:4px;">
             Books that have passed their due date and not yet returned.

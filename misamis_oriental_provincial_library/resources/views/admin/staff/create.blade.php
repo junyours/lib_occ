@@ -72,11 +72,25 @@
         <div class="section-divider"><span>Staff Information</span></div>
         <div class="f-grid-2">
 
-            <div class="f-group f-span-2">
-                <label class="f-label">Full Name <span class="req">*</span></label>
-                <input type="text" name="name" value="{{ old('name') }}" class="f-input" required>
-                @error('name')<p class="f-error"><i class="fas fa-exclamation-circle"></i>{{ $message }}</p>@enderror
-            </div>
+            <div class="f-grid-2" style="grid-column:span 2;gap:16px;">
+    <div class="f-group">
+        <label class="f-label">First Name <span class="req">*</span></label>
+        <input type="text" name="first_name" value="{{ old('first_name') }}" class="f-input" required>
+        @error('first_name')<p class="f-error"><i class="fas fa-exclamation-circle"></i>{{ $message }}</p>@enderror
+    </div>
+
+    <div class="f-group">
+        <label class="f-label">Last Name <span class="req">*</span></label>
+        <input type="text" name="last_name" value="{{ old('last_name') }}" class="f-input" required>
+        @error('last_name')<p class="f-error"><i class="fas fa-exclamation-circle"></i>{{ $message }}</p>@enderror
+    </div>
+    </div>
+
+    <div class="f-group f-span-2">
+        <label class="f-label">Middle Name</label>
+        <input type="text" name="middle_name" value="{{ old('middle_name') }}" class="f-input">
+        @error('middle_name')<p class="f-error"><i class="fas fa-exclamation-circle"></i>{{ $message }}</p>@enderror
+    </div>
 
             <div class="f-group">
                 <label class="f-label">Email <span class="req">*</span></label>
@@ -86,8 +100,21 @@
 
             <div class="f-group">
                 <label class="f-label">Phone</label>
-                <input type="text" name="phone" value="{{ old('phone') }}" class="f-input">
+                <input
+                    type="text"
+                    name="phone"
+                    value="{{ old('phone') }}"
+                    class="f-input"
+                    inputmode="numeric"
+                    pattern="[0-9]{11}"
+                    maxlength="11"
+                    minlength="11"
+                    title="Please enter exactly 11 digits (e.g., 09123456789)"
+                    placeholder="e.g. 09123456789"
+                    oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 11);"
+                >
                 @error('phone')<p class="f-error"><i class="fas fa-exclamation-circle"></i>{{ $message }}</p>@enderror
+                <p style="font-size:.7rem;color:var(--muted);margin-top:4px;">Exactly 11 digits, numbers only.</p>
             </div>
 
             <div class="f-group">

@@ -9,12 +9,12 @@ import {
   ScrollView,
   ActivityIndicator,
   Image,
-  SafeAreaView,
   StatusBar,
   Modal,
   FlatList,
   Pressable,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context'; // ✅ use this instead
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
@@ -56,15 +56,6 @@ type ProfileRouteProp = RouteProp<TabParamList, 'Profile'>;
 
 /* ════════════════════════════════════════════════════════════════
    MODULE-LEVEL COMPONENTS
-   These used to be defined *inside* ProfileScreen's function body.
-   That meant every render created a brand-new function reference for
-   each of them, so React treated them as a different component type
-   on every keystroke (since typing updates state → re-render →
-   ProfileScreen body runs again → new function objects) and remounted
-   them — tearing down and rebuilding the TextInput (and the keyboard
-   with it) after every single character. Defining them once, here,
-   at module scope keeps their identity stable across renders, so
-   React just updates props instead of unmounting/remounting.
 ════════════════════════════════════════════════════════════════ */
 
 const InfoRow = ({ icon, label, value }: { icon: any; label: string; value: string }) => (
@@ -107,7 +98,7 @@ const IdTypePickerModal = ({ visible, onClose, selectedIdType, onSelect }: IdTyp
 
   return (
     <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={onClose}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: C.white }}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: C.white }} edges={['top', 'bottom']}>
         <View style={s.modalHeader}>
           <Text style={s.modalTitle}>Select ID Type</Text>
           <TouchableOpacity onPress={onClose} style={s.closeCircle}>
@@ -162,9 +153,6 @@ type ResubmitFormProps = {
   resubmitLoading: boolean;
 };
 
-// Lives inside the View Details modal only — a rejected borrower's one
-// path to fixing their account is: View Details → see field + reason →
-// update that field → resubmit. There is no general-purpose edit here.
 const ResubmitForm = ({
   isRejected,
   rejectionField,
@@ -277,14 +265,11 @@ const DetailsModal = ({
   onSelectIdType,
 }: DetailsModalProps) => (
   <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={onClose}>
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['top', 'bottom']}>
       <StatusBar barStyle="dark-content" backgroundColor={C.bg} />
       <View style={s.modalHeader}>
         <Text style={s.modalTitle}>Borrower Details</Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          {/* Rejected accounts can't jump into general editing — the
-              only edit path while rejected is the resubmit form below,
-              scoped to the single rejected field. */}
           {!isRejected && (
             <TouchableOpacity style={[s.headerBtn, { backgroundColor: C.lightGreen }]} onPress={onStartEdit}>
               <Ionicons name="pencil-outline" size={16} color={C.midGreen} />
@@ -322,7 +307,6 @@ const DetailsModal = ({
           </View>
         )}
 
-        {/* The one and only editing surface for a rejected borrower */}
         <ResubmitForm
           isRejected={isRejected}
           rejectionField={rejectionField}
@@ -357,7 +341,6 @@ const DetailsModal = ({
                 resizeMode="cover"
                 onError={(e) => {
                   console.log('ID image failed to load:', e.nativeEvent);
-                  // You can set a state here to show a fallback
                 }}
               />
               <View style={s.idDetailImageOverlay}>
@@ -446,12 +429,8 @@ export default function ProfileScreen({ navigation }: any) {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [selectedImage, setSelectedImage]   = useState<any>(null);
   const [showDetails, setShowDetails]       = useState(false);
-  // editMode only ever affects the "Personal Information" section
-  // (first name, last name, phone) — nothing else on this screen is
-  // gated by it. See the Personal Information sectionCard below.
   const [editMode, setEditMode]             = useState(false);
 
-  // ── Rejection & Resubmit states ──
   const [rejectionField, setRejectionField] = useState<string | null>(null);
   const [rejectionReason, setRejectionReason] = useState<string | null>(null);
   const [resubmitLoading, setResubmitLoading] = useState(false);
@@ -459,24 +438,14 @@ export default function ProfileScreen({ navigation }: any) {
   const [newFieldValue, setNewFieldValue]   = useState('');
   const [showResubmit, setShowResubmit]     = useState(false);
 
-  // ── ID Type picker ──
   const [selectedIdType, setSelectedIdType] = useState('');
   const [showIdTypeModal, setShowIdTypeModal] = useState(false);
-
-  // Full-screen viewer for the borrower's submitted ID image, opened from
-  // the Identification card in View Details.
   const [showIdImageViewer, setShowIdImageViewer] = useState(false);
 
-  // password visibility
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew]         = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
-  // When this screen is opened with { openResubmit: true } (e.g. from the
-  // Home screen banner or a rejection notification), jump straight into
-  // View Details — that's now the only place a rejected borrower can see
-  // the rejected field/reason and resubmit, so there's nothing useful to
-  // show on the base screen in that case.
   useEffect(() => {
     if (openResubmit && showResubmit) {
       setShowDetails(true);
@@ -492,7 +461,6 @@ export default function ProfileScreen({ navigation }: any) {
       setProfile(res.data);
       setRejectionField(res.data.rejection_field || null);
       setRejectionReason(res.data.rejection_reason || null);
-      // Pre-fill ID type if that's the rejected field
       if (res.data.id_type) setSelectedIdType(res.data.id_type);
       setShowResubmit(res.data.verification_status === 'rejected');
     } catch (error: any) {
@@ -589,7 +557,6 @@ export default function ProfileScreen({ navigation }: any) {
     ]);
   };
 
-  // ── Resubmit handlers ──
   const pickIdImage = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) { Alert.alert('Permission required', 'Please allow gallery access'); return; }
@@ -685,8 +652,11 @@ export default function ProfileScreen({ navigation }: any) {
 
   // ── Main render ───────────────────────────────────────────────
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
+    // ✅ SafeAreaView from react-native-safe-area-context with top edge
+    <SafeAreaView style={{ flex: 1, backgroundColor: C.deepGreen }} edges={['top']}>
       <StatusBar barStyle="light-content" backgroundColor={C.deepGreen} />
+
+      {/* Top bar — now fully visible below the status bar */}
       <View style={s.topBar}>
         <View>
           <Text style={s.topBarTitle}>My Profile</Text>
@@ -698,84 +668,87 @@ export default function ProfileScreen({ navigation }: any) {
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-        {/* Profile card */}
-        <View style={s.profileCard}>
-          <View style={s.avatarWrap}>
-            <Image source={displayImage} style={s.avatar} />
-            <TouchableOpacity style={s.cameraBadge} onPress={pickProfileImage} disabled={updating || isRejected}>
-              <Ionicons name="camera" size={14} color={C.white} />
-            </TouchableOpacity>
-          </View>
-          <Text style={s.profileName}>{fullName}</Text>
-          <Text style={s.profileEmail}>{profile.email}</Text>
-
-          {isRejected ? (
-            // Rejected borrowers can't edit directly from here — route them
-            // to View Details, the only place that shows the rejected
-            // field/reason and lets them resubmit.
-            <TouchableOpacity style={s.viewDetailsPromptBtn} onPress={() => setShowDetails(true)}>
-              <Ionicons name="alert-circle-outline" size={14} color={C.red} />
-              <Text style={s.viewDetailsPromptTxt}>Verification rejected — open View Details to fix and resubmit</Text>
-            </TouchableOpacity>
-          ) : (
-            <TouchableOpacity style={[s.editToggleBtn, editMode && { backgroundColor: C.paleGreen, borderColor: C.midGreen }]} onPress={() => setEditMode(!editMode)}>
-              <Ionicons name={editMode ? 'close-outline' : 'pencil-outline'} size={15} color={editMode ? C.midGreen : C.deepGreen} />
-              <Text style={[s.editToggleTxt, editMode && { color: C.midGreen }]}>{editMode ? 'Cancel Edit' : 'Edit Profile'}</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {/* Personal Information — the only section editMode ever unlocks */}
-        <View style={s.sectionCard}>
-          <View style={s.sectionHead}>
-            <Ionicons name="person-circle-outline" size={18} color={C.midGreen} />
-            <Text style={s.sectionTitle}>Personal Information</Text>
-          </View>
-          <View style={s.fieldRow}>
-            <View style={{ flex: 1, marginRight: 8 }}>
-              <Text style={s.fieldLabel}>First Name</Text>
-              <TextInput style={[s.fieldInput, !editMode && s.fieldReadonly]} value={profile.first_name} onChangeText={text => setProfile({ ...profile, first_name: text })} editable={editMode} placeholderTextColor={C.muted} />
+      {/* Content area — its own light background */}
+      <View style={{ flex: 1, backgroundColor: C.bg }}>
+        <ScrollView
+          contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Profile card */}
+          <View style={s.profileCard}>
+            <View style={s.avatarWrap}>
+              <Image source={displayImage} style={s.avatar} />
+              <TouchableOpacity style={s.cameraBadge} onPress={pickProfileImage} disabled={updating || isRejected}>
+                <Ionicons name="camera" size={14} color={C.white} />
+              </TouchableOpacity>
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={s.fieldLabel}>Last Name</Text>
-              <TextInput style={[s.fieldInput, !editMode && s.fieldReadonly]} value={profile.last_name} onChangeText={text => setProfile({ ...profile, last_name: text })} editable={editMode} placeholderTextColor={C.muted} />
-            </View>
-          </View>
-          <Text style={s.fieldLabel}>Email Address</Text>
-          <View style={s.readonlyField}>
-            <Ionicons name="mail-outline" size={15} color={C.muted} />
-            <Text style={s.readonlyTxt}>{profile.email}</Text>
-            <View style={s.lockedBadge}><Ionicons name="lock-closed" size={10} color={C.muted} /></View>
-          </View>
-          <Text style={s.fieldLabel}>Phone Number</Text>
-          <TextInput style={[s.fieldInput, !editMode && s.fieldReadonly]} value={profile.phone} onChangeText={text => setProfile({ ...profile, phone: text })} editable={editMode} keyboardType="phone-pad" placeholderTextColor={C.muted} />
-          {editMode && (
-            <TouchableOpacity style={s.saveBtn} onPress={handleUpdateProfile} disabled={updating}>
-              {updating ? <ActivityIndicator size="small" color={C.white} /> : <><Ionicons name="checkmark-circle-outline" size={18} color={C.white} /><Text style={s.saveBtnTxt}>Save Changes</Text></>}
-            </TouchableOpacity>
-          )}
-        </View>
+            <Text style={s.profileName}>{fullName}</Text>
+            <Text style={s.profileEmail}>{profile.email}</Text>
 
-        {/* Change password (unchanged, independent of editMode) */}
-        <View style={s.sectionCard}>
-          <View style={s.sectionHead}>
-            <Ionicons name="lock-closed-outline" size={18} color={C.midGreen} />
-            <Text style={s.sectionTitle}>Change Password</Text>
+            {isRejected ? (
+              <TouchableOpacity style={s.viewDetailsPromptBtn} onPress={() => setShowDetails(true)}>
+                <Ionicons name="alert-circle-outline" size={14} color={C.red} />
+                <Text style={s.viewDetailsPromptTxt}>Verification rejected — open View Details to fix and resubmit</Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity style={[s.editToggleBtn, editMode && { backgroundColor: C.paleGreen, borderColor: C.midGreen }]} onPress={() => setEditMode(!editMode)}>
+                <Ionicons name={editMode ? 'close-outline' : 'pencil-outline'} size={15} color={editMode ? C.midGreen : C.deepGreen} />
+                <Text style={[s.editToggleTxt, editMode && { color: C.midGreen }]}>{editMode ? 'Cancel Edit' : 'Edit Profile'}</Text>
+              </TouchableOpacity>
+            )}
           </View>
-          <PasswordInput label="Current Password" value={currentPassword} onChange={setCurrentPassword} show={showCurrent} onToggle={() => setShowCurrent(!showCurrent)} placeholder="Enter current password" />
-          <PasswordInput label="New Password" value={newPassword} onChange={setNewPassword} show={showNew} onToggle={() => setShowNew(!showNew)} placeholder="Enter new password" />
-          <PasswordInput label="Confirm New Password" value={confirmPassword} onChange={setConfirmPassword} show={showConfirm} onToggle={() => setShowConfirm(!showConfirm)} placeholder="Confirm new password" />
-          <TouchableOpacity style={s.changePwBtn} onPress={handleChangePassword} disabled={updating}>
-            {updating ? <ActivityIndicator size="small" color={C.white} /> : <><Ionicons name="key-outline" size={16} color={C.white} /><Text style={s.changePwTxt}>Update Password</Text></>}
+
+          {/* Personal Information */}
+          <View style={s.sectionCard}>
+            <View style={s.sectionHead}>
+              <Ionicons name="person-circle-outline" size={18} color={C.midGreen} />
+              <Text style={s.sectionTitle}>Personal Information</Text>
+            </View>
+            <View style={s.fieldRow}>
+              <View style={{ flex: 1, marginRight: 8 }}>
+                <Text style={s.fieldLabel}>First Name</Text>
+                <TextInput style={[s.fieldInput, !editMode && s.fieldReadonly]} value={profile.first_name} onChangeText={text => setProfile({ ...profile, first_name: text })} editable={editMode} placeholderTextColor={C.muted} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.fieldLabel}>Last Name</Text>
+                <TextInput style={[s.fieldInput, !editMode && s.fieldReadonly]} value={profile.last_name} onChangeText={text => setProfile({ ...profile, last_name: text })} editable={editMode} placeholderTextColor={C.muted} />
+              </View>
+            </View>
+            <Text style={s.fieldLabel}>Email Address</Text>
+            <View style={s.readonlyField}>
+              <Ionicons name="mail-outline" size={15} color={C.muted} />
+              <Text style={s.readonlyTxt}>{profile.email}</Text>
+              <View style={s.lockedBadge}><Ionicons name="lock-closed" size={10} color={C.muted} /></View>
+            </View>
+            <Text style={s.fieldLabel}>Phone Number</Text>
+            <TextInput style={[s.fieldInput, !editMode && s.fieldReadonly]} value={profile.phone} onChangeText={text => setProfile({ ...profile, phone: text })} editable={editMode} keyboardType="phone-pad" placeholderTextColor={C.muted} />
+            {editMode && (
+              <TouchableOpacity style={s.saveBtn} onPress={handleUpdateProfile} disabled={updating}>
+                {updating ? <ActivityIndicator size="small" color={C.white} /> : <><Ionicons name="checkmark-circle-outline" size={18} color={C.white} /><Text style={s.saveBtnTxt}>Save Changes</Text></>}
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {/* Change password */}
+          <View style={s.sectionCard}>
+            <View style={s.sectionHead}>
+              <Ionicons name="lock-closed-outline" size={18} color={C.midGreen} />
+              <Text style={s.sectionTitle}>Change Password</Text>
+            </View>
+            <PasswordInput label="Current Password" value={currentPassword} onChange={setCurrentPassword} show={showCurrent} onToggle={() => setShowCurrent(!showCurrent)} placeholder="Enter current password" />
+            <PasswordInput label="New Password" value={newPassword} onChange={setNewPassword} show={showNew} onToggle={() => setShowNew(!showNew)} placeholder="Enter new password" />
+            <PasswordInput label="Confirm New Password" value={confirmPassword} onChange={setConfirmPassword} show={showConfirm} onToggle={() => setShowConfirm(!showConfirm)} placeholder="Confirm new password" />
+            <TouchableOpacity style={s.changePwBtn} onPress={handleChangePassword} disabled={updating}>
+              {updating ? <ActivityIndicator size="small" color={C.white} /> : <><Ionicons name="key-outline" size={16} color={C.white} /><Text style={s.changePwTxt}>Update Password</Text></>}
+            </TouchableOpacity>
+          </View>
+
+          <TouchableOpacity style={s.logoutBtn} onPress={handleLogout}>
+            <Ionicons name="log-out-outline" size={18} color={C.red} />
+            <Text style={s.logoutTxt}>Log Out</Text>
           </TouchableOpacity>
-        </View>
-
-        <TouchableOpacity style={s.logoutBtn} onPress={handleLogout}>
-          <Ionicons name="log-out-outline" size={18} color={C.red} />
-          <Text style={s.logoutTxt}>Log Out</Text>
-        </TouchableOpacity>
-      </ScrollView>
+        </ScrollView>
+      </View>
 
       <DetailsModal
         visible={showDetails}
@@ -819,7 +792,7 @@ const s = StyleSheet.create({
 
   topBar: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: C.deepGreen, paddingHorizontal: 20, paddingVertical: 16,
+    backgroundColor: C.deepGreen, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 16,
   },
   topBarTitle: { fontSize: 20, fontWeight: '800', color: C.white },
   topBarSub:   { fontSize: 12, color: 'rgba(255,255,255,0.6)', marginTop: 1 },
@@ -858,8 +831,6 @@ const s = StyleSheet.create({
     backgroundColor: C.paleGreen,
   },
   editToggleTxt: { fontSize: 13, fontWeight: '700', color: C.deepGreen },
-  // Shown instead of the Edit button when the account is rejected —
-  // routes the borrower to View Details rather than letting them edit here.
   viewDetailsPromptBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     borderWidth: 1.5, borderColor: '#fecaca', borderRadius: 10,
@@ -942,12 +913,12 @@ const s = StyleSheet.create({
     backgroundColor: C.paleGreen, alignItems: 'center', justifyContent: 'center',
   },
   headerBtn: {
-  flexDirection: 'row',
-  alignItems: 'center',
-  gap: 5,
-  paddingHorizontal: 12,
-  paddingVertical: 7,
-  borderRadius: 9,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 9,
   },
   headerBtnTxt: {
     fontSize: 13,
@@ -1060,16 +1031,15 @@ const s = StyleSheet.create({
   },
   resubmitBtnTxt: { color: C.white, fontSize: 14, fontWeight: '700' },
 
-  // ID image shown in the Identification card
   idDetailImagePlaceholder: {
-  width: '100%',
-  height: 160,
-  borderRadius: 12,
-  backgroundColor: C.paleGreen,
-  borderWidth: 1,
-  borderColor: C.border,
-  alignItems: 'center',
-  justifyContent: 'center',
+    width: '100%',
+    height: 160,
+    borderRadius: 12,
+    backgroundColor: C.paleGreen,
+    borderWidth: 1,
+    borderColor: C.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   idDetailImagePlaceholderTxt: {
     marginTop: 6,
@@ -1090,7 +1060,6 @@ const s = StyleSheet.create({
   },
   idDetailImageOverlayTxt: { color: '#fff', fontSize: 10, fontWeight: '700' },
 
-  // Full-screen ID image viewer
   imageViewerBackdrop: {
     flex: 1, backgroundColor: 'rgba(0,0,0,0.92)',
     alignItems: 'center', justifyContent: 'center',

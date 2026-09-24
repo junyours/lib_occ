@@ -203,34 +203,48 @@ class LoanController extends Controller
     }
 
     // ✅ Staff submits a manual borrow-out request (pending admin approval)
+    // ✅ Staff submits a manual borrow-out request (pending admin approval)
     public function storeBorrowOutRequest(Request $request)
     {
         $validated = $request->validate([
-            'first_name'      => 'required|string|max:255',
-            'last_name'       => 'required|string|max:255',
-            'middle_name'     => 'nullable|string|max:255',
-            'email'           => 'required|email|max:255',
-            'phone'           => 'required|string|max:20',
-            'gender'          => 'nullable|string|max:50',
-            'civil_status'    => 'nullable|string|max:50',
-            'age'             => 'nullable|integer|min:1|max:120',
-            'country'         => 'nullable|string|max:255',
-            'province'        => 'nullable|string|max:255',
-            'id_type'         => 'required|string|max:50',
-            'id_number'       => 'required|string|max:255',
-            'city'            => 'required|string|max:255',
-            'barangay'        => 'required|string|max:255',
-            'street'          => 'required|string|max:255',
-            'postal_code'     => 'required|string|max:20',
-            'address'         => 'nullable|string|max:500',
-            'capitol_employee'=> 'nullable|string|max:255',
-            'office'          => 'nullable|string|max:255',
-            'status'          => 'nullable|string|max:255',
-            'book_id'         => 'required|exists:books,id',
-            'copy_id'         => 'required|exists:book_copies,id',
-            'type'            => 'required|in:borrowed_out,borrowed_in',
-            'due_date'        => 'required|date',
-            'notes'           => 'nullable|string|max:500',
+            // Borrower base info
+            'first_name'        => 'required|string|max:255',
+            'last_name'         => 'required|string|max:255',
+            'middle_name'       => 'nullable|string|max:255',
+            'email'             => 'required|email|max:255',
+            'phone'             => 'required|string|max:20',
+            'gender'            => 'nullable|string|max:50',
+            'civil_status'      => 'nullable|string|max:50',
+            'age'               => 'nullable|integer|min:1|max:120',
+            'country'           => 'nullable|string|max:255',
+            'province'          => 'nullable|string|max:255',
+            'id_type'           => 'required|string|max:50',
+            'id_number'         => 'required|string|max:255',
+            'city'              => 'required|string|max:255',
+            'barangay'          => 'required|string|max:255',
+            'street'            => 'required|string|max:255',
+            'postal_code'       => 'required|string|max:20',
+
+            // Patron's Profile
+            'full_name'         => 'required|string|max:255',
+            'address'           => 'required|string|max:500',
+            'status'            => 'required|string|max:255',
+
+            // Voucher — now required to match frontend
+            'voucher_full_name' => 'required|string|max:255',
+            'office'            => 'required|string|max:255',
+            'voucher_phone'     => ['required', 'string', 'size:11', 'regex:/^\d{11}$/'],
+            'voucher_email'     => 'required|email|max:255',
+
+            // Legacy/optional
+            'capitol_employee'  => 'nullable|string|max:255',
+
+            // Book & Loan
+            'book_id'           => 'required|exists:books,id',
+            'copy_id'           => 'required|exists:book_copies,id',
+            'type'              => 'required|in:borrowed_out,borrowed_in',
+            'due_date'          => 'required|date',
+            'notes'             => 'nullable|string|max:500',
         ]);
 
         $staff = auth()->user();
@@ -243,7 +257,7 @@ class LoanController extends Controller
             return response()->json(['message' => 'The selected copy is not available.'], 400);
         }
 
-        // ✅ Update or create borrower – now stores ALL fields from the form
+        // ✅ Update or create borrower
         $borrower = Borrower::updateOrCreate(
             ['email' => $validated['email']],
             [
@@ -278,22 +292,38 @@ class LoanController extends Controller
                     'due_date'       => $validated['due_date'],
                     'created_by'     => $staff->id,
                     'requested_data' => [
-                        'id_type'         => $validated['id_type'],
-                        'id_number'       => $validated['id_number'],
-                        'city'            => $validated['city'],
-                        'barangay'        => $validated['barangay'],
-                        'street'          => $validated['street'],
-                        'postal_code'     => $validated['postal_code'],
-                        'address'         => $validated['address'] ?? null,
-                        'capitol_employee'=> $validated['capitol_employee'] ?? null,
-                        'office'          => $validated['office'] ?? null,
-                        'status'          => $validated['status'] ?? null,
-                        'notes'           => $validated['notes'] ?? null,
-                        'gender'          => $validated['gender'] ?? null,
-                        'civil_status'    => $validated['civil_status'] ?? null,
-                        'age'             => $validated['age'] ?? null,
-                        'country'         => $validated['country'] ?? null,
-                        'province'        => $validated['province'] ?? null,
+                        // Base Borrower Info
+                        'first_name'        => $validated['first_name'],
+                        'last_name'         => $validated['last_name'],
+                        'middle_name'       => $validated['middle_name'] ?? null,
+                        'email'             => $validated['email'],
+                        'phone'             => $validated['phone'],
+                        'gender'            => $validated['gender'] ?? null,
+                        'civil_status'      => $validated['civil_status'] ?? null,
+                        'age'               => $validated['age'] ?? null,
+                        'country'           => $validated['country'] ?? null,
+                        'province'          => $validated['province'] ?? null,
+                        'id_type'           => $validated['id_type'],
+                        'id_number'         => $validated['id_number'],
+                        'city'              => $validated['city'],
+                        'barangay'          => $validated['barangay'],
+                        'street'            => $validated['street'],
+                        'postal_code'       => $validated['postal_code'],
+
+                        // Patron's Profile
+                        'full_name'         => $validated['full_name'],
+                        'address'           => $validated['address'],
+                        'status'            => $validated['status'],
+
+                        // Voucher
+                        'voucher_full_name' => $validated['voucher_full_name'],
+                        'office'            => $validated['office'],
+                        'voucher_phone'     => $validated['voucher_phone'],
+                        'voucher_email'     => $validated['voucher_email'],
+
+                        // Legacy/Other
+                        'capitol_employee'  => $validated['capitol_employee'] ?? null,
+                        'notes'             => $validated['notes'] ?? null,
                     ],
                 ]);
 
@@ -320,6 +350,115 @@ class LoanController extends Controller
             Log::error('Manual borrow-out request failed: ' . $e->getMessage());
             return response()->json(['message' => 'An error occurred. Please try again.'], 500);
         }
+    }
+
+    // ================= OTHER METHODS ====================
+
+    /**
+     * Direct borrow-out (legacy, kept for backward compatibility).
+     */
+    public function borrowOut(Request $request)
+    {
+        if (!$this->isWithinOperatingHours()) {
+            return $this->borrowingNotAllowedResponse();
+        }
+
+        // Add validation for the new fields sent by the React Native app
+        $validated = $request->validate([
+            'book_id'           => 'required|exists:books,id',
+            
+            // Base borrower info
+            'first_name'        => 'required|string|max:255',
+            'last_name'         => 'required|string|max:255',
+            'middle_name'       => 'nullable|string|max:255',
+            'email'             => 'nullable|email|max:255',
+            'phone'             => 'required|string|max:20',
+            'id_type'           => 'nullable|string|max:50',
+            'id_number'         => 'nullable|string|max:255',
+            'city'              => 'nullable|string|max:255',
+            'barangay'          => 'nullable|string|max:255',
+            'street'            => 'nullable|string|max:255',
+            'postal_code'       => 'nullable|string|max:20',
+            'country'           => 'nullable|string|max:255',
+            'province'          => 'nullable|string|max:255',
+
+            // Patron's Profile
+            'full_name'         => 'required|string|max:255',
+            'address'           => 'required|string|max:500',
+            'status'            => 'required|string|max:255',
+
+            // Voucher
+            'voucher_full_name' => 'nullable|string|max:255',
+            'office'            => 'nullable|string|max:255',
+            'voucher_phone'     => 'nullable|string|max:20',
+            'voucher_email'     => 'nullable|email|max:255',
+        ]);
+
+        $book = Book::findOrFail($validated['book_id']);
+        $borrowerId = $this->getBorrowerId();
+
+        $active = Borrowing::where('borrower_id', $borrowerId)
+            ->where('book_id', $book->id)
+            ->whereNull('returned_at')
+            ->where('type', 'borrowed_out')
+            ->first();
+        if ($active) {
+            return response()->json(['message' => 'You already have this book taken home. Return it first.'], 400);
+        }
+
+        $copy = BookCopy::where('book_id', $book->id)
+            ->where('status', 'available')
+            ->first();
+        if (!$copy) {
+            return response()->json(['message' => 'No available copies for this book.'], 400);
+        }
+
+        $copy->update(['status' => 'borrowed']);
+
+        // Add the new fields to the requested_data payload
+        $borrowing = Borrowing::create([
+            'borrower_id' => $borrowerId,
+            'user_id'     => auth()->id(),
+            'book_id'     => $book->id,
+            'copy_id'     => $copy->id,
+            'borrowed_at' => $this->now(),
+            'due_date'    => $this->getTakeHomeDueDate(),
+            'type'        => 'borrowed_out',
+            
+            // Store the form data here so the Admin Panel can display it
+            'requested_data' => [
+                'first_name'        => $validated['first_name'],
+                'last_name'         => $validated['last_name'],
+                'middle_name'       => $validated['middle_name'] ?? null,
+                'email'             => $validated['email'] ?? null,
+                'phone'             => $validated['phone'],
+                'id_type'           => $validated['id_type'] ?? null,
+                'id_number'         => $validated['id_number'] ?? null,
+                'city'              => $validated['city'] ?? null,
+                'barangay'          => $validated['barangay'] ?? null,
+                'street'            => $validated['street'] ?? null,
+                'postal_code'       => $validated['postal_code'] ?? null,
+                'country'           => $validated['country'] ?? null,
+                'province'          => $validated['province'] ?? null,
+
+                // Patron's Profile
+                'full_name'         => $validated['full_name'],
+                'address'           => $validated['address'],
+                'status'            => $validated['status'],
+
+                // Voucher
+                'voucher_full_name' => $validated['voucher_full_name'] ?? null,
+                'office'            => $validated['office'] ?? null,
+                'voucher_phone'     => $validated['voucher_phone'] ?? null,
+                'voucher_email'     => $validated['voucher_email'] ?? null,
+            ],
+        ]);
+
+        return response()->json([
+            'message'   => 'Book borrowed-out successfully.',
+            'borrowing' => $borrowing,
+            'barcode'   => $copy->barcode,
+        ], 201);
     }
 
     // ================= SHOW SINGLE LOAN DETAILS =================
@@ -400,13 +539,18 @@ class LoanController extends Controller
     }
 
     // ================= MANUAL BORROWINGS (staff-created) =================
+    // ================= MANUAL BORROWINGS (staff-created) =================
     public function manualBorrowings(Request $request)
     {
-        $query = Borrowing::with(['borrower', 'book', 'copy', 'createdBy', 'processedBy', 'returnedBy'])
-            ->where(function ($q) {
-                $q->whereNotNull('created_by')   // pending/staff-created borrow-out requests
-                  ->orWhereNotNull('borrowed_by'); // staff-processed borrow-in/out transactions
-            })
+        $query = Borrowing::with([
+                'borrower',
+                'book',
+                'copy',
+                'createdBy',      // ✅ para sa "Processed By" column
+                'processedBy',
+                'returnedBy'
+            ])
+            ->whereNotNull('created_by')   // ✅ ONLY staff-created manual requests
             ->orderBy('created_at', 'desc');
 
         // Optional search
@@ -415,7 +559,7 @@ class LoanController extends Controller
             $query->where(function ($q) use ($search) {
                 $q->whereHas('borrower', function ($b) use ($search) {
                     $b->where('first_name', 'like', "%{$search}%")
-                      ->orWhere('last_name', 'like', "%{$search}%");
+                    ->orWhere('last_name', 'like', "%{$search}%");
                 })->orWhereHas('book', function ($b) use ($search) {
                     $b->where('title', 'like', "%{$search}%");
                 });
@@ -423,6 +567,7 @@ class LoanController extends Controller
         }
 
         $loans = $query->paginate(20);
+
         return view('admin.loans.manual', compact('loans'));
     }
 }

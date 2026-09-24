@@ -132,6 +132,7 @@ class StaffBorrowController extends Controller
     {
         $borrowings = Borrowing::with(['book', 'copy', 'borrower'])
             ->whereNull('returned_at')
+            ->whereNotNull('borrowed_by') 
             ->orderBy('borrowed_at', 'desc')
             ->get()
             ->map(function ($borrowing) {

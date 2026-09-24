@@ -1,10 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, ActivityIndicator,
-  Modal, ScrollView, Alert, StyleSheet,
+  Modal, ScrollView, Alert, StyleSheet, Dimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import api from '../api/client';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 /* ─── Colors ─── */
 const C = {
@@ -56,18 +58,15 @@ type Book     = { id: number; title: string; author: string; total_copies: numbe
 type BookCopy = { id: number; barcode: string };
 type Props    = { visible: boolean; onClose: () => void };
 
-// ── Helper: convert 24‑hour date string to 12‑hour display ──
 function formatDueDateDisplay(dateStr: string): string {
   const parts = dateStr.split(' ');
   if (parts.length !== 2) return dateStr;
   const datePart = parts[0];
-  let timePart = parts[1];
-  const [hoursStr, minutes] = timePart.split(':');
-  let hours = parseInt(hoursStr, 10);
+  const [hoursStr, minutes] = parts[1].split(':');
+  const hours = parseInt(hoursStr, 10);
   const ampm = hours >= 12 ? 'PM' : 'AM';
   const hour12 = hours % 12 || 12;
-  const time12 = `${hour12}:${minutes} ${ampm}`;
-  return `${datePart} ${time12}`;
+  return `${datePart} ${hour12}:${minutes} ${ampm}`;
 }
 
 function computeDueDate(loanType: LoanType): string {
@@ -182,7 +181,6 @@ function PickerSheet({ label, value, options, onSelect, placeholder }: {
   );
 }
 
-/* ─── Step Bar (dynamic) ─── */
 function StepBar({ step, totalSteps, labels }: { step: number; totalSteps: number; labels: string[] }) {
   return (
     <View style={s.stepBar}>
@@ -211,13 +209,10 @@ function StepBar({ step, totalSteps, labels }: { step: number; totalSteps: numbe
    MAIN COMPONENT
 ═══════════════════════════════════════════════════════════ */
 export default function ManualTransactionModal({ visible, onClose }: Props) {
-  // Step management
   const [step, setStep] = useState(0);
-
-  // Loan type
   const [loanType, setLoanType] = useState<LoanType>('borrowed_out');
 
-  // ── Borrower fields (step 1) ──
+  // Borrower (basic info collected in step 1–3)
   const [firstName,  setFirstName]  = useState('');
   const [lastName,   setLastName]   = useState('');
   const [middleName, setMiddleName] = useState('');
@@ -227,11 +222,11 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
   const [civilStatus,setCivilStatus]= useState('');
   const [age,        setAge]        = useState('');
 
-  // ID (step 2)
+  // ID
   const [idType,   setIdType]   = useState('');
   const [idNumber, setIdNumber] = useState('');
 
-  // Address (step 3)
+  // Address
   const [city,       setCity]       = useState('');
   const [barangay,   setBarangay]   = useState('');
   const [street,     setStreet]     = useState('');
@@ -239,15 +234,16 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
   const [country,    setCountry]    = useState('');
   const [province,   setProvince]   = useState('');
 
-  // ── Patron Form fields (step 4) ──
-  const [address,          setAddress]          = useState('');
-  const [capitolEmployee,  setCapitolEmployee]  = useState('');
-  const [office,           setOffice]           = useState('');
-  const [status,           setStatus]           = useState('');
+  // ── Patron Form (Step 4, borrowed_out only) ──
+  const [status,         setStatus]         = useState('');
+  // Voucher
+  const [voucherFullName, setVoucherFullName] = useState('');
+  const [office,          setOffice]          = useState('');
+  const [voucherPhone,    setVoucherPhone]    = useState('');
+  const [voucherEmail,    setVoucherEmail]    = useState('');
 
-  // Loan / Book (step 5 or 4)
-  const [dueDate,   setDueDate]   = useState(computeDueDate('borrowed_out'));
-  
+  // Book & Loan
+  const [dueDate, setDueDate] = useState(computeDueDate('borrowed_out'));
 
   const [allBooks,      setAllBooks]      = useState<Book[]>([]);
   const [booksLoading,  setBooksLoading]  = useState(false);
@@ -265,9 +261,10 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
   const [errors,  setErrors]  = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
 
-  // ── Dynamic step labels ──
+  const carouselRef = useRef<ScrollView>(null);
+
   const getStepLabels = (): string[] => {
-    const base = ['Loan Type', 'Borrower', 'Valid ID', 'Address'];
+    const base = ['Type', 'Borrower', 'Valid ID', 'Address'];
     if (loanType === 'borrowed_out') {
       return [...base, 'Patron Form', 'Book & Loan'];
     }
@@ -277,7 +274,21 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
   const totalSteps = getStepLabels().length;
   const maxStep = totalSteps - 1;
 
-  // ── Fetch books ──
+  useEffect(() => {
+    if (step > maxStep) {
+      setStep(maxStep);
+      carouselRef.current?.scrollTo({ x: maxStep * SCREEN_WIDTH, animated: false });
+    }
+  }, [maxStep]);
+
+  // Auto-prefill Voucher phone from borrower phone (first time)
+  useEffect(() => {
+    if (!voucherPhone.trim() && phone) {
+      setVoucherPhone(phone);
+    }
+  }, [phone, voucherPhone]);
+
+  // Fetch books
   useEffect(() => {
     if (!visible) return;
     setBooksLoading(true);
@@ -293,7 +304,6 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
       .finally(() => setBooksLoading(false));
   }, [visible]);
 
-  // ── Filtered books ──
   const filteredBooks = bookQuery.trim().length === 0
     ? allBooks
     : allBooks.filter(b =>
@@ -301,7 +311,6 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
         b.author.toLowerCase().includes(bookQuery.toLowerCase())
       );
 
-  // ── Select book ──
   const handleSelectBook = async (book: Book) => {
     setSelectedBook(book);
     setBookId(String(book.id));
@@ -342,19 +351,10 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
     setShowDropdown(false);
   };
 
-  // ── When address fields change, update the combined address for Patron Form ──
-  useEffect(() => {
-    const combined = [street, barangay, city].filter(Boolean).join(', ');
-    setAddress(combined);
-  }, [street, barangay, city]);
-
-  // ── Due date recalculation ──
   useEffect(() => { setDueDate(computeDueDate(loanType)); }, [loanType]);
 
-  // ── City barangays ──
   const cityBarangays = PSGC.find(c => c.name === city)?.barangays ?? [];
 
-  // ── Reset ──
   const reset = () => {
     setStep(0);
     setFirstName(''); setLastName(''); setMiddleName('');
@@ -363,15 +363,19 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
     setIdType(''); setIdNumber('');
     setCity(''); setBarangay(''); setStreet(''); setPostalCode('');
     setCountry(''); setProvince('');
-    setAddress('');
-    setCapitolEmployee(''); setOffice(''); setStatus('');
+    setStatus('');
+    setVoucherFullName(''); setOffice(''); setVoucherPhone(''); setVoucherEmail('');
+    setLoanType('borrowed_out');
     clearBook();
     setErrors({});
+    carouselRef.current?.scrollTo({ x: 0, animated: false });
   };
 
   const handleClose = () => { reset(); onClose(); };
 
-  // ── Validation per step ──
+  // Helper: phone sanitizer
+  const sanitizePhone = (text: string) => text.replace(/[^0-9]/g, '').slice(0, 11);
+
   function validate(): boolean {
     const e: Record<string, string> = {};
     const stepLabels = getStepLabels();
@@ -404,8 +408,21 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
       if (!country.trim())    e.country    = 'Country is required';
       if (!province.trim())   e.province   = 'Province is required';
     } else if (currentLabel === 'Patron Form') {
-      if (!firstName.trim())  e.firstName  = 'First name is required';
-      if (!lastName.trim())   e.lastName   = 'Last name is required';
+      // ── Patron's Profile ──
+      // Since full_name and phone are derived/read-only, we just validate the derived values
+      const derivedFullName = [firstName, middleName, lastName].filter(Boolean).join(' ').trim();
+      if (!derivedFullName) e.patronFullName = 'Full Name is required (fill Borrower info first)';
+      if (!phone.trim())    e.patronPhone    = 'Phone is required (fill Borrower info first)';
+      if (!street.trim() && !barangay.trim() && !city.trim()) e.patronAddress = 'Address is required';
+      if (!status.trim())   e.status         = 'Status is required';
+
+      // ── Voucher ──
+      if (!voucherFullName.trim()) e.voucherFullName = 'Voucher Full Name is required';
+      if (!office.trim())          e.office          = 'Office / Department / School is required';
+      if (!voucherPhone.trim())    e.voucherPhone    = 'Phone Number is required';
+      else if (!/^\d{11}$/.test(voucherPhone)) e.voucherPhone = 'Phone Number must be exactly 11 digits';
+      if (!voucherEmail.trim())    e.voucherEmail    = 'Email Account is required';
+      else if (!/\S+@\S+\.\S+/.test(voucherEmail)) e.voucherEmail = 'Invalid email format';
     } else if (currentLabel === 'Book & Loan') {
       if (!bookId)            e.bookId     = 'Please select a book';
       if (!copyId)            e.copyId     = 'No available copy found for this book';
@@ -417,21 +434,38 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
 
   const nextStep = () => {
     if (validate()) {
-      setStep(s => Math.min(s + 1, maxStep));
+      const newStep = Math.min(step + 1, maxStep);
+      setStep(newStep);
+      carouselRef.current?.scrollTo({ x: newStep * SCREEN_WIDTH, animated: true });
     }
   };
 
   const prevStep = () => {
     setErrors({});
-    setStep(s => Math.max(s - 1, 0));
+    const newStep = Math.max(step - 1, 0);
+    setStep(newStep);
+    carouselRef.current?.scrollTo({ x: newStep * SCREEN_WIDTH, animated: true });
   };
 
-  // ── Submit ──
+  const onCarouselMomentumEnd = (e: any) => {
+    const x = e.nativeEvent.contentOffset.x;
+    const newStep = Math.round(x / SCREEN_WIDTH);
+    if (newStep !== step && newStep >= 0 && newStep <= maxStep) {
+      setStep(newStep);
+      setErrors({});
+    }
+  };
+
   const handleSubmit = async () => {
     if (!validate()) return;
     setLoading(true);
 
+    // Combine address for patron's profile
+    const combinedAddress = [street, barangay, city, province, country].filter(Boolean).join(', ');
+    const derivedFullName = [firstName, middleName, lastName].filter(Boolean).join(' ').trim();
+
     const payload = {
+      // Borrower base info
       first_name: firstName,
       last_name: lastName,
       middle_name: middleName,
@@ -448,10 +482,19 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
       postal_code: postalCode,
       country,
       province,
-      address,
-      capitol_employee: capitolEmployee,
-      office,
+
+      // Patron's Profile
+      full_name: derivedFullName,
+      address:   combinedAddress,
       status,
+
+      // Voucher
+      voucher_full_name: voucherFullName,
+      office,
+      voucher_phone: voucherPhone,
+      voucher_email: voucherEmail,
+
+      // Book & Loan
       book_id: bookId,
       copy_id: copyId,
       type: loanType,
@@ -478,16 +521,15 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
     }
   };
 
-  // ── Render step content ──
-  const renderStepContent = () => {
+  const renderStepByIndex = (index: number) => {
     const stepLabels = getStepLabels();
-    const currentLabel = stepLabels[step] || '';
+    const currentLabel = stepLabels[index] || '';
 
     // Step 0: Loan Type
-    if (step === 0) {
+    if (index === 0) {
       return (
         <>
-          <SectionHeader icon="swap-horizontal-outline" title="Select Loan Type" />
+          <SectionHeader icon="swap-horizontal-outline" title="Select Transaction" />
           <View style={s.toggle}>
             <TouchableOpacity
               style={[s.toggleBtn, loanType === 'borrowed_out' && s.toggleBtnActive]}
@@ -512,15 +554,15 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
             <Ionicons name="information-circle-outline" size={15} color={C.blue} />
             <Text style={s.infoTxt}>
               {loanType === 'borrowed_out'
-                ? 'Take‑home loans require admin approval. The Patron’s Form will be reviewed before submission.'
-                : 'In‑library loans are processed immediately without admin approval.'}
+                ? 'Borrowed-Out require admin approval. The Patron’s Form and Voucher will be reviewed before submission.'
+                : 'Borrowed-In Transaction are processed immediately without admin approval.'}
             </Text>
           </View>
         </>
       );
     }
 
-    // Step 1: Borrower – SWAPPED Phone and Civil Status
+    // Step 1: Borrower
     if (currentLabel === 'Borrower') {
       return (
         <>
@@ -543,7 +585,6 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
           <Field label="Email Address" required error={errors.email}>
             <TInput value={email} onChangeText={setEmail} placeholder="juan@email.com" icon="mail-outline" keyboardType="email-address" />
           </Field>
-          {/* ✅ Row 1: Civil Status and Gender (swapped Phone → Civil Status) */}
           <View style={s.row2}>
             <View style={{ flex: 1 }}>
               <Field label="Civil Status" required error={errors.civilStatus}>
@@ -568,11 +609,17 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
               </Field>
             </View>
           </View>
-          {/* ✅ Row 2: Phone and Age */}
           <View style={s.row2}>
             <View style={{ flex: 1 }}>
               <Field label="Phone" required error={errors.phone}>
-                <TInput value={phone} onChangeText={setPhone} placeholder="09XXXXXXXXX" icon="call-outline" keyboardType="numeric" maxLength={11} />
+                <TInput
+                  value={phone}
+                  onChangeText={(t: string) => setPhone(sanitizePhone(t))}
+                  placeholder="09XXXXXXXXX"
+                  icon="call-outline"
+                  keyboardType="numeric"
+                  maxLength={11}
+                />
               </Field>
             </View>
             <View style={{ flex: 1 }}>
@@ -592,7 +639,7 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
       );
     }
 
-    // Step 2: Valid ID (unchanged)
+    // Step 2: Valid ID
     if (currentLabel === 'Valid ID') {
       return (
         <>
@@ -617,7 +664,7 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
       );
     }
 
-    // Step 3: Address (unchanged)
+    // Step 3: Address
     if (currentLabel === 'Address') {
       return (
         <>
@@ -662,56 +709,113 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
       );
     }
 
-    // Step 4: Patron Form – Status before Phone (already swapped)
+    // Step 4: Patron Form (borrowed_out only) — Patron's Profile + Voucher
     if (currentLabel === 'Patron Form') {
+      const combinedAddress = [street, barangay, city, province, country].filter(Boolean).join(', ');
+      const derivedFullName = [firstName, middleName, lastName].filter(Boolean).join(' ').trim();
+
       return (
         <>
           <SectionHeader icon="clipboard-outline" title="Library Patron's Profile" />
-          <Field label="First Name *" required error={errors.firstName}>
-            <TInput value={firstName} onChangeText={setFirstName} placeholder="First Name" icon="text-outline" />
-          </Field>
-          <Field label="Last Name *" required error={errors.lastName}>
-            <TInput value={lastName} onChangeText={setLastName} placeholder="Last Name" icon="text-outline" />
-          </Field>
-          <Field label="Middle Name">
-            <TInput value={middleName} onChangeText={setMiddleName} placeholder="Middle Name" icon="text-outline" />
-          </Field>
-          <Field label="Email">
-            <TInput value={email} onChangeText={setEmail} placeholder="Email" icon="mail-outline" keyboardType="email-address" />
-          </Field>
-          {/* ✅ Status moved up */}
-          <Field label="Status (Student / Senior Citizen / Researcher / Other)">
-            <TInput value={status} onChangeText={setStatus} placeholder="" icon="person-outline" />
-          </Field>
-          <Field label="Address">
+
+          <Field label="Full Name" required error={errors.patronFullName}>
             <TInput
-              value={address}
-              onChangeText={setAddress}
-              placeholder="Complete Address"
-              icon="location-outline"
-              multiline
-              numberOfLines={3}
+              value={derivedFullName}
+              editable={false}
+              placeholder="Full Name (auto-filled from Borrower)"
+              icon="person-outline"
             />
           </Field>
-          <Field label="Capitol Employee / Guarantor">
-            <TInput value={capitolEmployee} onChangeText={setCapitolEmployee} placeholder="" icon="business-outline" />
+
+          <Field label="Phone / Contact No." required error={errors.patronPhone}>
+            <TInput
+              value={phone}
+              editable={false}
+              placeholder="Phone (auto-filled from Borrower)"
+              icon="call-outline"
+            />
           </Field>
-          <Field label="Office / Department / School / Other">
-            <TInput value={office} onChangeText={setOffice} placeholder="" icon="business-outline" />
+
+          <Field label="Address" required error={errors.patronAddress}>
+            <View style={[s.inputWrap, { alignItems: 'flex-start', paddingTop: 10, minHeight: 60 }]}>
+              <Ionicons name="location-outline" size={15} color={C.muted} style={{ marginTop: 2 }} />
+              <TextInput
+                style={[s.input, { textAlignVertical: 'top', minHeight: 60 }]}
+                value={combinedAddress}
+                onChangeText={() => {}}
+                placeholder="Complete Address"
+                placeholderTextColor={C.muted}
+                multiline
+                numberOfLines={3}
+                editable={false}
+              />
+            </View>
           </Field>
-          {/* ✅ Phone moved down */}
-          <Field label="Phone / Contact No.">
-            <TInput value={phone} onChangeText={setPhone} placeholder="Phone / Contact No." icon="call-outline" keyboardType="numeric" maxLength={11} />
+
+          <Field label="Status (Student / Senior Citizen / Researcher / Other)" required error={errors.status}>
+            <TInput
+              value={status}
+              onChangeText={setStatus}
+              placeholder="e.g. Student"
+              icon="person-outline"
+            />
           </Field>
+
+          {/* ─── VOUCHER ─── */}
+          <View style={s.sectionDivider}>
+            <Text style={s.sectionDividerTxt}>VOUCHER</Text>
+          </View>
+
+          <Field label="Full Name" required error={errors.voucherFullName}>
+            <TInput
+              value={voucherFullName}
+              onChangeText={setVoucherFullName}
+              placeholder="Enter voucher's full name"
+              icon="person-outline"
+            />
+          </Field>
+
+          <Field label="Office / Department / School" required error={errors.office}>
+            <TInput
+              value={office}
+              onChangeText={setOffice}
+              placeholder="e.g. Department of Education"
+              icon="business-outline"
+            />
+          </Field>
+
+          <Field label="Phone Number" required error={errors.voucherPhone}>
+            <TInput
+              value={voucherPhone}
+              onChangeText={(t: string) => setVoucherPhone(sanitizePhone(t))}
+              placeholder="09XXXXXXXXX"
+              keyboardType="numeric"
+              maxLength={11}
+              icon="call-outline"
+            />
+          </Field>
+
+          <Field label="Email Account" required error={errors.voucherEmail}>
+            <TInput
+              value={voucherEmail}
+              onChangeText={setVoucherEmail}
+              placeholder="voucher@email.com"
+              keyboardType="email-address"
+              icon="mail-outline"
+            />
+          </Field>
+
           <View style={s.infoBox}>
             <Ionicons name="information-circle-outline" size={15} color={C.blue} />
-            <Text style={s.infoTxt}>Please verify and complete all patron information. This form will be sent for admin approval.</Text>
+            <Text style={s.infoTxt}>
+              Please verify and complete all Patron and Voucher information. This form will be sent for admin approval.
+            </Text>
           </View>
         </>
       );
     }
 
-    // Step 5 (or 4): Book & Loan – due date displayed in 12‑hour format
+    // Step 5 (or 4): Book & Loan
     if (currentLabel === 'Book & Loan') {
       return (
         <>
@@ -882,8 +986,6 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
             </View>
             <Text style={s.hint}>Calculated automatically. Adjust at the counter if needed.</Text>
           </Field>
-
-          
         </>
       );
     }
@@ -891,7 +993,6 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
     return null;
   };
 
-  /* ════════ RENDER ════════ */
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose}>
       <View style={s.overlay}>
@@ -905,7 +1006,7 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
               </View>
               <View>
                 <Text style={s.title}>New Borrowing</Text>
-                <Text style={s.subtitle}>Manual Entry</Text>
+                <Text style={s.subtitle}>Manual Entry · Swipe to navigate</Text>
               </View>
             </View>
             <TouchableOpacity style={s.closeBtn} onPress={handleClose}>
@@ -916,55 +1017,70 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
           <StepBar step={step} totalSteps={totalSteps} labels={getStepLabels()} />
 
           <ScrollView
-            contentContainerStyle={s.body}
-            showsVerticalScrollIndicator={false}
+            ref={carouselRef}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={onCarouselMomentumEnd}
             keyboardShouldPersistTaps="handled"
+            scrollEventThrottle={16}
+            style={s.carousel}
           >
-            {renderStepContent()}
-
-            <View style={s.navRow}>
-              {step > 0 && (
-                <TouchableOpacity style={s.backBtn} onPress={prevStep}>
-                  <Ionicons name="arrow-back" size={16} color={C.midGreen} />
-                  <Text style={s.backTxt}>Back</Text>
-                </TouchableOpacity>
-              )}
-              <View style={{ flex: 1 }} />
-              {step < maxStep ? (
-                <TouchableOpacity style={s.nextBtn} onPress={nextStep}>
-                  <Text style={s.nextTxt}>Next</Text>
-                  <Ionicons name="arrow-forward" size={16} color={C.white} />
-                </TouchableOpacity>
-              ) : (
-                <TouchableOpacity
-                  style={[s.submitBtn, (loading || !copyId) && { opacity: 0.6 }]}
-                  onPress={handleSubmit}
-                  disabled={loading || !copyId}
+            {getStepLabels().map((_, i) => (
+              <View key={i} style={{ width: SCREEN_WIDTH }}>
+                <ScrollView
+                  contentContainerStyle={s.body}
+                  showsVerticalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
                 >
-                  {loading
-                    ? <ActivityIndicator size="small" color={C.white} />
-                    : <>
-                        <Ionicons name="checkmark-circle-outline" size={17} color={C.white} />
-                        <Text style={s.submitTxt}>
-                          {loanType === 'borrowed_out' ? 'Submit for Approval' : 'Submit Borrowing'}
-                        </Text>
-                      </>
-                  }
-                </TouchableOpacity>
-              )}
-            </View>
-            <View style={{ height: 24 }} />
+                  {renderStepByIndex(i)}
+                  <View style={{ height: 24 }} />
+                </ScrollView>
+              </View>
+            ))}
           </ScrollView>
+
+          <View style={s.navBar}>
+            {step > 0 && (
+              <TouchableOpacity style={s.backBtn} onPress={prevStep}>
+                <Ionicons name="arrow-back" size={16} color={C.midGreen} />
+                <Text style={s.backTxt}>Back</Text>
+              </TouchableOpacity>
+            )}
+            <View style={{ flex: 1 }} />
+            {step < maxStep ? (
+              <TouchableOpacity style={s.nextBtn} onPress={nextStep}>
+                <Text style={s.nextTxt}>Next</Text>
+                <Ionicons name="arrow-forward" size={16} color={C.white} />
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                style={[s.submitBtn, (loading || !copyId) && { opacity: 0.6 }]}
+                onPress={handleSubmit}
+                disabled={loading || !copyId}
+              >
+                {loading
+                  ? <ActivityIndicator size="small" color={C.white} />
+                  : <>
+                      <Ionicons name="checkmark-circle-outline" size={17} color={C.white} />
+                      <Text style={s.submitTxt}>
+                        {loanType === 'borrowed_out' ? 'Submit for Approval' : 'Submit Borrowing'}
+                      </Text>
+                    </>
+                }
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
       </View>
     </Modal>
   );
 }
 
-/* ─── Styles (unchanged) ─── */
+/* ─── Styles ─── */
 const s = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
-  sheet:   { backgroundColor: C.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '95%', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 20, shadowOffset: { width: 0, height: -4 }, elevation: 12 },
+  sheet:   { backgroundColor: C.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '95%', height: '95%', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 20, shadowOffset: { width: 0, height: -4 }, elevation: 12 },
   handle:  { width: 38, height: 4, borderRadius: 2, backgroundColor: C.border, alignSelf: 'center', marginTop: 10, marginBottom: 4 },
 
   head:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, borderBottomWidth: 1, borderBottomColor: C.border },
@@ -984,11 +1100,24 @@ const s = StyleSheet.create({
   stepLine:     { flex: 1, height: 1.5, backgroundColor: C.border, marginHorizontal: 2 },
   stepLineDone: { backgroundColor: C.brightGreen },
 
+  carousel: { flex: 1 },
+
   body: { padding: 18, paddingBottom: 10 },
 
   sectionHead:    { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: C.border },
   sectionIconWrap:{ width: 28, height: 28, borderRadius: 8, backgroundColor: C.lightGreen, alignItems: 'center', justifyContent: 'center' },
   sectionTitle:   { fontSize: 13, fontWeight: '800', color: C.deepGreen },
+
+  sectionDivider: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    marginTop: 22, marginBottom: 14,
+    paddingTop: 16,
+    borderTopWidth: 1, borderTopColor: C.border,
+  },
+  sectionDividerTxt: {
+    fontSize: 14, fontWeight: '800', color: C.deepGreen,
+    letterSpacing: 1.2,
+  },
 
   fieldWrap: { marginBottom: 12 },
   fieldLbl:  { fontSize: 11, fontWeight: '700', color: C.muted, textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 5 },
@@ -1055,7 +1184,7 @@ const s = StyleSheet.create({
   pickerItemActive:{ backgroundColor: C.paleGreen, paddingHorizontal: 8, borderRadius: 8 },
   pickerItemTxt:   { fontSize: 13, color: C.charcoal },
 
-  navRow:   { flexDirection: 'row', alignItems: 'center', marginTop: 20, gap: 10 },
+  navBar:   { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 14, borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.white, gap: 10 },
   backBtn:  { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1.5, borderColor: C.border, backgroundColor: C.paleGreen },
   backTxt:  { fontSize: 13, fontWeight: '700', color: C.midGreen },
   nextBtn:  { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 12, paddingHorizontal: 20, borderRadius: 12, backgroundColor: C.midGreen },

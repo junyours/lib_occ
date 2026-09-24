@@ -25,7 +25,24 @@
                 <div>
                     <h1 class="text-2xl font-bold text-gray-800">{{ $borrower->last_name }}, {{ $borrower->first_name }} {{ $borrower->middle_name }}</h1>
                     <div class="mt-2">
-                        <span class="bg-green-100 text-green-700 text-xs px-3 py-1 rounded-full font-medium">● Active Member</span>
+                        @php
+                            if ($borrower->verification_status === 'rejected') {
+                                $badgeLabel = 'Rejected';
+                                $badgeClass = 'bg-red-100 text-red-700';
+                            } elseif ($borrower->verification_status === 'pending') {
+                                $badgeLabel = 'Pending Verification';
+                                $badgeClass = 'bg-yellow-100 text-yellow-700';
+                            } elseif (!$borrower->is_active) {
+                                $badgeLabel = 'Inactive';
+                                $badgeClass = 'bg-orange-100 text-orange-700';
+                            } else {
+                                $badgeLabel = 'Active Member';
+                                $badgeClass = 'bg-green-100 text-green-700';
+                            }
+                        @endphp
+                        <span class="{{ $badgeClass }} text-xs px-3 py-1 rounded-full font-medium">
+                            ● {{ $badgeLabel }}
+                        </span>
                     </div>
                     <div class="text-gray-500 text-sm mt-2 space-y-1">
                         <div><i class="fas fa-envelope mr-2"></i>{{ $borrower->user->email ?? '—' }}</div>
@@ -34,15 +51,6 @@
                     </div>
                 </div>
             </div>
-            <!-- <div class="flex items-center gap-3 bg-green-50 border border-green-100 rounded-xl p-4 max-w-xs">
-                <div class="w-9 h-9 bg-green-600 rounded-full flex items-center justify-center flex-shrink-0">
-                    <i class="fas fa-shield-alt text-white text-sm"></i>
-                </div>
-                <div>
-                    <p class="text-green-700 font-medium text-sm">Already Verified</p>
-                    <p class="text-green-600 text-xs mt-0.5">This borrower's account has been verified and is in good standing.</p>
-                </div>
-            </div> -->
         </div>
     </div>
 
@@ -136,7 +144,7 @@
                     </div>
                 </div>
 
-                <!-- Row 2: Address + Account Status -->
+                <!-- Row 2: Address + Borrowing Summary -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 
                     <!-- Address -->
@@ -158,44 +166,71 @@
                                 <p class="text-gray-800">{{ $borrower->province ?? '—' }}</p>
                             </div>
                             <div>
+                                <p class="text-gray-400 text-xs">Country</p>
+                                <p class="text-gray-800">{{ $borrower->country ?? '—' }}</p>
+                            </div>
+                            <div>
                                 <p class="text-gray-400 text-xs">ZIP Code</p>
                                 <p class="text-gray-800">{{ $borrower->postal_code ?? '—' }}</p>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Account Status -->
+                    <!-- Borrowing Summary -->
                     <div class="bg-white rounded-2xl shadow-sm p-6">
                         <h3 class="text-sm font-medium text-blue-600 flex items-center gap-2 border-b pb-3 mb-4">
-                            <i class="fas fa-shield-alt"></i> Account Status
+                            <i class="fas fa-book-reader"></i> Borrowing Summary
                         </h3>
                         <div class="space-y-3 text-sm">
-                            <div>
-                                <p class="text-gray-400 text-xs">Membership Status</p>
-                                <span class="bg-green-100 text-green-700 text-xs px-3 py-0.5 rounded-full font-medium">
-                                    {{ $borrower->is_active ? 'Active' : 'Inactive' }}
-                                </span>
+
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-gray-400 text-xs">Total Borrowings</p>
+                                    <p class="text-gray-800 font-bold text-lg">{{ $borrowings->total() ?? 0 }}</p>
+                                </div>
+                                <div class="w-9 h-9 bg-blue-100 rounded-lg flex items-center justify-center">
+                                    <i class="fas fa-book text-blue-600 text-sm"></i>
+                                </div>
                             </div>
-                            <div>
-                                <p class="text-gray-400 text-xs">Status</p>
-                                <p class="text-gray-800">
-                                    @if($borrower->verification_status == 'verified') In Good Standing
-                                    @elseif($borrower->verification_status == 'pending') Pending Verification
-                                    @else Rejected
-                                    @endif
-                                </p>
+
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-gray-400 text-xs">Currently Borrowed</p>
+                                    <p class="text-gray-800 font-semibold">{{ $borrower->currently_borrowed ?? 0 }}</p>
+                                </div>
+                                <div class="w-9 h-9 bg-green-100 rounded-lg flex items-center justify-center">
+                                    <i class="fas fa-book-open text-green-600 text-sm"></i>
+                                </div>
                             </div>
-                            <div>
-                                <p class="text-gray-400 text-xs">Date Registered</p>
-                                <p class="text-gray-800">{{ $borrower->created_at->format('F j, Y') }}</p>
+
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-gray-400 text-xs">Returned Books</p>
+                                    <p class="text-gray-800 font-semibold">{{ $borrower->total_borrowed ?? 0 }}</p>
+                                </div>
+                                <div class="w-9 h-9 bg-emerald-100 rounded-lg flex items-center justify-center">
+                                    <i class="fas fa-check-circle text-emerald-600 text-sm"></i>
+                                </div>
                             </div>
+
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-gray-400 text-xs">Overdue Books</p>
+                                    <p class="text-gray-800 font-semibold {{ \App\Models\Borrowing::where('borrower_id', $borrower->id)->whereNull('returned_at')->where('due_date', '<', now())->count() > 0 ? 'text-red-600' : '' }}">
+                                        {{ \App\Models\Borrowing::where('borrower_id', $borrower->id)->whereNull('returned_at')->where('due_date', '<', now())->count() }}
+                                    </p>
+                                </div>
+                                <div class="w-9 h-9 bg-red-100 rounded-lg flex items-center justify-center">
+                                    <i class="fas fa-exclamation-circle text-red-600 text-sm"></i>
+                                </div>
+                            </div>
+
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Borrowing History Section (UPDATED) -->
-            <!-- Borrowing History Section (UPDATED) -->
+            <!-- Borrowing History Section -->
             <div x-show="activeSection === 'history'" x-cloak>
                 <div class="bg-white rounded-2xl shadow-sm p-6">
                     <h3 class="text-lg font-medium text-gray-800 border-b pb-3 mb-4">Borrowing History</h3>

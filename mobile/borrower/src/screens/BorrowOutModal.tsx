@@ -21,16 +21,16 @@ type Props = {
 };
 
 type FormData = {
-  first_name: string;
-  last_name: string;
-  middle_name: string;
-  email: string;
+  // Patron's Profile
+  full_name: string;
   phone: string;
   address: string;
-  contact_no: string;
-  capitol_employee: string;
-  office: string;
   status: string;
+  // Voucher
+  voucher_full_name: string;
+  office: string;
+  voucher_phone: string;
+  voucher_email: string;
 };
 
 type FieldProps = {
@@ -38,6 +38,8 @@ type FieldProps = {
   value: string;
   setter: (text: string) => void;
   multiline?: boolean;
+  keyboardType?: 'default' | 'phone-pad' | 'email-address' | 'numeric';
+  maxLength?: number;
 };
 
 const C = {
@@ -50,7 +52,14 @@ const C = {
   border: '#c6e8d4',
 };
 
-const Field: React.FC<FieldProps> = ({ label, value, setter, multiline = false }) => (
+const Field: React.FC<FieldProps> = ({
+  label,
+  value,
+  setter,
+  multiline = false,
+  keyboardType = 'default',
+  maxLength,
+}) => (
   <View style={{ marginBottom: 12 }}>
     <Text style={styles.label}>{label}</Text>
     <TextInput
@@ -59,6 +68,9 @@ const Field: React.FC<FieldProps> = ({ label, value, setter, multiline = false }
       onChangeText={setter}
       multiline={multiline}
       numberOfLines={multiline ? 3 : 1}
+      keyboardType={keyboardType}
+      maxLength={maxLength}
+      placeholderTextColor={C.muted}
     />
   </View>
 );
@@ -67,16 +79,14 @@ export default function BorrowOutModal({ visible, bookId, onClose, onSuccess }: 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState<FormData>({
-    first_name: '',
-    last_name: '',
-    middle_name: '',
-    email: '',
+    full_name: '',
     phone: '',
     address: '',
-    contact_no: '',
-    capitol_employee: '',
-    office: '',
     status: '',
+    voucher_full_name: '',
+    office: '',
+    voucher_phone: '',
+    voucher_email: '',
   });
 
   useEffect(() => {
@@ -88,17 +98,24 @@ export default function BorrowOutModal({ visible, bookId, onClose, onSuccess }: 
     try {
       const res = await api.get('/borrower/profile');
       const p = res.data;
+
+      const fullName = [p.first_name, p.middle_name, p.last_name]
+        .filter(Boolean)
+        .join(' ');
+
+      const combinedAddress = [p.street, p.barangay, p.city, p.province]
+        .filter(Boolean)
+        .join(', ');
+
       setForm({
-        first_name: p.first_name || '',
-        last_name: p.last_name || '',
-        middle_name: p.middle_name || '',
-        email: p.email || '',
+        full_name: fullName || '',
         phone: p.phone || '',
-        address: p.address || '',
-        contact_no: p.phone || '',
-        capitol_employee: p.capitol_employee || '',
-        office: p.office || '',
+        address: combinedAddress || '',
         status: p.status || '',
+        voucher_full_name: '',
+        office: '',
+        voucher_phone: '',
+        voucher_email: '',
       });
     } catch (e) {
       Alert.alert('Error', 'Could not load profile');
@@ -107,11 +124,44 @@ export default function BorrowOutModal({ visible, bookId, onClose, onSuccess }: 
     }
   };
 
-  const handleSubmit = async () => {
-    if (!form.first_name.trim() || !form.last_name.trim()) {
-      Alert.alert('Error', 'Please fill required fields (Name)');
-      return;
+  // ✅ Helper: strip non-digits and cap at 11 characters
+  const handleVoucherPhoneChange = (text: string) => {
+    const cleaned = text.replace(/[^0-9]/g, '').slice(0, 11);
+    setForm(prev => ({ ...prev, voucher_phone: cleaned }));
+  };
+
+  const validate = (): boolean => {
+    if (!form.full_name.trim())     { Alert.alert('Error', 'Full Name is required'); return false; }
+    if (!form.phone.trim())         { Alert.alert('Error', 'Phone / Contact No. is required'); return false; }
+    if (!form.address.trim())       { Alert.alert('Error', 'Address is required'); return false; }
+    if (!form.status.trim())        { Alert.alert('Error', 'Status is required'); return false; }
+    if (!form.voucher_full_name.trim()) { Alert.alert('Error', 'Voucher Full Name is required'); return false; }
+    if (!form.office.trim())        { Alert.alert('Error', 'Office / Department / School is required'); return false; }
+
+    // ✅ Voucher phone must be exactly 11 digits
+    if (!form.voucher_phone.trim()) {
+      Alert.alert('Error', 'Voucher Phone Number is required');
+      return false;
     }
+    if (!/^\d{11}$/.test(form.voucher_phone)) {
+      Alert.alert('Error', 'Voucher Phone Number must be exactly 11 digits');
+      return false;
+    }
+
+    if (!form.voucher_email.trim()) {
+      Alert.alert('Error', 'Voucher Email Account is required');
+      return false;
+    }
+    if (!/\S+@\S+\.\S+/.test(form.voucher_email)) {
+      Alert.alert('Error', 'Please enter a valid Voucher Email Account');
+      return false;
+    }
+
+    return true;
+  };
+
+  const handleSubmit = async () => {
+    if (!validate()) return;
     setSubmitting(true);
     try {
       await api.post('/borrower/request-borrow-out', {
@@ -122,7 +172,6 @@ export default function BorrowOutModal({ visible, bookId, onClose, onSuccess }: 
       onSuccess();
       onClose();
     } catch (e: any) {
-      // Extract error message safely
       let errorMessage = 'Submission failed. Please try again.';
       if (e.response?.data?.message) {
         errorMessage = e.response.data.message;
@@ -156,22 +205,71 @@ export default function BorrowOutModal({ visible, bookId, onClose, onSuccess }: 
             <ActivityIndicator size="large" color={C.midGreen} style={{ marginVertical: 30 }} />
           ) : (
             <ScrollView showsVerticalScrollIndicator={false}>
-              <Field label="First Name *" value={form.first_name} setter={t => setForm({...form, first_name: t})} />
-              <Field label="Last Name *" value={form.last_name} setter={t => setForm({...form, last_name: t})} />
-              <Field label="Middle Name" value={form.middle_name} setter={t => setForm({...form, middle_name: t})} />
-              <Field label="Email" value={form.email} setter={t => setForm({...form, email: t})} />
-              <Field label="Phone / Contact No." value={form.phone} setter={t => setForm({...form, phone: t})} />
-              <Field label="Address" value={form.address} setter={t => setForm({...form, address: t})} multiline />
-              <Field label="Capitol Employee/ Guarantor" value={form.capitol_employee} setter={t => setForm({...form, capitol_employee: t})} />
-              <Field label="Office / Department / School" value={form.office} setter={t => setForm({...form, office: t})} />
-              <Field label="Status (Student / Senior Citizen / Researcher / Other)" value={form.status} setter={t => setForm({...form, status: t})} />
+
+              {/* ── Patron's Profile ── */}
+              <Field
+                label="Full Name *"
+                value={form.full_name}
+                setter={t => setForm({ ...form, full_name: t })}
+              />
+              <Field
+                label="Phone / Contact No. *"
+                value={form.phone}
+                setter={t => setForm({ ...form, phone: t })}
+                keyboardType="phone-pad"
+              />
+              <Field
+                label="Address *"
+                value={form.address}
+                setter={t => setForm({ ...form, address: t })}
+                multiline
+              />
+              <Field
+                label="Status *"
+                value={form.status}
+                setter={t => setForm({ ...form, status: t })}
+              />
+
+              {/* ── Voucher ── */}
+              <Text style={styles.sectionTitle}>VOUCHER</Text>
+
+              <Field
+                label="Full Name *"
+                value={form.voucher_full_name}
+                setter={t => setForm({ ...form, voucher_full_name: t })}
+              />
+              <Field
+                label="Office / Department / School *"
+                value={form.office}
+                setter={t => setForm({ ...form, office: t })}
+              />
+
+              {/* ✅ Voucher Phone — 11 digits, numeric only */}
+              <Field
+                label="Phone Number *"
+                value={form.voucher_phone}
+                setter={handleVoucherPhoneChange}
+                keyboardType="numeric"
+                maxLength={11}
+              />
+
+              <Field
+                label="Email Account *"
+                value={form.voucher_email}
+                setter={t => setForm({ ...form, voucher_email: t })}
+                keyboardType="email-address"
+              />
 
               <TouchableOpacity
                 style={[styles.submitBtn, submitting && styles.disabled]}
                 onPress={handleSubmit}
                 disabled={submitting}
               >
-                {submitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Submit Request</Text>}
+                {submitting ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <Text style={styles.submitText}>Submit Request</Text>
+                )}
               </TouchableOpacity>
             </ScrollView>
           )}
@@ -182,14 +280,70 @@ export default function BorrowOutModal({ visible, bookId, onClose, onSuccess }: 
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20 },
-  card: { backgroundColor: C.white, borderRadius: 24, width: '100%', maxHeight: '90%', padding: 20 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
-  title: { fontSize: 18, fontWeight: '700', color: C.deepGreen, flex: 1 },
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  card: {
+    backgroundColor: C.white,
+    borderRadius: 24,
+    width: '100%',
+    maxHeight: '90%',
+    padding: 20,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  title: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: C.deepGreen,
+    flex: 1,
+  },
   closeBtn: { padding: 4 },
-  label: { fontSize: 14, fontWeight: '600', color: C.charcoal, marginBottom: 4 },
-  input: { borderWidth: 1, borderColor: C.border, borderRadius: 12, padding: 12, fontSize: 16, backgroundColor: '#fff' },
-  submitBtn: { backgroundColor: C.midGreen, paddingVertical: 14, borderRadius: 40, alignItems: 'center', marginTop: 20 },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: C.deepGreen,
+    marginTop: 22,
+    marginBottom: 12,
+    letterSpacing: 0.5,
+    borderTopWidth: 1,
+    borderTopColor: C.border,
+    paddingTop: 16,
+  },
+  label: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: C.charcoal,
+    marginBottom: 4,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: C.border,
+    borderRadius: 12,
+    padding: 12,
+    fontSize: 16,
+    backgroundColor: '#fff',
+    color: C.charcoal,
+  },
+  submitBtn: {
+    backgroundColor: C.midGreen,
+    paddingVertical: 14,
+    borderRadius: 40,
+    alignItems: 'center',
+    marginTop: 20,
+  },
   disabled: { opacity: 0.6 },
-  submitText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  submitText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
 });

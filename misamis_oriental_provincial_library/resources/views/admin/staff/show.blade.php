@@ -21,6 +21,14 @@
     @media(max-width:580px){ .info-grid{grid-template-columns:1fr;} }
 </style>
 
+@php
+    // Split the existing full name into first / middle / last
+    $nameParts  = preg_split('/\s+/', trim($staff->user->name));
+    $lastName   = count($nameParts) > 1 ? array_pop($nameParts) : '';
+    $firstName  = array_shift($nameParts) ?? '';
+    $middleName = implode(' ', $nameParts);
+@endphp
+
 {{-- ── Page header ── --}}
 <div style="display:flex;align-items:center;gap:14px;margin-bottom:22px;">
     <a href="{{ route('admin.staff.index') }}" class="btn-ghost" style="padding:9px 14px;">
@@ -70,8 +78,18 @@
     <div class="info-grid">
 
         <div class="info-item">
-            <div class="info-item-label"><i class="fas fa-user"></i> Full Name</div>
-            <div class="info-item-value">{{ $staff->user->name }}</div>
+            <div class="info-item-label"><i class="fas fa-user"></i> First Name</div>
+            <div class="info-item-value">{{ $firstName ?: '—' }}</div>
+        </div>
+
+        <div class="info-item">
+            <div class="info-item-label"><i class="fas fa-user"></i> Last Name</div>
+            <div class="info-item-value">{{ $lastName ?: '—' }}</div>
+        </div>
+
+        <div class="info-item" style="grid-column:span 2;">
+            <div class="info-item-label"><i class="fas fa-user"></i> Middle Name</div>
+            <div class="info-item-value">{{ $middleName ?: '—' }}</div>
         </div>
 
         <div class="info-item">
@@ -98,7 +116,7 @@
             </div>
         </div>
 
-        <div class="info-item">
+        <div class="info-item" style="grid-column:span 2;">
             <div class="info-item-label"><i class="fas fa-key"></i> Reference Code</div>
             <div class="info-item-value" style="font-family:monospace;letter-spacing:.04em;">
                 {{ $staff->reference_code ?? '—' }}

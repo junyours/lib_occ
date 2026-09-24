@@ -118,13 +118,19 @@ class BorrowerBorrowingController extends Controller
     public function requestBorrowOut(Request $request)
     {
         $request->validate([
-            'book_id'                      => 'required|exists:books,id',
-            'borrower_data.first_name'     => 'required|string|max:255',
-            'borrower_data.last_name'      => 'required|string|max:255',
-            'borrower_data.email'          => 'required|email|max:255',
-            'borrower_data.phone'          => 'required|string|max:20',
-            'borrower_data.middle_name'    => 'nullable|string|max:255',
-            'borrower_data.address'        => 'nullable|string|max:500',
+            'book_id'                          => 'required|exists:books,id',
+
+            // Patron's Profile
+            'borrower_data.full_name'          => 'required|string|max:255',
+            'borrower_data.phone'              => 'required|string|max:20',
+            'borrower_data.address'            => 'required|string|max:500',
+            'borrower_data.status'             => 'required|string|max:255',
+
+            // Voucher
+            'borrower_data.voucher_full_name'  => 'required|string|max:255',
+            'borrower_data.office'             => 'required|string|max:255',
+            'borrower_data.voucher_phone'      => 'required|string|size:11|regex:/^\d{11}$/',
+            'borrower_data.voucher_email'      => 'required|email|max:255',
         ]);
 
         $borrower = Borrower::where('user_id', auth()->id())->firstOrFail();
@@ -305,9 +311,38 @@ class BorrowerBorrowingController extends Controller
             return $this->borrowingNotAllowedResponse();
         }
 
-        $request->validate(['book_id' => 'required|exists:books,id']);
+        // 1. Add validation for the new fields sent by the React Native app
+        $validated = $request->validate([
+            'book_id'           => 'required|exists:books,id',
+            
+            // Base borrower info (from steps 1-3)
+            'first_name'        => 'required|string|max:255',
+            'last_name'         => 'required|string|max:255',
+            'middle_name'       => 'nullable|string|max:255',
+            'email'             => 'nullable|email|max:255',
+            'phone'             => 'required|string|size:11',
+            'id_type'           => 'nullable|string|max:50',
+            'id_number'         => 'nullable|string|max:255',
+            'city'              => 'nullable|string|max:255',
+            'barangay'          => 'nullable|string|max:255',
+            'street'            => 'nullable|string|max:255',
+            'postal_code'       => 'nullable|string|max:20',
+            'country'           => 'nullable|string|max:255',
+            'province'          => 'nullable|string|max:255',
 
-        $book = Book::findOrFail($request->book_id);
+            // Patron's Profile
+            'full_name'         => 'required|string|max:255',
+            'address'           => 'required|string|max:500',
+            'status'            => 'required|string|max:255',
+
+            // Voucher
+            'voucher_full_name' => 'nullable|string|max:255',
+            'office'            => 'nullable|string|max:255',
+            'voucher_phone'     => 'nullable|string|size:11|regex:/^\d{11}$/',
+            'voucher_email'     => 'nullable|email|max:255',
+        ]);
+
+        $book = Book::findOrFail($validated['book_id']);
         $borrowerId = $this->getBorrowerId();
 
         $active = Borrowing::where('borrower_id', $borrowerId)
@@ -328,6 +363,7 @@ class BorrowerBorrowingController extends Controller
 
         $copy->update(['status' => 'borrowed']);
 
+        // 2. Add the new fields to the requested_data payload
         $borrowing = Borrowing::create([
             'borrower_id' => $borrowerId,
             'user_id'     => auth()->id(),
@@ -336,6 +372,34 @@ class BorrowerBorrowingController extends Controller
             'borrowed_at' => $this->now(),
             'due_date'    => $this->getTakeHomeDueDate(),
             'type'        => 'borrowed_out',
+            
+            // Store the form data here so the Admin Panel can display it
+            'requested_data' => [
+                'first_name'        => $validated['first_name'],
+                'last_name'         => $validated['last_name'],
+                'middle_name'       => $validated['middle_name'] ?? null,
+                'email'             => $validated['email'] ?? null,
+                'phone'             => $validated['phone'],
+                'id_type'           => $validated['id_type'] ?? null,
+                'id_number'         => $validated['id_number'] ?? null,
+                'city'              => $validated['city'] ?? null,
+                'barangay'          => $validated['barangay'] ?? null,
+                'street'            => $validated['street'] ?? null,
+                'postal_code'       => $validated['postal_code'] ?? null,
+                'country'           => $validated['country'] ?? null,
+                'province'          => $validated['province'] ?? null,
+
+                // Patron's Profile
+                'full_name'         => $validated['full_name'],
+                'address'           => $validated['address'],
+                'status'            => $validated['status'],
+
+                // Voucher
+                'voucher_full_name' => $validated['voucher_full_name'] ?? null,
+                'office'            => $validated['office'] ?? null,
+                'voucher_phone'     => $validated['voucher_phone'] ?? null,
+                'voucher_email'     => $validated['voucher_email'] ?? null,
+            ],
         ]);
 
         return response()->json([

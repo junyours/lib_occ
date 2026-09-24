@@ -165,7 +165,7 @@ function NotificationModal({
                 <Text style={s.modalRole}>{unread} unread</Text>
               </View>
             </View>
-            <TouchableOpacity onPress={onClose} style={s.modalCloseBtn}>
+            <TouchableOpacity onPress={onClose} style={s.modalCloseBtn}>      
               <Ionicons name="close" size={20} color={C.muted} />
             </TouchableOpacity>
           </View>
@@ -298,8 +298,8 @@ function ProfileModal({
                 <View style={s.profileDivider} />
                 <InfoRow icon="card-outline"             label="Staff ID"  value={(staff as any).staff_id || (staff as any).id} />
                 <View style={s.profileDivider} />
-                <InfoRow icon="business-outline"         label="Branch"    value={(staff as any).branch || 'Main Library'} />
-                <View style={s.profileDivider} />
+                {/* <InfoRow icon="business-outline"         label="Branch"    value={(staff as any).branch || 'Main Library'} />
+                <View style={s.profileDivider} /> */}
                 <InfoRow icon="shield-checkmark-outline" label="Role"      value="Library Staff" />
               </View>
             </View>
@@ -639,7 +639,7 @@ const s = StyleSheet.create({
   greetBlock:   { paddingHorizontal: 18, paddingTop: 6, paddingBottom: 16 },
   greetFooter:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 7 },
   greetSub:     { fontSize: 13, color: 'rgba(255,255,255,0.60)', fontWeight: '500' },
-  greetName:    { fontSize: 24, color: '#fff', fontWeight: '800', marginTop: 1 },
+  greetName:    { fontSize: 20, color: '#fff', fontWeight: '800', marginTop: 1 },
   staffBadge:   { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 99, paddingHorizontal: 10, paddingVertical: 4 },
   staffDot:     { width: 5, height: 5, borderRadius: 2.5, backgroundColor: '#22c55e' },
   staffBadgeTxt:{ fontSize: 10, color: 'rgba(255,255,255,0.85)', fontWeight: '600' },

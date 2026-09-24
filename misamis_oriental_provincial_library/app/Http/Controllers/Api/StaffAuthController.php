@@ -9,12 +9,13 @@ use App\Models\AdminNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
-use App\Mail\StaffResetOtp; // you need to create this Mailable
+use App\Mail\StaffResetOtp;
 
 class StaffAuthController extends Controller
 {
     /**
      * Step 1: Check reference code and whether password needs setup.
+     * (UNCHANGED – still uses reference code)
      */
     public function checkCode(Request $request)
     {
@@ -37,6 +38,7 @@ class StaffAuthController extends Controller
 
     /**
      * Step 2: First-time password creation.
+     * (UNCHANGED – still uses reference code)
      */
     public function setupPassword(Request $request)
     {
@@ -79,26 +81,37 @@ class StaffAuthController extends Controller
     }
 
     /**
-     * Step 3: Normal login with reference code and password.
+     * Step 3: Normal login with EMAIL and password.
+     * ✅ CHANGED: Now uses email instead of reference_code.
      */
     public function login(Request $request)
     {
         $request->validate([
-            'reference_code' => 'required|string',
+            'email'    => 'required|email',
             'password' => 'required|string',
         ]);
 
-        $staff = Staff::where('reference_code', $request->reference_code)
-            ->where('is_active', true)
-            ->first();
+        // Find the user by email with role = staff
+        $user = User::where('email', $request->email)
+                    ->where('role', 'staff')
+                    ->first();
 
-        if (!$staff || !$staff->password || !Hash::check($request->password, $staff->password)) {
+        if (!$user) {
             return response()->json(['message' => 'Invalid credentials'], 401);
         }
 
-        $user = $staff->user;
-        if (!$user) {
-            return response()->json(['message' => 'User account not found'], 404);
+        // Get the associated staff record
+        $staff = Staff::where('user_id', $user->id)
+            ->where('is_active', true)
+            ->first();
+
+        if (!$staff) {
+            return response()->json(['message' => 'Staff account not found or inactive'], 404);
+        }
+
+        // Check password (stored on the Staff model)
+        if (!$staff->password || !Hash::check($request->password, $staff->password)) {
+            return response()->json(['message' => 'Invalid credentials'], 401);
         }
 
         $token = $user->createToken('staff-mobile')->plainTextToken;
@@ -114,6 +127,7 @@ class StaffAuthController extends Controller
 
     /**
      * Forgot Password: Send OTP to registered email.
+     * (UNCHANGED – still uses reference code)
      */
     public function forgotPassword(Request $request)
     {
@@ -141,7 +155,6 @@ class StaffAuthController extends Controller
         try {
             Mail::to($user->email)->send(new StaffResetOtp($otp));
         } catch (\Exception $e) {
-            // Log error but still return success (for security, don't reveal email validity)
             \Log::error('Failed to send OTP email: ' . $e->getMessage());
         }
 
@@ -150,6 +163,7 @@ class StaffAuthController extends Controller
 
     /**
      * Reset Password using OTP.
+     * (UNCHANGED – still uses reference code)
      */
     public function resetPassword(Request $request)
     {
@@ -187,7 +201,7 @@ class StaffAuthController extends Controller
             'new_password' => 'required|string|min:6|confirmed',
         ]);
 
-        $staff = $request->user()->staff; // assuming User has a staff() relationship
+        $staff = $request->user()->staff;
 
         if (!$staff || !Hash::check($request->current_password, $staff->password)) {
             return response()->json(['message' => 'Current password is incorrect'], 422);

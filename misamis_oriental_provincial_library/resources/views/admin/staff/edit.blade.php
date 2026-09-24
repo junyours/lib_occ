@@ -12,6 +12,20 @@
         transition:border-color .15s, box-shadow .15s, background .15s;
     }
     .f-input:focus { border-color:var(--green-mid); box-shadow:0 0 0 3px rgba(26,122,66,.10); background:#fff; }
+
+    /* ✅ Locked input style */
+    .f-input-locked {
+        background:#f1f5f9 !important;
+        color:#475569 !important;
+        border-color:#cbd5e1 !important;
+        cursor:not-allowed;
+    }
+    .f-locked-hint {
+        font-size:.7rem; color:#64748b; margin-top:5px;
+        display:flex; align-items:center; gap:5px;
+    }
+    .f-locked-hint i { color:#94a3b8; }
+
     .f-error { font-size:.75rem; color:#dc2626; margin-top:5px; display:flex; align-items:center; gap:4px; }
     .f-group { margin-bottom:18px; }
     .f-grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
@@ -38,6 +52,14 @@
     .badge-inactive { background:#fef2f2; color:#dc2626; border:1px solid #fecaca; }
     @media(max-width:640px){ .f-grid-2{grid-template-columns:1fr;} .f-span-2{grid-column:span 1;} }
 </style>
+
+@php
+    // Split the existing full name into first / middle / last
+    $nameParts  = preg_split('/\s+/', trim($staff->user->name));
+    $lastName   = count($nameParts) > 1 ? array_pop($nameParts) : '';
+    $firstName  = array_shift($nameParts) ?? '';
+    $middleName = implode(' ', $nameParts);
+@endphp
 
 {{-- ── Page header ── --}}
 <div style="display:flex;align-items:center;gap:14px;margin-bottom:22px;">
@@ -85,12 +107,28 @@
         <div class="section-divider"><span>Account Details</span></div>
         <div class="f-grid-2">
 
+            <div class="f-group">
+                <label class="f-label">First Name <span class="req">*</span></label>
+                <input type="text" name="first_name"
+                       value="{{ old('first_name', $firstName) }}"
+                       class="f-input" placeholder="e.g. Maria" required>
+                @error('first_name')<p class="f-error"><i class="fas fa-exclamation-circle"></i>{{ $message }}</p>@enderror
+            </div>
+
+            <div class="f-group">
+                <label class="f-label">Last Name <span class="req">*</span></label>
+                <input type="text" name="last_name"
+                       value="{{ old('last_name', $lastName) }}"
+                       class="f-input" placeholder="e.g. Santos" required>
+                @error('last_name')<p class="f-error"><i class="fas fa-exclamation-circle"></i>{{ $message }}</p>@enderror
+            </div>
+
             <div class="f-group f-span-2">
-                <label class="f-label">Full Name <span class="req">*</span></label>
-                <input type="text" name="name"
-                       value="{{ old('name', $staff->user->name) }}"
-                       class="f-input" placeholder="e.g. Maria Santos" required>
-                @error('name')<p class="f-error"><i class="fas fa-exclamation-circle"></i>{{ $message }}</p>@enderror
+                <label class="f-label">Middle Name</label>
+                <input type="text" name="middle_name"
+                       value="{{ old('middle_name', $middleName) }}"
+                       class="f-input" placeholder="e.g. Cruz">
+                @error('middle_name')<p class="f-error"><i class="fas fa-exclamation-circle"></i>{{ $message }}</p>@enderror
             </div>
 
             <div class="f-group">
@@ -115,20 +153,32 @@
         <div class="section-divider"><span>Staff Details</span></div>
         <div class="f-grid-2">
 
+            {{-- ✅ ID Number — LOCKED --}}
             <div class="f-group">
-                <label class="f-label">ID Number <span class="req">*</span></label>
-                <input type="text" name="id_number"
-                       value="{{ old('id_number', $staff->id_number) }}"
-                       class="f-input" placeholder="e.g. STF-2024-001" required>
-                @error('id_number')<p class="f-error"><i class="fas fa-exclamation-circle"></i>{{ $message }}</p>@enderror
+                <label class="f-label">ID Number <i class="fas fa-lock" style="color:#94a3b8;margin-left:4px;font-size:.65rem;"></i></label>
+                <input type="text"
+                       value="{{ $staff->id_number }}"
+                       class="f-input f-input-locked"
+                       readonly
+                       tabindex="-1"
+                       onclick="return false;">
+                <p class="f-locked-hint">
+                    <i class="fas fa-lock"></i> This field cannot be edited.
+                </p>
             </div>
 
+            {{-- ✅ Hire Date — LOCKED --}}
             <div class="f-group">
-                <label class="f-label">Hire Date</label>
-                <input type="date" name="hire_date"
-                       value="{{ old('hire_date', $staff->hire_date) }}"
-                       class="f-input">
-                @error('hire_date')<p class="f-error"><i class="fas fa-exclamation-circle"></i>{{ $message }}</p>@enderror
+                <label class="f-label">Hire Date <i class="fas fa-lock" style="color:#94a3b8;margin-left:4px;font-size:.65rem;"></i></label>
+                <input type="date"
+                       value="{{ $staff->hire_date }}"
+                       class="f-input f-input-locked"
+                       readonly
+                       tabindex="-1"
+                       onclick="return false;">
+                <p class="f-locked-hint">
+                    <i class="fas fa-lock"></i> This field cannot be edited.
+                </p>
             </div>
 
         </div>
@@ -137,7 +187,7 @@
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;
                     margin-top:10px;padding-top:20px;border-top:1px solid var(--border);">
 
-            {{-- Deactivate placeholder (button submits the separate form below) --}}
+            {{-- Deactivate --}}
             <div>
                 @if($staff->is_active)
                     <button type="button" class="btn-danger" onclick="submitDeactivate()">
@@ -165,7 +215,7 @@
 
 </div>
 
-{{-- ── DEACTIVATE FORM — outside the card and the edit form so it never interferes ── --}}
+{{-- ── DEACTIVATE FORM ── --}}
 @if($staff->is_active)
 <form id="deactivate-form"
       action="{{ route('admin.staff.destroy', $staff) }}"

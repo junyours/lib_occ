@@ -67,7 +67,6 @@
             padding: 0 20px;
         }
 
-        /* --- Logo: compact --- */
         .logo-wrap {
             text-align: center;
             margin-bottom: 14px;
@@ -99,7 +98,6 @@
             font-weight: 500;
         }
 
-        /* --- Form box: tighter padding --- */
         .form-box {
             background: rgba(255,253,247,0.90);
             backdrop-filter: blur(14px);
@@ -129,7 +127,6 @@
             text-transform: uppercase;
         }
 
-        /* --- Inputs: slimmer --- */
         input[type="text"],
         input[type="password"],
         input[type="email"] {
@@ -153,7 +150,6 @@
         }
         input::placeholder { color: #9abba6; }
 
-        /* --- Fields: tighter gap, two-col passwords --- */
         .field { margin-bottom: 11px; }
         .field-row {
             display: grid;
@@ -273,16 +269,43 @@
             <form method="POST" action="{{ route('register') }}">
                 @csrf
 
-                <!-- Full Name -->
+                <!-- First Name + Last Name side by side -->
+                <div class="field-row">
+                    <div>
+                        <label for="first_name">First Name</label>
+                        <input type="text"
+                               id="first_name"
+                               name="first_name"
+                               value="{{ old('first_name') }}"
+                               placeholder="e.g., Juan"
+                               required autofocus>
+                        @error('first_name')
+                            <p class="err">{{ $message }}</p>
+                        @enderror
+                    </div>
+                    <div>
+                        <label for="last_name">Last Name</label>
+                        <input type="text"
+                               id="last_name"
+                               name="last_name"
+                               value="{{ old('last_name') }}"
+                               placeholder="e.g., Dela Cruz"
+                               required>
+                        @error('last_name')
+                            <p class="err">{{ $message }}</p>
+                        @enderror
+                    </div>
+                </div>
+
+                <!-- Middle Name -->
                 <div class="field">
-                    <label for="name">Full Name</label>
+                    <label for="middle_name">Middle Name</label>
                     <input type="text"
-                           id="name"
-                           name="name"
-                           value="{{ old('name') }}"
-                           placeholder="e.g., Juan Dela Cruz"
-                           required autofocus>
-                    @error('name')
+                           id="middle_name"
+                           name="middle_name"
+                           value="{{ old('middle_name') }}"
+                           placeholder="e.g., Santos (optional)">
+                    @error('middle_name')
                         <p class="err">{{ $message }}</p>
                     @enderror
                 </div>

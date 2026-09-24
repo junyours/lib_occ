@@ -55,7 +55,7 @@
 
 {{-- ── Page header ── --}}
 <div style="display:flex;align-items:center;gap:14px;margin-bottom:22px;">
-    <a href="{{ route('admin.books.index') }}" class="btn-ghost" style="padding:9px 14px;">
+    <a href="{{ $redirect ?? route('admin.books.index') }}" class="btn-ghost" style="padding:9px 14px;">
         <i class="fas fa-arrow-left" style="font-size:.78rem;"></i> Back
     </a>
     <div>

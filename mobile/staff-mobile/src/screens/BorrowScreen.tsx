@@ -148,15 +148,15 @@ export default function BorrowScreen({ navigation }: BorrowScreenProps) {
         <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={24} color="#fff" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Issue Borrow-Out</Text>
+        <Text style={styles.headerTitle}>Scan To Borrow</Text>
         <View style={{ width: 40 }} />
       </LinearGradient>
 
       <View style={styles.container}>
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Scan Book to Issue</Text>
+          <Text style={styles.cardTitle}>Scan Book To Borrow</Text>
           <Text style={styles.cardSubtitle}>
-            Scan the book barcode. The system will automatically find the borrower and issue the book.
+            Scan the book barcode. The system will automatically find the borrower and Borrow the book.
           </Text>
 
           <View style={styles.barcodeRow}>
@@ -194,7 +194,7 @@ export default function BorrowScreen({ navigation }: BorrowScreenProps) {
             {loading ? (
               <ActivityIndicator color="#fff" />
             ) : (
-              <Text style={styles.submitButtonText}>Issue Book</Text>
+              <Text style={styles.submitButtonText}>Borrow Book</Text>
             )}
           </TouchableOpacity>
         </View>

@@ -38,7 +38,6 @@
 
 {{-- ── Page header ── --}}
 <div style="display:flex;align-items:center;gap:14px;margin-bottom:22px;">
-    {{-- Back button uses the redirect parameter, or falls back to index if missing --}}
     <a href="{{ request('redirect', route('admin.books.index')) }}" class="btn-ghost" style="padding:9px 14px;">
         <i class="fas fa-arrow-left" style="font-size:.78rem;"></i> Back
     </a>
@@ -72,8 +71,10 @@
         @csrf
         @method('PUT')
 
-        {{-- Hidden redirect field – preserves the return URL --}}
         <input type="hidden" name="redirect" value="{{ request('redirect', route('admin.books.index')) }}">
+        
+        {{-- ✅ HIDDEN: Preserve the existing floor_layout_id so the database value isn't wiped out --}}
+        <input type="hidden" name="floor_layout_id" value="{{ old('floor_layout_id', $book->floor_layout_id) }}">
 
         {{-- ── Book Info ── --}}
         <div class="section-divider"><span>Book Information</span></div>
@@ -120,36 +121,7 @@
             </div>
         </div>
 
-        {{-- ── Floor Map ── --}}
-        <div class="section-divider"><span>Floor Map</span></div>
-        <div class="f-group">
-            <label class="f-label">Floor Layout</label>
-            <div style="display:flex;gap:10px;align-items:flex-start;">
-                <div style="flex:1;">
-                    <select name="floor_layout_id" id="floor_select" class="f-select">
-                        <option value="">— Select Floor —</option>
-                        @foreach(\App\Models\FloorLayout::all() as $floor)
-                            <option value="{{ $floor->id }}"
-                                {{ (old('floor_layout_id') ?? $book->floor_layout_id ?? '') == $floor->id ? 'selected' : '' }}>
-                                {{ $floor->name }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-                <a href="#" id="editFloorBtn"
-                   class="btn-icon"
-                   style="background:#eff6ff;color:#3b82f6;pointer-events:none;opacity:.4;"
-                   title="Edit floor layout"
-                   onmouseover="this.style.background='#dbeafe'"
-                   onmouseout="this.style.background='#eff6ff'">
-                    <i class="fas fa-pen"></i>
-                </a>
-            </div>
-            @error('floor_layout_id')<p class="f-error"><i class="fas fa-exclamation-circle"></i>{{ $message }}</p>@enderror
-        </div>
-        <div style="margin-bottom:8px;">
-            @include('components.floor-map-editor', ['book' => $book ?? null])
-        </div>
+        {{-- ❌ REMOVED: Floor Map Section entirely --}}
 
         {{-- ── Cover Image ── --}}
         <div class="section-divider"><span>Cover Image</span></div>
@@ -173,7 +145,6 @@
         {{-- ── Actions ── --}}
         <div style="display:flex;justify-content:flex-end;gap:10px;
                     margin-top:10px;padding-top:20px;border-top:1px solid var(--border);">
-            {{-- Cancel also uses the redirect URL --}}
             <a href="{{ request('redirect', route('admin.books.index')) }}" class="btn-ghost">Cancel</a>
             <button type="submit" class="btn-primary">
                 <i class="fas fa-floppy-disk" style="font-size:.82rem;"></i> Update Book
@@ -182,25 +153,6 @@
     </form>
 </div>
 
-<script>
-document.addEventListener('DOMContentLoaded', () => {
-    const sel = document.getElementById('floor_select');
-    const btn = document.getElementById('editFloorBtn');
-    if (!sel || !btn) return;
-    function sync() {
-        if (sel.value) {
-            btn.href = "{{ url('/admin/floors') }}/" + sel.value + "/edit";
-            btn.style.pointerEvents = '';
-            btn.style.opacity = '1';
-        } else {
-            btn.href = '#';
-            btn.style.pointerEvents = 'none';
-            btn.style.opacity = '.4';
-        }
-    }
-    sel.addEventListener('change', sync);
-    sync();
-});
-</script>
+{{-- ❌ REMOVED: JavaScript for floor map syncing --}}
 
 @endsection

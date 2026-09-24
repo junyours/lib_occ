@@ -11,7 +11,7 @@
     <!-- Page header -->
     <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom: 20px;">
         <div>
-            <h1 style="font-size:1.35rem; font-weight:800; color: var(--green-deep); margin:0;">Active Loans</h1>
+            <h1 style="font-size:1.35rem; font-weight:800; color: var(--green-deep); margin:0;">Active Transaction</h1>
             <p style="font-size:.85rem; color: var(--muted); margin-top:2px;">Books currently borrowed and not yet returned</p>
         </div>
     </div>

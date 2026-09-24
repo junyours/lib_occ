@@ -115,8 +115,8 @@ class BookController extends Controller
     /**
      * Display the specified book.
      */
-    public function show(Book $book)
-    {
+    public function show(Request $request, Book $book)
+    {   
         $book->load([
             'category',
             'copies',
@@ -126,7 +126,11 @@ class BookController extends Controller
             'row.section.shelf.floorLayout.shelves.sections.rows',
             'row.section.shelf.floorLayout.objects',
         ]);
-        return view('admin.books.show', compact('book'));
+
+        // Capture the redirect URL from the query string (if any)
+        $redirect = $request->query('redirect');
+
+        return view('admin.books.show', compact('book', 'redirect'));
     }
 
     /**

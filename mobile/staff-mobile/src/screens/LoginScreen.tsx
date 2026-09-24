@@ -13,6 +13,7 @@ import {
   Modal,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/AppNavigator';
 import api from '../api/client';
@@ -26,11 +27,15 @@ const BASE_URL = 'http://192.168.1.81:8000';
 
 export default function LoginScreen({ navigation }: LoginScreenProps) {
   // Main steps
-  const [step, setStep] = useState<'welcome' | 'codeEntry' | 'login' | 'createPassword'>('welcome');
+  const [step, setStep] = useState<'welcome' | 'codeEntry' | 'emailLogin' | 'createPassword'>('welcome');
   const [code, setCode] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
 
   // Forgot password state
   const [forgotVisible, setForgotVisible] = useState(false);
@@ -40,7 +45,7 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
   const [resetPassword, setResetPassword] = useState('');
   const [resetConfirm, setResetConfirm] = useState('');
 
-  // ========== Normal Login Flow ==========
+  // ========== First-Time Setup Flow (uses reference code) ==========
   const handleCodeSubmit = async () => {
     if (!code.trim()) {
       Alert.alert('Error', 'Please enter your reference code');
@@ -51,7 +56,10 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
       const response = await api.post('/staff/check-code', { reference_code: code });
       const { needsPasswordSetup } = response.data;
       if (needsPasswordSetup) setStep('createPassword');
-      else setStep('login');
+      else {
+        Alert.alert('Info', 'Password already set. Please login with your email and password.');
+        setStep('emailLogin');
+      }
     } catch (error: any) {
       Alert.alert('Error', error.response?.data?.message || 'Invalid code');
     } finally {
@@ -93,16 +101,28 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
     }
   };
 
+  // ========== Email Login Flow (NEW) ==========
   const handleLogin = async () => {
+    const trimmedEmail = email.trim().toLowerCase();
     const trimmedPassword = password.trim();
+
+    if (!trimmedEmail) {
+      Alert.alert('Error', 'Please enter your email address');
+      return;
+    }
+    if (!/\S+@\S+\.\S+/.test(trimmedEmail)) {
+      Alert.alert('Error', 'Please enter a valid email address');
+      return;
+    }
     if (!trimmedPassword) {
       Alert.alert('Error', 'Please enter your password');
       return;
     }
+
     setLoading(true);
     try {
       const response = await api.post('/staff/login', {
-        reference_code: code,
+        email: trimmedEmail,
         password: trimmedPassword,
       });
       const { token, staff } = response.data;
@@ -110,13 +130,13 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
       await SecureStore.setItemAsync('staff_data', JSON.stringify(staff));
       navigation.replace('MainTabs');
     } catch (error: any) {
-      Alert.alert('Login Failed', error.response?.data?.message || 'Invalid code or password');
+      Alert.alert('Login Failed', error.response?.data?.message || 'Invalid email or password');
     } finally {
       setLoading(false);
     }
   };
 
-  // ========== Forgot Password Flow ==========
+  // ========== Forgot Password Flow (still uses reference code) ==========
   const handleForgotRequest = async () => {
     if (!resetReference.trim()) {
       Alert.alert('Error', 'Please enter your reference code');
@@ -175,7 +195,7 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
     }
   };
 
-  // ========== Render current screen (no modal inside) ==========
+  // ========== Render current screen ==========
   const renderCurrentScreen = () => {
     switch (step) {
       case 'welcome':
@@ -187,10 +207,23 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
             <Text style={styles.brand}>Provincial Library</Text>
             <Text style={styles.welcome}>Welcome, Staff</Text>
             <Text style={styles.subtitle}>Your gateway to a world of knowledge</Text>
-            <TouchableOpacity style={styles.tapButton} onPress={() => setStep('codeEntry')}>
+
+            {/* Single primary action: Login */}
+            <TouchableOpacity style={styles.tapButton} onPress={() => setStep('emailLogin')}>
               <LinearGradient colors={['#7c3aed', '#2563eb']} style={styles.tapButtonInner}>
-                <Text style={styles.tapButtonText}>Tap to Login</Text>
+                <Text style={styles.tapButtonText}>Login</Text>
               </LinearGradient>
+            </TouchableOpacity>
+
+            {/* Secondary option for first-time users to set up their password */}
+            <TouchableOpacity
+              style={styles.createAccountLink}
+              onPress={() => setStep('codeEntry')}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Text style={styles.createAccountText}>
+                First time here? <Text style={styles.createAccountTextBold}>Create your account</Text>
+              </Text>
             </TouchableOpacity>
           </LinearGradient>
         );
@@ -202,7 +235,7 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
               <View style={styles.innerContainer}>
                 <Image source={{ uri: `${BASE_URL}/storage/images/lib.png` }} style={styles.loginLogo} resizeMode="contain" />
                 <Text style={styles.brand}>Provincial Library</Text>
-                <Text style={styles.welcome}>Staff Login</Text>
+                <Text style={styles.welcome}>First-Time Setup</Text>
                 <View style={styles.card}>
                   <Text style={styles.cardSubtitle}>Enter your reference code</Text>
                   <TextInput
@@ -228,7 +261,7 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
           </KeyboardAvoidingView>
         );
 
-      case 'createPassword':
+      case 'createPassword': {
         const cleanPwd = password.replace(/[\u200B-\u200D\uFEFF\u200E\u200F]/g, '').trim();
         const cleanConfirm = confirmPassword.replace(/[\u200B-\u200D\uFEFF\u200E\u200F]/g, '').trim();
         const match = cleanPwd && cleanConfirm && cleanPwd === cleanConfirm;
@@ -238,24 +271,42 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
               <View style={styles.innerContainer}>
                 <Text style={styles.brand}>Set Your Password</Text>
                 <View style={styles.card}>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="New Password"
-                    placeholderTextColor="#94a3b8"
-                    secureTextEntry
-                    autoCapitalize="none"
-                    value={password}
-                    onChangeText={setPassword}
-                  />
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Confirm Password"
-                    placeholderTextColor="#94a3b8"
-                    secureTextEntry
-                    autoCapitalize="none"
-                    value={confirmPassword}
-                    onChangeText={setConfirmPassword}
-                  />
+                  <View style={styles.inputWrapper}>
+                    <TextInput
+                      style={styles.inputWithIcon}
+                      placeholder="New Password"
+                      placeholderTextColor="#94a3b8"
+                      secureTextEntry={!showPassword}
+                      autoCapitalize="none"
+                      value={password}
+                      onChangeText={setPassword}
+                    />
+                    <TouchableOpacity
+                      style={styles.eyeButton}
+                      onPress={() => setShowPassword((prev) => !prev)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                      <Ionicons name={showPassword ? 'eye-off' : 'eye'} size={20} color="#64748b" />
+                    </TouchableOpacity>
+                  </View>
+                  <View style={styles.inputWrapper}>
+                    <TextInput
+                      style={styles.inputWithIcon}
+                      placeholder="Confirm Password"
+                      placeholderTextColor="#94a3b8"
+                      secureTextEntry={!showConfirmPassword}
+                      autoCapitalize="none"
+                      value={confirmPassword}
+                      onChangeText={setConfirmPassword}
+                    />
+                    <TouchableOpacity
+                      style={styles.eyeButton}
+                      onPress={() => setShowConfirmPassword((prev) => !prev)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                      <Ionicons name={showConfirmPassword ? 'eye-off' : 'eye'} size={20} color="#64748b" />
+                    </TouchableOpacity>
+                  </View>
                   {password !== '' && confirmPassword !== '' && (
                     <Text style={[styles.matchText, match ? styles.matchSuccess : styles.matchError]}>
                       {match ? '✓ Passwords match' : '✗ Passwords do not match'}
@@ -274,8 +325,9 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
             </LinearGradient>
           </KeyboardAvoidingView>
         );
+      }
 
-      default: // login step
+      case 'emailLogin':
         return (
           <KeyboardAvoidingView behavior="padding" style={styles.flex}>
             <LinearGradient colors={['#085d42', '#0d805a']} style={styles.gradientBackground}>
@@ -284,16 +336,35 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
                 <Text style={styles.brand}>Provincial Library</Text>
                 <Text style={styles.welcome}>Staff Login</Text>
                 <View style={styles.card}>
-                  <Text style={styles.cardSubtitle}>Enter your password</Text>
+                  <Text style={styles.cardSubtitle}>Login with your email</Text>
                   <TextInput
                     style={styles.input}
-                    placeholder="Password"
+                    placeholder="Email address"
                     placeholderTextColor="#94a3b8"
-                    secureTextEntry
+                    value={email}
+                    onChangeText={setEmail}
+                    keyboardType="email-address"
                     autoCapitalize="none"
-                    value={password}
-                    onChangeText={setPassword}
+                    autoCorrect={false}
                   />
+                  <View style={styles.inputWrapper}>
+                    <TextInput
+                      style={styles.inputWithIcon}
+                      placeholder="Password"
+                      placeholderTextColor="#94a3b8"
+                      secureTextEntry={!showLoginPassword}
+                      autoCapitalize="none"
+                      value={password}
+                      onChangeText={setPassword}
+                    />
+                    <TouchableOpacity
+                      style={styles.eyeButton}
+                      onPress={() => setShowLoginPassword((prev) => !prev)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                      <Ionicons name={showLoginPassword ? 'eye-off' : 'eye'} size={20} color="#64748b" />
+                    </TouchableOpacity>
+                  </View>
                   <TouchableOpacity style={styles.loginButton} onPress={handleLogin} disabled={loading}>
                     <LinearGradient colors={['#085d42', '#0d805a']} style={styles.loginButtonInner}>
                       {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.loginButtonText}>Login</Text>}
@@ -310,15 +381,17 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
             </LinearGradient>
           </KeyboardAvoidingView>
         );
+
+      default:
+        return null;
     }
   };
 
-  // ========== Main return: screen + modal (modal outside conditional) ==========
+  // ========== Main return ==========
   return (
     <>
       {renderCurrentScreen()}
 
-      {/* Modal placed directly – no inline component wrapper */}
       <Modal
         visible={forgotVisible}
         animationType="slide"
@@ -450,10 +523,13 @@ const styles = StyleSheet.create({
   card: { width: '100%', backgroundColor: 'rgba(255,255,255,0.95)', borderRadius: 28, padding: 28, marginTop: 16, elevation: 10 },
   cardSubtitle: { fontSize: 15, color: '#64748b', textAlign: 'center', marginBottom: 24 },
   input: { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 16, padding: 16, fontSize: 16, backgroundColor: '#f8fafc', marginBottom: 20 },
+  inputWrapper: { position: 'relative', justifyContent: 'center', marginBottom: 20 },
+  inputWithIcon: { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 16, padding: 16, paddingRight: 48, fontSize: 16, backgroundColor: '#f8fafc' },
+  eyeButton: { position: 'absolute', right: 14, paddingVertical: 6, paddingHorizontal: 6, justifyContent: 'center', alignItems: 'center' },
   loginButton: { borderRadius: 40, overflow: 'hidden' },
   loginButtonInner: { paddingVertical: 16, alignItems: 'center' },
   loginButtonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  tapButton: { borderRadius: 40, overflow: 'hidden' },
+  tapButton: { borderRadius: 40, overflow: 'hidden', width: 220 },
   tapButtonInner: { paddingVertical: 14, paddingHorizontal: 40, alignItems: 'center' },
   tapButtonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   backButtonText: { color: '#64748b', fontSize: 14, marginTop: 20, textAlign: 'center' },
@@ -461,6 +537,9 @@ const styles = StyleSheet.create({
   matchText: { textAlign: 'center', marginBottom: 12, fontSize: 12 },
   matchSuccess: { color: '#10b981' },
   matchError: { color: '#ef4444' },
+  createAccountLink: { marginTop: 24, paddingVertical: 8, paddingHorizontal: 12 },
+  createAccountText: { color: '#e0e7ff', fontSize: 14, textAlign: 'center' },
+  createAccountTextBold: { color: '#fff', fontWeight: '700', textDecorationLine: 'underline' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
   modalCard: { width: '85%', backgroundColor: '#fff', borderRadius: 24, padding: 24, elevation: 10 },
   modalTitle: { fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#1e3a8a' },

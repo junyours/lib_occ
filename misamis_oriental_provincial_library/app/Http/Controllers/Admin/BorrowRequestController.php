@@ -20,44 +20,84 @@ class BorrowRequestController extends Controller
     {
         $status = $request->get('status', 'pending');
 
-        $allowed = ['pending', 'approved', 'rejected', 'all'];
+        // ✅ 1. Add 'history' to allowed statuses
+        $allowed = ['pending', 'approved', 'rejected', 'history', 'all'];
         if (!in_array($status, $allowed)) {
             $status = 'pending';
         }
 
-        $query = Borrowing::with(['book', 'borrower', 'createdBy'])
-            ->where('type', 'borrowed_out')
-            ->whereNull('returned_at');
+        // ✅ 2. Base query (removed the hardcoded whereNull for returned_at)
+        $query = Borrowing::with(['book', 'borrower', 'createdBy', 'returnedBy'])
+            ->where('type', 'borrowed_out');
 
-        if ($status === 'pending') {
-            $query->where('status', Borrowing::STATUS_PENDING);
-        } elseif ($status === 'approved') {
-            // ✅ Include borrowed (auto-issued manual requests)
-            $query->whereIn('status', [
-                Borrowing::STATUS_APPROVED,
-                Borrowing::STATUS_LOCATED,
-                Borrowing::STATUS_BORROWED,
-            ]);
-        } elseif ($status === 'rejected') {
-            $query->where('status', Borrowing::STATUS_REJECTED);
+        // ✅ NEW: Apply Date Filters
+        // ✅ FIXED: Apply Date Filters with Priority (Day > Week > Month > Year)
+        if ($request->filled('day')) {
+            $query->whereDate('created_at', $request->day);
+        } elseif ($request->filled('week')) {
+            try {
+                // Format is "YYYY-Www" (e.g., "2026-W39")
+                list($year, $week) = explode('-W', $request->week);
+                $startOfWeek = \Carbon\Carbon::now()->setISODate($year, $week)->startOfWeek();
+                $endOfWeek   = \Carbon\Carbon::now()->setISODate($year, $week)->endOfWeek();
+                
+                $query->whereBetween('created_at', [$startOfWeek, $endOfWeek]);
+            } catch (\Exception $e) {
+                // Ignore invalid week format
+            }
+        } elseif ($request->filled('month')) {
+            $date = \Carbon\Carbon::parse($request->month);
+            $query->whereMonth('created_at', $date->month)
+                ->whereYear('created_at', $date->year);
+        } elseif ($request->filled('year')) {
+            $query->whereYear('created_at', $request->year);
+        }
+
+        // ✅ 3. Handle History tab vs. other tabs
+        if ($status === 'history') {
+            // History = already returned
+            $query->whereNotNull('returned_at');
+        } else {
+            // Non-history tabs exclude returned records
+            $query->whereNull('returned_at');
+
+            if ($status === 'pending') {
+                $query->where('status', Borrowing::STATUS_PENDING);
+            } elseif ($status === 'approved') {
+                $query->whereIn('status', [
+                    Borrowing::STATUS_APPROVED,
+                    Borrowing::STATUS_LOCATED,
+                    Borrowing::STATUS_BORROWED,
+                ]);
+            } elseif ($status === 'rejected') {
+                $query->where('status', Borrowing::STATUS_REJECTED);
+            }
         }
 
         $requests = $query->orderBy('created_at', 'desc')->paginate(20);
 
+        // ✅ 4. Update counts array
         $counts = [
             'pending'  => Borrowing::where('type', 'borrowed_out')
-                           ->where('status', Borrowing::STATUS_PENDING)
-                           ->count(),
+                        ->whereNull('returned_at')
+                        ->where('status', Borrowing::STATUS_PENDING)
+                        ->count(),
             'approved' => Borrowing::where('type', 'borrowed_out')
-                           ->whereIn('status', [
-                               Borrowing::STATUS_APPROVED,
-                               Borrowing::STATUS_LOCATED,
-                               Borrowing::STATUS_BORROWED,
-                           ])
-                           ->count(),
+                        ->whereNull('returned_at')
+                        ->whereIn('status', [
+                            Borrowing::STATUS_APPROVED,
+                            Borrowing::STATUS_LOCATED,
+                            Borrowing::STATUS_BORROWED,
+                        ])
+                        ->count(),
             'rejected' => Borrowing::where('type', 'borrowed_out')
-                           ->where('status', Borrowing::STATUS_REJECTED)
-                           ->count(),
+                        ->whereNull('returned_at')
+                        ->where('status', Borrowing::STATUS_REJECTED)
+                        ->count(),
+            // ✅ NEW: History count
+            'history'  => Borrowing::where('type', 'borrowed_out')
+                        ->whereNotNull('returned_at')
+                        ->count(),
         ];
 
         return view('admin.borrow-requests.index', compact('requests', 'status', 'counts'));

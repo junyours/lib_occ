@@ -2,9 +2,9 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
   ActivityIndicator, Image, FlatList, StatusBar, Alert,
-  Modal, ScrollView, Platform, Animated,
+  Modal, ScrollView, Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { RootStackParamList } from '../navigation/AppNavigator';
@@ -28,8 +28,6 @@ const C = {
   red:         '#ef4444',
   amber:       '#f59e0b',
 };
-
-const HEADER_HEIGHT_ESTIMATE = 150;
 
 type Book = {
   id: number;
@@ -62,6 +60,8 @@ type HomeScreenProps = {
 };
 
 export default function HomeScreen({ navigation }: HomeScreenProps) {
+  const insets = useSafeAreaInsets();
+
   const [books, setBooks]                     = useState<Book[]>([]);
   const [categories, setCategories]           = useState<Category[]>([]);
   const [loading, setLoading]                 = useState(true);
@@ -72,7 +72,6 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   const [verificationStatus, setVerificationStatus] = useState<VerificationStatus>('verified');
   const [rejectionReason, setRejectionReason] = useState<string | null>(null);
 
-  // ── Stats state ──────────────────────────────────────────────────────
   const [statsLoading, setStatsLoading] = useState(false);
   const [topBorrower, setTopBorrower] = useState<{ name: string; count: number } | null>(null);
   const [topBooks, setTopBooks] = useState<any[]>([]);
@@ -90,25 +89,6 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   const [selectedNotification, setSelectedNotification] = useState<Notification | null>(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [savedBooks, setSavedBooks]           = useState<Set<number>>(new Set());
-
-  // ── Header scroll animation ─────────────────────────────────────
-  const scrollY = useRef(new Animated.Value(0)).current;
-  const [headerHeight, setHeaderHeight] = useState(HEADER_HEIGHT_ESTIMATE);
-  const onHeaderLayout = (e: any) => {
-    const h = e.nativeEvent.layout.height;
-    if (h && Math.abs(h - headerHeight) > 0.5) setHeaderHeight(h);
-  };
-  const clampedScroll = Animated.diffClamp(scrollY, 0, headerHeight);
-  const headerTranslateY = clampedScroll.interpolate({
-    inputRange: [0, headerHeight],
-    outputRange: [0, -headerHeight],
-    extrapolate: 'clamp',
-  });
-  const headerContentOpacity = clampedScroll.interpolate({
-    inputRange: [0, headerHeight * 0.6, headerHeight],
-    outputRange: [1, 0.3, 0],
-    extrapolate: 'clamp',
-  });
 
   // ── API ──────────────────────────────────────────────────────
   const fetchNotifications = async () => {
@@ -154,7 +134,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
     const unsub = navigation.addListener('focus', () => {
       fetchNotifications();
       fetchUser();
-      fetchStats(); // ✅ refresh stats on focus
+      fetchStats();
     });
     return unsub;
   }, [navigation]);
@@ -164,7 +144,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
     fetchCategories();
     fetchUser();
     fetchNotifications();
-    fetchStats(); // ✅ initial load
+    fetchStats();
   }, []);
 
   useEffect(() => { fetchBooks(); }, [selectedCategoryId]);
@@ -415,174 +395,171 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
     );
   };
 
+  // ── Header (rendered inside FlatList so it scrolls naturally) ──
+  const Header = () => (
+    <View style={[s.header, { paddingTop: insets.top + 12 }]}>
+      <View style={s.headerTop}>
+        <View style={s.brandRow}>
+          <Image source={{ uri: `${BASE_URL}/storage/images/lib.png` }} style={s.logo} />
+          <View>
+            <Text style={s.libName}>Misamis Oriental</Text>
+            <Text style={s.libSub}>Provincial Library</Text>
+          </View>
+        </View>
+        <TouchableOpacity style={s.bellBtn} onPress={() => setShowNotifications(true)}>
+          <Ionicons name="notifications-outline" size={22} color="#fff" />
+          {unreadCount > 0 && (
+            <View style={s.bellBadge}>
+              <Text style={s.bellBadgeTxt}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
+            </View>
+          )}
+        </TouchableOpacity>
+      </View>
+      <Text style={s.welcomeTxt}>Welcome back, {userName}! 👋</Text>
+      <Text style={s.headerHeadline}>Browse Library Books</Text>
+      <Text style={s.headerSub}>Discover your next favourite read</Text>
+      <View style={s.headerDecor} pointerEvents="none">
+        <Ionicons name="leaf-outline" size={80} color="rgba(255,255,255,0.06)" />
+      </View>
+    </View>
+  );
+
   // ── Main render ───────────────────────────────────────────────
   return (
-    <SafeAreaView style={s.safe} edges={['top']}>
+    <View style={s.safe}>
       <StatusBar barStyle="light-content" backgroundColor={C.deepGreen} />
 
-      <Animated.View
-        onLayout={onHeaderLayout}
-        style={[s.header, { transform: [{ translateY: headerTranslateY }] }]}
-      >
-        <Animated.View style={{ opacity: headerContentOpacity }}>
-          <View style={s.headerTop}>
-            <View style={s.brandRow}>
-              <Image source={{ uri: `${BASE_URL}/storage/images/lib.png` }} style={s.logo} />
-              <View>
-                <Text style={s.libName}>Misamis Oriental</Text>
-                <Text style={s.libSub}>Provincial Library</Text>
-              </View>
-            </View>
-            <TouchableOpacity style={s.bellBtn} onPress={() => setShowNotifications(true)}>
-              <Ionicons name="notifications-outline" size={22} color="#fff" />
-              {unreadCount > 0 && (
-                <View style={s.bellBadge}>
-                  <Text style={s.bellBadgeTxt}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
-                </View>
-              )}
-            </TouchableOpacity>
-          </View>
-          <Text style={s.welcomeTxt}>Welcome back, {userName}! 👋</Text>
-          <Text style={s.headerHeadline}>Browse Library Books</Text>
-          <Text style={s.headerSub}>Discover your next favourite read</Text>
-          <View style={s.headerDecor} pointerEvents="none">
-            <Ionicons name="leaf-outline" size={80} color="rgba(255,255,255,0.06)" />
-          </View>
-        </Animated.View>
-      </Animated.View>
-
-      <Animated.FlatList
+      <FlatList
         data={books}
         keyExtractor={item => item.id.toString()}
         renderItem={({ item }) => <BookCard item={item} />}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[s.list, { paddingTop: headerHeight + 16 }]}
-        onScroll={Animated.event(
-          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          { useNativeDriver: false }
-        )}
-        scrollEventThrottle={16}
+        contentContainerStyle={s.list}
+        keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
-          <View>
-            {/* Verification banner */}
-            {!isVerified && (
-              <View style={[s.pendingBanner, isRejected && s.rejectedBanner]}>
-                <Ionicons name={isRejected ? 'close-circle-outline' : 'time-outline'} size={16} color={isRejected ? C.red : C.amber} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[s.pendingBannerTxt, isRejected && s.rejectedBannerTxt]}>
-                    {isRejected
-                      ? `Your account verification was rejected${rejectionReason ? `: ${rejectionReason}` : '.'} You can browse freely, but borrowing is disabled until you resubmit and get verified.`
-                      : 'Your account is pending verification. You can browse freely, but borrowing is disabled until an admin verifies your account.'}
-                  </Text>
-                  {isRejected && (
-                    <TouchableOpacity style={s.resubmitBannerBtn} onPress={goToResubmit}>
-                      <Ionicons name="refresh-circle-outline" size={13} color="#fff" />
-                      <Text style={s.resubmitBannerBtnTxt}>Resubmit Verification</Text>
-                    </TouchableOpacity>
+          <>
+            {/* ✅ Header scrolls with content — only visible at the very top */}
+            <Header />
+
+            <View style={s.contentSection}>
+              {/* Verification banner */}
+              {!isVerified && (
+                <View style={[s.pendingBanner, isRejected && s.rejectedBanner]}>
+                  <Ionicons name={isRejected ? 'close-circle-outline' : 'time-outline'} size={16} color={isRejected ? C.red : C.amber} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[s.pendingBannerTxt, isRejected && s.rejectedBannerTxt]}>
+                      {isRejected
+                        ? `Your account verification was rejected${rejectionReason ? `: ${rejectionReason}` : '.'} You can browse freely, but borrowing is disabled until you resubmit and get verified.`
+                        : 'Your account is pending verification. You can browse freely, but borrowing is disabled until an admin verifies your account.'}
+                    </Text>
+                    {isRejected && (
+                      <TouchableOpacity style={s.resubmitBannerBtn} onPress={goToResubmit}>
+                        <Ionicons name="refresh-circle-outline" size={13} color="#fff" />
+                        <Text style={s.resubmitBannerBtnTxt}>Resubmit Verification</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </View>
+              )}
+
+              {/* Search bar */}
+              <View style={s.searchBar}>
+                <Ionicons name="search-outline" size={18} color={C.muted} />
+                <TextInput
+                  style={s.searchInput}
+                  placeholder="Search books by title, author, or keyword..."
+                  placeholderTextColor={C.muted}
+                  value={search}
+                  onChangeText={handleSearchChange}
+                  onSubmitEditing={handleSearch}
+                  returnKeyType="search"
+                />
+                {search !== '' && (
+                  <TouchableOpacity onPress={handleClearSearch}>
+                    <Ionicons name="close-circle" size={18} color={C.red} />
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity style={s.filterBtn} onPress={handleSearch}>
+                  <Ionicons name="options-outline" size={18} color={C.deepGreen} />
+                </TouchableOpacity>
+              </View>
+
+              {/* Category chips */}
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={s.chipsRow}
+                style={{ marginBottom: 12 }}
+              >
+                <TouchableOpacity
+                  style={[s.chip, !selectedCategoryId && s.chipActive]}
+                  onPress={() => setSelectedCategoryId(null)}
+                >
+                  <Text style={[s.chipTxt, !selectedCategoryId && s.chipTxtActive]}>All</Text>
+                </TouchableOpacity>
+                {categories.map(cat => (
+                  <TouchableOpacity
+                    key={cat.id}
+                    style={[s.chip, selectedCategoryId === cat.id && s.chipActive]}
+                    onPress={() => setSelectedCategoryId(cat.id)}
+                  >
+                    <Text style={[s.chipTxt, selectedCategoryId === cat.id && s.chipTxtActive]} numberOfLines={1}>
+                      {cat.name}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+
+              {/* Stats */}
+              {!loading && (
+                <View style={s.statsContainer}>
+                  {topBorrower && (
+                    <View style={s.topBorrowerCard}>
+                      <View style={s.topBorrowerHeader}>
+                        <Ionicons name="trophy" size={16} color={C.amber} />
+                        <Text style={s.topBorrowerTitle}>🏆 Most Active Borrower</Text>
+                      </View>
+                      <Text style={s.topBorrowerName}>{topBorrower.name}</Text>
+                      <Text style={s.topBorrowerCount}>{topBorrower.count} books borrowed</Text>
+                    </View>
+                  )}
+
+                  {topBooks.length > 0 && (
+                    <View style={s.topBooksContainer}>
+                      <View style={s.topBooksHeader}>
+                        <Ionicons name="trending-up" size={16} color={C.midGreen} />
+                        <Text style={s.topBooksTitle}>📚 Most Borrowed Books</Text>
+                      </View>
+                      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.topBooksScroll}>
+                        {topBooks.map((book, index) => (
+                          <TouchableOpacity
+                            key={book.id}
+                            style={s.topBookItem}
+                            onPress={() => navigation.navigate('BookDetail', { bookId: book.id })}
+                          >
+                            <View style={s.topBookRank}>
+                              <Text style={s.topBookRankTxt}>#{index + 1}</Text>
+                            </View>
+                            <Image
+                              source={{
+                                uri: book.cover_image
+                                  ? `${BASE_URL}/storage/${book.cover_image}`
+                                  : `https://placehold.co/80x100/dcfce7/0f4c2a?text=${encodeURIComponent(book.title[0])}`,
+                              }}
+                              style={s.topBookCover}
+                              resizeMode="cover"
+                            />
+                            <Text style={s.topBookTitle} numberOfLines={2}>{book.title}</Text>
+                            <Text style={s.topBookBorrowCount}>{book.borrow_count} borrows</Text>
+                          </TouchableOpacity>
+                        ))}
+                      </ScrollView>
+                    </View>
                   )}
                 </View>
-              </View>
-            )}
-
-            {/* Search bar */}
-            <View style={s.searchBar}>
-              <Ionicons name="search-outline" size={18} color={C.muted} />
-              <TextInput
-                style={s.searchInput}
-                placeholder="Search books by title, author, or keyword..."
-                placeholderTextColor={C.muted}
-                value={search}
-                onChangeText={handleSearchChange}
-                onSubmitEditing={handleSearch}
-                returnKeyType="search"
-              />
-              {search !== '' && (
-                <TouchableOpacity onPress={handleClearSearch}>
-                  <Ionicons name="close-circle" size={18} color={C.red} />
-                </TouchableOpacity>
               )}
-              <TouchableOpacity style={s.filterBtn} onPress={handleSearch}>
-                <Ionicons name="options-outline" size={18} color={C.deepGreen} />
-              </TouchableOpacity>
             </View>
-
-            {/* Category chips */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={s.chipsRow}
-              style={{ marginBottom: 12 }}
-            >
-              <TouchableOpacity
-                style={[s.chip, !selectedCategoryId && s.chipActive]}
-                onPress={() => setSelectedCategoryId(null)}
-              >
-                <Text style={[s.chipTxt, !selectedCategoryId && s.chipTxtActive]}>All</Text>
-              </TouchableOpacity>
-              {categories.map(cat => (
-                <TouchableOpacity
-                  key={cat.id}
-                  style={[s.chip, selectedCategoryId === cat.id && s.chipActive]}
-                  onPress={() => setSelectedCategoryId(cat.id)}
-                >
-                  <Text style={[s.chipTxt, selectedCategoryId === cat.id && s.chipTxtActive]} numberOfLines={1}>
-                    {cat.name}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-
-            {/* ── STATS SECTION ── */}
-            {!loading && (
-              <View style={s.statsContainer}>
-                {/* Top Borrower */}
-                {topBorrower && (
-                  <View style={s.topBorrowerCard}>
-                    <View style={s.topBorrowerHeader}>
-                      <Ionicons name="trophy" size={16} color={C.amber} />
-                      <Text style={s.topBorrowerTitle}>🏆 Most Active Borrower</Text>
-                    </View>
-                    <Text style={s.topBorrowerName}>{topBorrower.name}</Text>
-                    <Text style={s.topBorrowerCount}>{topBorrower.count} books borrowed</Text>
-                  </View>
-                )}
-
-                {/* Top 5 Most Borrowed Books */}
-                {topBooks.length > 0 && (
-                  <View style={s.topBooksContainer}>
-                    <View style={s.topBooksHeader}>
-                      <Ionicons name="trending-up" size={16} color={C.midGreen} />
-                      <Text style={s.topBooksTitle}>📚 Most Borrowed Books</Text>
-                    </View>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.topBooksScroll}>
-                      {topBooks.map((book, index) => (
-                        <TouchableOpacity
-                          key={book.id}
-                          style={s.topBookItem}
-                          onPress={() => navigation.navigate('BookDetail', { bookId: book.id })}
-                        >
-                          <View style={s.topBookRank}>
-                            <Text style={s.topBookRankTxt}>#{index + 1}</Text>
-                          </View>
-                          <Image
-                            source={{
-                              uri: book.cover_image
-                                ? `${BASE_URL}/storage/${book.cover_image}`
-                                : `https://placehold.co/80x100/dcfce7/0f4c2a?text=${encodeURIComponent(book.title[0])}`,
-                            }}
-                            style={s.topBookCover}
-                            resizeMode="cover"
-                          />
-                          <Text style={s.topBookTitle} numberOfLines={2}>{book.title}</Text>
-                          <Text style={s.topBookBorrowCount}>{book.borrow_count} borrows</Text>
-                        </TouchableOpacity>
-                      ))}
-                    </ScrollView>
-                  </View>
-                )}
-              </View>
-            )}
-          </View>
+          </>
         }
         ListEmptyComponent={
           !loading ? (
@@ -773,7 +750,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
           Alert.alert('Success', 'Your request has been submitted. Awaiting admin approval.');
         }}
       />
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -781,15 +758,10 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: C.bg },
 
+  // ✅ Header is now a normal view inside FlatList — no absolute positioning
   header: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 10,
     backgroundColor: C.deepGreen,
     paddingHorizontal: 18,
-    paddingTop: 12,
     paddingBottom: 22,
     borderBottomLeftRadius: 28,
     borderBottomRightRadius: 28,
@@ -823,7 +795,13 @@ const s = StyleSheet.create({
   headerSub:      { fontSize: 12, color: 'rgba(255,255,255,0.55)' },
   headerDecor: { position: 'absolute', right: -10, bottom: -10 },
 
-  list: { paddingHorizontal: 16, paddingBottom: 100, paddingTop: 16 },
+  // ✅ Wrapper for the content that comes after the header
+  contentSection: {
+    paddingHorizontal: 16,
+    paddingTop: 16,
+  },
+
+  list: { paddingBottom: 100 },
 
   searchBar: {
     flexDirection: 'row', alignItems: 'center',
@@ -857,6 +835,7 @@ const s = StyleSheet.create({
     borderRadius: 18,
     padding: 14,
     marginBottom: 14,
+    marginHorizontal: 16,
     borderWidth: 1, borderColor: C.border,
     shadowColor: C.deepGreen, shadowOpacity: 0.06,
     shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3,
@@ -929,7 +908,7 @@ const s = StyleSheet.create({
   btnDis:  { opacity: 0.38 },
   btnTxt:  { color: '#fff', fontSize: 11, fontWeight: '700' },
 
-  empty:      { alignItems: 'center', paddingVertical: 60 },
+  empty:      { alignItems: 'center', paddingVertical: 60, paddingHorizontal: 16 },
   emptyTitle: { fontSize: 17, fontWeight: '700', color: C.charcoal, marginTop: 14 },
   emptyTxt:   { fontSize: 13, color: C.muted, marginTop: 5 },
 
@@ -1009,7 +988,6 @@ const s = StyleSheet.create({
   },
   actionBtnTxt: { color: '#fff', fontSize: 14, fontWeight: '700' },
 
-  // ── Stats styles ──────────────────────────────────────────────
   statsContainer: { marginTop: 8, marginBottom: 12 },
   topBorrowerCard: {
     backgroundColor: '#fff',

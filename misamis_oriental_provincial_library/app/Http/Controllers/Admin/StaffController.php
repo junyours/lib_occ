@@ -8,8 +8,8 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-use App\Mail\StaffReferenceCodeMail;  // ✅ import Mailable
-use Illuminate\Support\Facades\Mail;  // ✅ import Mail facade
+use App\Mail\StaffReferenceCodeMail;
+use Illuminate\Support\Facades\Mail;
 
 class StaffController extends Controller
 {
@@ -18,7 +18,6 @@ class StaffController extends Controller
     {
         $query = Staff::with('user')->where('is_active', true);
 
-        // Search by name, email, phone, or ID number
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
@@ -66,29 +65,38 @@ class StaffController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'name'       => 'required|string|max:255',
-            'email'      => 'required|email|unique:users',
-            'id_number'  => 'required|string|unique:staff,id_number',
-            'phone'      => 'nullable|string|max:20',
-            'hire_date'  => 'nullable|date',
+            'first_name'  => 'required|string|max:255',
+            'last_name'   => 'required|string|max:255',
+            'middle_name' => 'nullable|string|max:255',
+            'email'       => 'required|email|unique:users',
+            'id_number'   => 'required|string|unique:staff,id_number',
+            'phone'       => 'nullable|string|max:20',
+            'hire_date'   => 'nullable|date',
         ]);
+
+        // Build the full name from the three parts
+        $fullName = trim(
+            $request->first_name . ' ' .
+            ($request->middle_name ? $request->middle_name . ' ' : '') .
+            $request->last_name
+        );
 
         // Create User account
         $user = User::create([
-            'name'     => $request->name,
+            'name'     => $fullName,
             'email'    => $request->email,
             'password' => Hash::make(Str::random(16)),
             'role'     => 'staff',
         ]);
 
-        // Create Staff record
+        // Create Staff record with generated reference code
         $staff = Staff::create([
-            'user_id'       => $user->id,
-            'id_number'     => $request->id_number,
-            'phone'         => $request->phone,
-            'hire_date'     => $request->hire_date,
-            'reference_code'=> $this->generateReferenceCode(),
-            'is_active'     => true,
+            'user_id'        => $user->id,
+            'id_number'      => $request->id_number,
+            'phone'          => $request->phone,
+            'hire_date'      => $request->hire_date,
+            'reference_code' => $this->generateReferenceCode(),
+            'is_active'      => true,
         ]);
 
         // ✅ Send the email with the reference code
@@ -112,29 +120,36 @@ class StaffController extends Controller
 
     public function update(Request $request, Staff $staff)
     {
-        $request->validate([
-            'name'       => 'required|string|max:255',
-            'email'      => 'required|email|unique:users,email,' . $staff->user->id,
-            'id_number'  => 'required|string|unique:staff,id_number,' . $staff->id,
-            'phone'      => 'nullable|string|max:20',
-            'hire_date'  => 'nullable|date',
-        ]);
+    $request->validate([
+        'first_name'  => 'required|string|max:255',
+        'last_name'   => 'required|string|max:255',
+        'middle_name' => 'nullable|string|max:255',
+        'email'       => 'required|email|unique:users,email,' . $staff->user->id,
+        'phone'       => 'nullable|string|max:20',
+        // ❌ 'id_number' and 'hire_date' removed — locked fields
+    ]);
 
-        // Update User
-        $staff->user->update([
-            'name'  => $request->name,
-            'email' => $request->email,
-        ]);
+    // Build the full name from the three parts
+    $fullName = trim(
+        $request->first_name . ' ' .
+        ($request->middle_name ? $request->middle_name . ' ' : '') .
+        $request->last_name
+    );
 
-        // Update Staff
-        $staff->update([
-            'id_number' => $request->id_number,
-            'phone'     => $request->phone,
-            'hire_date' => $request->hire_date,
-        ]);
+    // Update User
+    $staff->user->update([
+        'name'  => $fullName,
+        'email' => $request->email,
+    ]);
 
-        return redirect()->route('admin.staff.index')
-            ->with('success', 'Staff updated successfully.');
+    // Update Staff — only editable fields
+    $staff->update([
+        'phone' => $request->phone,
+        // ❌ id_number and hire_date are intentionally NOT updated
+    ]);
+
+    return redirect()->route('admin.staff.index')
+        ->with('success', 'Staff updated successfully.');
     }
 
     public function destroy(Staff $staff)
