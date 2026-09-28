@@ -36,7 +36,9 @@ class Borrowing extends Model
         'requested_data',
         'created_by',
         'rejection_reason', 
-        'returned_by', // ✅ Add this line
+        'returned_by',
+        'fine_amount',      // ✅ Kinahanglan
+        'fine_paid_at',     // ✅ Kinahanglan
     ];
 
     protected $casts = [
@@ -83,6 +85,21 @@ class Borrowing extends Model
     public function returnedBy()
     {
         return $this->belongsTo(User::class, 'returned_by');
+    }
+
+        // ✅ NEW: Relationship to the damage report (linked via copy_id)
+    // Since the damage_reports table doesn't have a borrowing_id column,
+    // we link them through the shared copy_id.
+    public function damageReport()
+    {
+        return $this->hasOne(DamageReport::class, 'copy_id', 'copy_id')
+                    ->latestOfMany();
+    }
+
+    // ✅ NEW: Relationship to fines (linked via borrowing_id)
+    public function fines()
+    {
+        return $this->hasMany(Fine::class, 'borrowing_id');
     }
 
     // ==================== STATUS HELPERS (no save – for transaction control) ====================

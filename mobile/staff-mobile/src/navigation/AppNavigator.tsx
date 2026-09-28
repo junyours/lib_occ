@@ -28,11 +28,12 @@ export type RootStackParamList = {
   // Add missing screens
   BorrowScreen: undefined;
   ReturnScreen: undefined;
-  ReturnLocateScreen: { barcode: string };
+  ReturnLocateScreen: { barcode: string; hideConfirm?: boolean };
   ReportsScreen: undefined;
-  DamageScreen: undefined;
+  DamageScreen: { barcode?: string; title?: string; borrowerName?: string };
   Profile: undefined;
   LocateBookScreen: undefined;
+  Manual: undefined; // ✅ Added (used as tab name)
 };
 
 const Stack = createStackNavigator<RootStackParamList>();
@@ -50,7 +51,8 @@ const C = {
 // Empty screen for the FAB tab
 function EmptyScreen() { return <View />; }
 
-function MainTabs() {
+// ✅ UPDATED: MainTabs now receives the navigation prop from the Stack Navigator
+function MainTabs({ navigation }: any) {
   const [showTransaction, setShowTransaction] = useState(false);
 
   return (
@@ -104,10 +106,11 @@ function MainTabs() {
         <Tab.Screen name="Reports" component={ReportsScreen} />
       </Tab.Navigator>
 
-      {/* Manual transaction modal */}
+      {/* ✅ UPDATED: Pass navigation to the modal so it can navigate to ReturnLocateScreen */}
       <ManualTransactionModal
         visible={showTransaction}
         onClose={() => setShowTransaction(false)}
+        navigation={navigation}
       />
     </>
   );

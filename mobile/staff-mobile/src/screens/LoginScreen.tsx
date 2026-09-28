@@ -18,13 +18,14 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/AppNavigator';
 import api from '../api/client';
 import * as SecureStore from 'expo-secure-store';
+import Logo from '../../assets/icon.png'
 
 type LoginScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'Login'>;
 };
 
-const BASE_URL = 'http://192.168.1.81:8000';
-
+const BASE_URL = 'http://192.168.43.159:8000/api';
+//https://lawngreen-chicken-893713.hostingersite.com
 export default function LoginScreen({ navigation }: LoginScreenProps) {
   // Main steps
   const [step, setStep] = useState<'welcome' | 'codeEntry' | 'emailLogin' | 'createPassword'>('welcome');
@@ -203,7 +204,7 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
           <LinearGradient colors={['#085d42', '#0d805a']} style={styles.welcomeContainer}>
             <View style={styles.circleTop} />
             <View style={styles.circleBottom} />
-            <Image source={{ uri: `${BASE_URL}/storage/images/lib.png` }} style={styles.welcomeLogo} resizeMode="contain" />
+            <Image source={Logo} style={styles.welcomeLogo} resizeMode="contain" />
             <Text style={styles.brand}>Provincial Library</Text>
             <Text style={styles.welcome}>Welcome, Staff</Text>
             <Text style={styles.subtitle}>Your gateway to a world of knowledge</Text>
@@ -233,7 +234,7 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.flex}>
             <LinearGradient colors={['#085d42', '#0d805a']} style={styles.gradientBackground}>
               <View style={styles.innerContainer}>
-                <Image source={{ uri: `${BASE_URL}/storage/images/lib.png` }} style={styles.loginLogo} resizeMode="contain" />
+                <Image source={Logo} style={styles.loginLogo} resizeMode="contain" />
                 <Text style={styles.brand}>Provincial Library</Text>
                 <Text style={styles.welcome}>First-Time Setup</Text>
                 <View style={styles.card}>
@@ -332,7 +333,7 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
           <KeyboardAvoidingView behavior="padding" style={styles.flex}>
             <LinearGradient colors={['#085d42', '#0d805a']} style={styles.gradientBackground}>
               <View style={styles.innerContainer}>
-                <Image source={{ uri: `${BASE_URL}/storage/images/lib.png` }} style={styles.loginLogo} resizeMode="contain" />
+                <Image source={Logo} style={styles.loginLogo} resizeMode="contain" />
                 <Text style={styles.brand}>Provincial Library</Text>
                 <Text style={styles.welcome}>Staff Login</Text>
                 <View style={styles.card}>
@@ -522,9 +523,9 @@ const styles = StyleSheet.create({
   innerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24 },
   card: { width: '100%', backgroundColor: 'rgba(255,255,255,0.95)', borderRadius: 28, padding: 28, marginTop: 16, elevation: 10 },
   cardSubtitle: { fontSize: 15, color: '#64748b', textAlign: 'center', marginBottom: 24 },
-  input: { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 16, padding: 16, fontSize: 16, backgroundColor: '#f8fafc', marginBottom: 20 },
+  input: { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 16, padding: 16, fontSize: 16, backgroundColor: '#f8fafc', color: '#0f172a', marginBottom: 20 },
   inputWrapper: { position: 'relative', justifyContent: 'center', marginBottom: 20 },
-  inputWithIcon: { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 16, padding: 16, paddingRight: 48, fontSize: 16, backgroundColor: '#f8fafc' },
+  inputWithIcon: { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 16, padding: 16, paddingRight: 48, fontSize: 16, backgroundColor: '#f8fafc',color: '#0f172a' },
   eyeButton: { position: 'absolute', right: 14, paddingVertical: 6, paddingHorizontal: 6, justifyContent: 'center', alignItems: 'center' },
   loginButton: { borderRadius: 40, overflow: 'hidden' },
   loginButtonInner: { paddingVertical: 16, alignItems: 'center' },

@@ -152,6 +152,13 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     // 👇 NEW: Manual Borrowing page
     Route::get('/manual-borrowings', [App\Http\Controllers\Admin\LoanController::class, 'manualBorrowings'])->name('admin.manual-borrowings.index');
 
+    // ✅ NEW: Damaged Books (separate page under Collections)
+    Route::prefix('damaged-books')->name('admin.damaged-books.')->group(function () {
+        Route::get('/', [App\Http\Controllers\Admin\DamageReportController::class, 'index'])->name('index');
+        Route::get('/{damageReport}', [App\Http\Controllers\Admin\DamageReportController::class, 'show'])->name('show');
+        Route::put('/{damageReport}', [App\Http\Controllers\Admin\DamageReportController::class, 'update'])->name('update');
+    });
+
     // REPORTS
     Route::prefix('reports')->name('admin.reports.')->group(function () {
 

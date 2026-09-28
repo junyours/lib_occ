@@ -6,7 +6,11 @@ import * as SecureStore from 'expo-secure-store';
 import { RootStackParamList } from '../navigation/types';
 import { Borrower } from '../types';
 
-const BASE_URL = 'http://192.168.1.81:8000';
+export const BASE_URL = process.env.EXPO_PUBLIC_API_URL;
+
+if (!BASE_URL) {
+  throw new Error('EXPO_PUBLIC_API_URL is not defined. Check your .env file.');
+}
 
 type DashboardProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'Main'>;

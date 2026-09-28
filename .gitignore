@@ -1,0 +1,4 @@
+*.zip 
+.env 
+mobile/borrower/.env 
+mobile/staff-mobile/.env 

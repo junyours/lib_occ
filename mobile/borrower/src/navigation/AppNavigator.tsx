@@ -15,6 +15,7 @@ import BookDetailScreen from '../screens/BookDetailScreen';
 import BookLocationScreen from '../screens/BookLocationScreen';
 import LocateBookScreen from '../screens/LocateBookScreen';
 import FloorMapScreen from '../screens/FloorMapScreen';
+import FinesScreen from '../screens/FinesScreen';   // ✅ NEW
 
 /* ================= TYPES ================= */
 export type RootStackParamList = {
@@ -25,7 +26,8 @@ export type RootStackParamList = {
   BookDetail: { bookId: number };
   BookLocation: { book: any };
   LoanDetail: { loanId: number };
-  LocateBook: { borrowingId: number; bookId: number; location?: string }; // ✅ added
+  LocateBook: { borrowingId: number; bookId: number; location?: string };
+  Fines: undefined;   // ✅ NEW
 };
 
 export type TabParamList = {
@@ -88,6 +90,9 @@ export default function AppNavigator() {
         <Stack.Screen name="BookLocation" component={BookLocationScreen} />
         <Stack.Screen name="LoanDetail" component={BorrowingsScreen} />
         <Stack.Screen name="LocateBook" component={LocateBookScreen} />
+
+        {/* ✅ NEW: Fines Screen */}
+        <Stack.Screen name="Fines" component={FinesScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

@@ -41,6 +41,8 @@ class Borrower extends Model
         'rejected_at',
     ];
 
+    // ==================== RELATIONSHIPS ====================
+
     /**
      * Get the user associated with the borrower.
      */
@@ -56,6 +58,20 @@ class Borrower extends Model
     {
         return $this->hasMany(Borrowing::class, 'borrower_id');
     }
+
+    // ✅ NEW: Fines for this borrower
+    public function fines()
+    {
+        return $this->hasMany(Fine::class, 'borrower_id');
+    }
+
+    // ✅ NEW: Fine payments made by this borrower
+    public function finePayments()
+    {
+        return $this->hasMany(FinePayment::class, 'borrower_id');
+    }
+
+    // ==================== ACCESSORS ====================
 
     /**
      * Get the borrower's full name.
@@ -82,6 +98,18 @@ class Borrower extends Model
     }
 
     /**
+     * ✅ NEW: Get total unpaid balance.
+     */
+    public function getUnpaidBalanceAttribute()
+    {
+        return $this->fines()
+            ->where('status', '!=', Fine::STATUS_PAID)
+            ->sum('balance');
+    }
+
+    // ==================== HELPERS ====================
+
+    /**
      * Check if the borrower is verified.
      */
     public function isVerified()
@@ -96,5 +124,16 @@ class Borrower extends Model
     public function canBorrow()
     {
         return $this->isVerified() && $this->is_active;
+    }
+
+    /**
+     * ✅ NEW: Check if borrower has unpaid fines.
+     */
+    public function hasUnpaidFines(): bool
+    {
+        return $this->fines()
+            ->where('status', '!=', Fine::STATUS_PAID)
+            ->where('balance', '>', 0)
+            ->exists();
     }
 }

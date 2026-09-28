@@ -86,6 +86,8 @@ interface Props {
     locationDetails?: LocationDetails | null;
     /** Enables pinch-style zoom buttons and scrollable map */
     enableZoom?: boolean;
+    /** ✅ NEW: When true, hides the "Book Located" button at the bottom (used by Manual Borrowing) */
+    hideLocatedButton?: boolean;
 }
 
 export default function FloorLayoutViewer({
@@ -98,6 +100,7 @@ export default function FloorLayoutViewer({
     onBookLocated,
     locationDetails = null,
     enableZoom = false,
+    hideLocatedButton = false,   // ✅ NEW
 }: Props) {
     const [zoom, setZoom] = useState(zoomProp);
 
@@ -454,7 +457,8 @@ export default function FloorLayoutViewer({
                 </View>
             </View>
 
-            {onBookLocated ? (
+            {/* ✅ UPDATED: Only render the "Book Located" button when onBookLocated exists AND hideLocatedButton is false */}
+            {onBookLocated && !hideLocatedButton ? (
                 <View style={styles.footer}>
                     <TouchableOpacity style={styles.locatedButton} onPress={onBookLocated} activeOpacity={0.85}>
                         <Ionicons name="checkmark-circle" size={20} color="#fff" />

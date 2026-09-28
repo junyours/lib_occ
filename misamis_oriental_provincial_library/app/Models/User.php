@@ -87,7 +87,11 @@ class User extends Authenticatable
     {
         return $this->hasMany(Borrowing::class, 'created_by');
     }
-
+    // ✅ NEW: Fine payments received by this staff user
+    public function finePaymentsReceived()
+    {
+        return $this->hasMany(FinePayment::class, 'received_by');
+    }
     // ==================== ROLE HELPERS ====================
 
     public function isAdmin(): bool

@@ -12,7 +12,7 @@ import { Staff } from '../types';
 import api from '../api/client';
 import { Ionicons } from '@expo/vector-icons';
 
-const BASE_URL = 'http://192.168.1.81:8000';
+const BASE_URL = 'http://192.168.43.159:8000/api';
 
 type ActiveBook = {
   id: number; title: string; barcode: string;

@@ -174,6 +174,11 @@
             color: #5a7265;
         }
 
+        td.borrower-cell {
+            font-weight: 600;
+            color: #1c2b22;
+        }
+
         .status-badge {
             display: inline-block;
             padding: 2px 10px;
@@ -293,7 +298,7 @@
         </div>
     </div>
 
-    {{-- ── Title strip ── --}}
+    {{-- ── Title strip ── }}
     <div class="title-strip">
         <h1>📕 Lost &amp; Damaged Books Report</h1>
         <span class="badge">OFFICIAL DOCUMENT</span>
@@ -313,19 +318,22 @@
     @endif
 
     @php
-        $lostCount    = $items->where('status', 'lost')->count();
-        $damagedCount = $items->where('status', 'damaged')->count();
+        // ✅ FIXED: Use report_type instead of status
+        $lostCount    = $items->where('report_type', 'lost')->count();
+        $damagedCount = $items->where('report_type', 'damaged')->count();
     @endphp
 
     {{-- ── Table ── --}}
     <table>
         <thead>
             <tr>
-                <th style="width:30%;">Book Title</th>
-                <th style="width:16%;">ISBN</th>
-                <th class="text-center" style="width:14%;">Status</th>
-                <th style="width:26%;">Reason</th>
-                <th class="text-center" style="width:14%;">Reported Date</th>
+                <th style="width:26%;">Book Title</th>
+                <th style="width:14%;">ISBN</th>
+                <th style="width:18%;">Borrower</th>    
+                <th style="width:16%;">Guarantor</th>       {{-- ✅ NEW --}}
+                <th class="text-center" style="width:12%;">Status</th>
+                <th style="width:20%;">Reason</th>
+                <th class="text-center" style="width:12%;">Reported Date</th>
             </tr>
         </thead>
         <tbody>
@@ -333,15 +341,22 @@
             <tr>
                 <td class="book-title">{{ $item->book->title ?? '—' }}</td>
                 <td class="mono">{{ $item->book->isbn ?? '—' }}</td>
+                {{-- ✅ NEW: Borrower cell --}}
+                <td class="borrower-cell">{{ $item->borrower_name ?? '—' }}</td>
+                {{-- ✅ FIXED: Use report_type --}}
+                <td class="borrower-cell">{{ $item->guarantor_name ?? '—' }}</td>
                 <td class="text-center">
-                    <span class="status-badge {{ $item->status }}">{{ ucfirst($item->status) }}</span>
+                    <span class="status-badge {{ $item->report_type ?? 'damaged' }}">
+                        {{ ucfirst($item->report_type ?? 'Damaged') }}
+                    </span>
                 </td>
                 <td>{{ $item->reason ?? '—' }}</td>
                 <td class="text-center muted">{{ $item->created_at ? $item->created_at->format('M d, Y') : '—' }}</td>
             </tr>
             @empty
             <tr class="empty-row">
-                <td colspan="5">No records found for the selected filters.</td>
+                {{-- ✅ FIXED: colspan 6 → 7 --}}
+                <td colspan="7">No records found for the selected filters.</td>
             </tr>
             @endforelse
         </tbody>

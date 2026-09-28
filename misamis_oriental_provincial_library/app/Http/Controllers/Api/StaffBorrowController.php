@@ -96,8 +96,12 @@ class StaffBorrowController extends Controller
     public function returnWithDamage(Request $request)
     {
         $request->validate([
-            'barcode'     => 'required|exists:book_copies,barcode',
-            'description' => 'nullable|string|max:500',
+            'barcode'             => 'required|exists:book_copies,barcode',
+            'damage_description'  => 'nullable|string|max:500',
+            'description'         => 'nullable|string|max:500',
+            'borrower_name'       => 'nullable|string|max:255',
+            'guarantor_name'      => 'nullable|string|max:255',   // ✅ NEW
+            'damage_image'        => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
         ]);
 
         $copy = BookCopy::where('barcode', $request->barcode)->first();
@@ -109,22 +113,36 @@ class StaffBorrowController extends Controller
             return response()->json(['message' => 'No active borrowing found for this barcode.'], 400);
         }
 
-        $borrowing->returned_by = auth()->id();
+        $damageDescription = $request->input('damage_description')
+                        ?? $request->input('description')
+                        ?? 'Damaged during return';
 
+        $borrowerName  = $request->input('borrower_name');
+        $guarantorName = $request->input('guarantor_name');   // ✅ NEW
+
+        // Handle image upload
+        $imagePath = null;
+        if ($request->hasFile('damage_image')) {
+            $imagePath = $request->file('damage_image')->store('damage-reports', 'public');
+        }
+
+        $borrowing->returned_by = auth()->id();
         $copy->update(['status' => 'damaged']);
         $borrowing->markAsReturned();
 
         DamageReport::create([
-            'book_id'     => $copy->book_id,
-            'copy_id'     => $copy->id,
-            'reported_by' => auth()->id(),
-            'description' => $request->input('description', 'Damaged during return'),
-            'status'      => 'pending',
+            'book_id'        => $copy->book_id,
+            'copy_id'        => $copy->id,
+            'reported_by'    => auth()->id(),
+            'description'    => $damageDescription,
+            'borrower_name'  => $borrowerName,
+            'guarantor_name' => $guarantorName,   // ✅ NEW
+            'image_path'     => $imagePath,
+            'status'         => 'pending',
         ]);
 
         return response()->json(['message' => 'Book returned and marked as damaged.']);
     }
-
     /**
      * Get all active borrowings (not returned) for the staff dashboard.
      */
@@ -288,6 +306,12 @@ class StaffBorrowController extends Controller
         $shelf = $row->section->shelf;
         $floorLayout = $shelf->floorLayout;
 
+        // ✅ NEW: Get the active borrowing + borrower name
+        $activeBorrowing = \App\Models\Borrowing::with('borrower')
+            ->where('copy_id', $copy->id)
+            ->whereNull('returned_at')
+            ->first();
+
         return response()->json([
             'floor_layout' => $floorLayout,
             'shelf_id' => $shelf->id,
@@ -298,6 +322,8 @@ class StaffBorrowController extends Controller
             'shelf_name' => $shelf->name,
             'section_code' => $row->section->section_code,
             'row_code' => $row->row_code,
+            'book_title'   => $book->title,
+            'borrower_name' => $activeBorrowing?->borrower?->full_name,   // ✅ NEW
         ]);
     }
 }

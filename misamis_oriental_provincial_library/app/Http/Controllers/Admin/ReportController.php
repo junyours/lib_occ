@@ -247,13 +247,36 @@ class ReportController extends Controller
 
     public function lostDamaged(Request $request)
     {
-        // Combine DamageReport and LostReport into one collection
-        $damages = DamageReport::with('book')->get()->map(function($item) {
-            $item->status = 'damaged';
+        // ✅ FIXED: Map 'description' → 'reason' + kuhaon ang borrower name
+        $damages = DamageReport::with(['book', 'copy'])->get()->map(function($item) {
+            $item->report_type = 'damaged';
+            $item->reason = $item->description;   // Map description → reason
+
+            // ✅ NEW: Get borrower name — try column first, fallback to Borrowing relationship
+            if (empty($item->borrower_name)) {
+                $borrowing = \App\Models\Borrowing::with('borrower')
+                    ->where('copy_id', $item->copy_id)
+                    ->whereNotNull('returned_at')
+                    ->latest('returned_at')
+                    ->first();
+                $item->borrower_name = $borrowing?->borrower?->full_name;
+            }
             return $item;
         });
+        
         $losses = LostReport::with('book')->get()->map(function($item) {
-            $item->status = 'lost';
+            $item->report_type = 'lost';
+            $item->reason = $item->description ?? $item->reason ?? null;
+
+            // ✅ NEW: Same fallback for lost reports
+            if (empty($item->borrower_name) && !empty($item->copy_id)) {
+                $borrowing = \App\Models\Borrowing::with('borrower')
+                    ->where('copy_id', $item->copy_id)
+                    ->whereNotNull('returned_at')
+                    ->latest('returned_at')
+                    ->first();
+                $item->borrower_name = $borrowing?->borrower?->full_name;
+            }
             return $item;
         });
 
@@ -261,7 +284,7 @@ class ReportController extends Controller
 
         // Apply filters (type, year)
         if ($request->filled('type')) {
-            $combined = $combined->where('status', $request->type);
+            $combined = $combined->where('report_type', $request->type);
         }
         if ($request->filled('year')) {
             $combined = $combined->filter(function($item) use ($request) {
@@ -288,19 +311,43 @@ class ReportController extends Controller
 
     public function exportLostDamagedExcel(Request $request)
     {
-        $damages = DamageReport::with('book')->get()->map(function($item) {
-            $item->status = 'damaged';
+        // ✅ FIXED: Add borrower + guarantor name mapping
+        $damages = DamageReport::with(['book', 'copy'])->get()->map(function($item) {
+            $item->report_type = 'damaged';
+            $item->reason = $item->description;
+
+            // ✅ Get borrower name — try column first, fallback to Borrowing relationship
+            if (empty($item->borrower_name)) {
+                $borrowing = \App\Models\Borrowing::with('borrower')
+                    ->where('copy_id', $item->copy_id)
+                    ->whereNotNull('returned_at')
+                    ->latest('returned_at')
+                    ->first();
+                $item->borrower_name = $borrowing?->borrower?->full_name;
+            }
+            // ✅ Guarantor name kay direkta na gikan sa DamageReport column (wala nay fallback)
             return $item;
         });
         $losses = LostReport::with('book')->get()->map(function($item) {
-            $item->status = 'lost';
+            $item->report_type = 'lost';
+            $item->reason = $item->description ?? $item->reason ?? null;
+
+            // ✅ Same fallback for lost reports
+            if (empty($item->borrower_name) && !empty($item->copy_id)) {
+                $borrowing = \App\Models\Borrowing::with('borrower')
+                    ->where('copy_id', $item->copy_id)
+                    ->whereNotNull('returned_at')
+                    ->latest('returned_at')
+                    ->first();
+                $item->borrower_name = $borrowing?->borrower?->full_name;
+            }
             return $item;
         });
 
         $combined = $damages->concat($losses);
 
         if ($request->filled('type')) {
-            $combined = $combined->where('status', $request->type);
+            $combined = $combined->where('report_type', $request->type);
         }
         if ($request->filled('year')) {
             $combined = $combined->filter(function($item) use ($request) {
@@ -318,14 +365,16 @@ class ReportController extends Controller
                     return [
                         $item->book->title ?? '—',
                         $item->book->isbn ?? '—',
-                        ucfirst($item->status),
+                        $item->borrower_name ?? '—',
+                        $item->guarantor_name ?? '—',       // ✅ NEW: Guarantor column
+                        ucfirst($item->report_type),
                         $item->reason ?? '—',
                         $item->created_at ? $item->created_at->format('M d, Y') : '—',
                     ];
                 });
             }
             public function headings(): array {
-                return ['Book Title', 'ISBN', 'Status', 'Reason', 'Reported Date'];
+                return ['Book Title', 'ISBN', 'Borrower', 'Guarantor', 'Status', 'Reason', 'Reported Date'];   // ✅ NEW
             }
         };
 
@@ -334,19 +383,43 @@ class ReportController extends Controller
 
     public function exportLostDamagedPdf(Request $request)
     {
-        $damages = DamageReport::with('book')->get()->map(function($item) {
-            $item->status = 'damaged';
+        // ✅ FIXED: Add borrower + guarantor name mapping
+        $damages = DamageReport::with(['book', 'copy'])->get()->map(function($item) {
+            $item->report_type = 'damaged';
+            $item->reason = $item->description;
+
+            // ✅ Get borrower name
+            if (empty($item->borrower_name)) {
+                $borrowing = \App\Models\Borrowing::with('borrower')
+                    ->where('copy_id', $item->copy_id)
+                    ->whereNotNull('returned_at')
+                    ->latest('returned_at')
+                    ->first();
+                $item->borrower_name = $borrowing?->borrower?->full_name;
+            }
+            // ✅ Guarantor name kay direkta na gikan sa DamageReport column
             return $item;
         });
         $losses = LostReport::with('book')->get()->map(function($item) {
-            $item->status = 'lost';
+            $item->report_type = 'lost';
+            $item->reason = $item->description ?? $item->reason ?? null;
+
+            // ✅ Same fallback for lost reports
+            if (empty($item->borrower_name) && !empty($item->copy_id)) {
+                $borrowing = \App\Models\Borrowing::with('borrower')
+                    ->where('copy_id', $item->copy_id)
+                    ->whereNotNull('returned_at')
+                    ->latest('returned_at')
+                    ->first();
+                $item->borrower_name = $borrowing?->borrower?->full_name;
+            }
             return $item;
         });
 
         $combined = $damages->concat($losses);
 
         if ($request->filled('type')) {
-            $combined = $combined->where('status', $request->type);
+            $combined = $combined->where('report_type', $request->type);
         }
         if ($request->filled('year')) {
             $combined = $combined->filter(function($item) use ($request) {
@@ -359,7 +432,6 @@ class ReportController extends Controller
         $pdf = Pdf::loadView('admin.reports.pdf.lost-damaged', ['items' => $combined]);
         return $pdf->download('lost_damaged_' . date('Y-m-d') . '.pdf');
     }
-
     // ==================== MOST BORROWED EXPORTS (Excel & PDF) ====================
 
     public function exportMostBorrowedExcel(Request $request)
@@ -809,3 +881,5 @@ class ReportController extends Controller
     return Excel::download($export, 'borrowed_list_' . date('Y-m-d') . '.xlsx');
     }   
 }
+
+/////////////////////

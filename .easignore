@@ -1,0 +1,10 @@
+misamis_oriental_provincial_library/
+*.zip
+node_modules/
+.expo/
+android/
+ios/
+dist/
+web-build/
+*.log
+.git/

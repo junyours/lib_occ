@@ -26,16 +26,16 @@ use App\Http\Controllers\Api\FloorLayoutApiController;
 |--------------------------------------------------------------------------
 */
 
-// 🔵 STAFF AUTH (PUBLIC - password flow)
-Route::post('/staff/check-code', [StaffAuthController::class, 'checkCode']);          // Step 1: verify ref code & check if password exists
-Route::post('/staff/setup-password', [StaffAuthController::class, 'setupPassword']);  // Step 2: first-time password creation
-Route::post('/staff/login', [StaffAuthController::class, 'login']);                   // Step 3: normal login with code + password
+//  STAFF AUTH (PUBLIC - password flow)
+    Route::post('/staff/check-code', [StaffAuthController::class, 'checkCode']);          // Step 1: verify ref code & check if password exists
+    Route::post('/staff/setup-password', [StaffAuthController::class, 'setupPassword']);  // Step 2: first-time password creation
+    Route::post('/staff/login', [StaffAuthController::class, 'login']);                   // Step 3: normal login with code + password
 
-// ✅ STAFF FORGOT PASSWORD (PUBLIC)
+//  STAFF FORGOT PASSWORD (PUBLIC)
 Route::post('/staff/forgot-password', [StaffAuthController::class, 'forgotPassword']); // Request OTP
 Route::post('/staff/reset-password', [StaffAuthController::class, 'resetPassword']);   // Reset password with OTP
 
-// 🟢 Borrower Auth Routes (PUBLIC)
+//  Borrower Auth Routes (PUBLIC)
 Route::post('/borrower/register', [BorrowerAuthController::class, 'register']);
 Route::post('/borrower/login', [BorrowerAuthController::class, 'login']);
 Route::post('/borrower/verify-otp', [BorrowerAuthController::class, 'verifyOtp']);
@@ -43,17 +43,17 @@ Route::post('/borrower/send-otp', [BorrowerAuthController::class, 'sendOtp']);
 Route::post('/borrower/forgot-password', [BorrowerAuthController::class, 'sendResetOtp']);
 Route::post('/borrower/reset-password', [BorrowerAuthController::class, 'resetPassword']);
 
-// 🔵 Test Route
+//  Test Route
 Route::get('/test', function () {
     return response()->json(['message' => 'API is working']);
 });
 
-//🗺️ FLOOR LAYOUT API — moved to protected borrower routes below
+//FLOOR LAYOUT API — moved to protected borrower routes below
 
-// 🔒 PROTECTED ROUTES (Require Sanctum Token)
+//  PROTECTED ROUTES (Require Sanctum Token)
 Route::middleware('auth:sanctum')->group(function () {
 
-    // 👤 Authenticated User
+    //  Authenticated User
     Route::get('/user', function (Request $request) {
         return $request->user();
     });
@@ -68,13 +68,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/staff/change-password', [StaffAuthController::class, 'changePassword']);
     Route::get('/staff/dashboard-stats', [StaffBorrowController::class, 'dashboardStats']);
 
-    // ✅ NEW: Staff issues a borrow-out request (only staff)
+    //  NEW: Staff issues a borrow-out request (only staff)
     Route::post('/staff/issue-borrow-out', [StaffBorrowController::class, 'issueBorrowOut'])->middleware('role:staff');
     
-    // ✅ NEW: Locate book by barcode
+    //  NEW: Locate book by barcode
     Route::get('/staff/books/locate/{barcode}', [StaffBorrowController::class, 'locateBook']);
 
-    // 📊 REPORT ENDPOINTS (NEW)
+    //  REPORT ENDPOINTS (NEW)
     Route::get('/staff/summary-stats', [StaffReportController::class, 'summaryStats']);
 
     Route::get('/staff/reports/unreturned', [StaffReportController::class, 'unreturned']);
@@ -91,11 +91,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/admin/loans', [App\Http\Controllers\Admin\LoanController::class, 'store']);
 
 
-    // ✅ NEW: Staff submits a manual borrow-out request (pending approval)
+    //  NEW: Staff submits a manual borrow-out request (pending approval)
     Route::post('/admin/borrow-out-request', [LoanController::class, 'storeBorrowOutRequest']);
 
 // ==================== STAFF NOTIFICATIONS ====================
-    // ✅ NEW: Staff notifications endpoints
+    //  NEW: Staff notifications endpoints
     Route::prefix('/staff/notifications')->group(function () {
     Route::get('/', [StaffNotificationController::class, 'index']);
     Route::put('/{id}/read', [StaffNotificationController::class, 'markAsRead']);
@@ -106,45 +106,48 @@ Route::middleware('auth:sanctum')->group(function () {
     /* =========================
        BORROWER FUNCTIONS (PROTECTED)
     ========================= */
-    // 🗺️ Floor Layouts (for Floor Map tab)
+    //  Floor Layouts (for Floor Map tab)
     Route::get('/borrower/floor-layouts', [FloorLayoutApiController::class, 'index']);
     Route::get('/borrower/floor-layouts/{floorLayout}', [FloorLayoutApiController::class, 'show']);
 
-    // 📚 Books
+    //  Books
     Route::get('/borrower/books', [BorrowerBookController::class, 'index']);
     Route::get('/borrower/books/{id}', [BorrowerBookController::class, 'show']);
 
-    // 📂 Categories
+    //  Categories
     Route::get('/borrower/categories', [BorrowerBookController::class, 'categories']);
 
-    // ✅ NEW: Dashboard stats (top borrower + top borrowed books)
+    //  NEW: Dashboard stats (top borrower + top borrowed books)
     Route::get('/borrower/stats', [BorrowerBookController::class, 'stats']);
     
-    // 📖 Borrowings
+    //  Borrowings
     Route::post('/borrower/borrow-in', [BorrowerBorrowingController::class, 'borrowIn']);
-    // ✅ NEW: Borrow-in request (staff-confirmed)
+    //  NEW: Borrow-in request (staff-confirmed)
     Route::post('/borrower/request-borrow-in', [BorrowerBorrowingController::class, 'requestBorrowIn']);
     Route::post('/borrower/borrow-out', [BorrowerBorrowingController::class, 'borrowOut']);
     Route::get('/borrower/borrowings', [BorrowerBorrowingController::class, 'index']);
     
-    // ✅ NEW: Borrow-out request workflow endpoints
+    //  NEW: Borrow-out request workflow endpoints
     Route::post('/borrower/request-borrow-out', [BorrowerBorrowingController::class, 'requestBorrowOut']);
     // Route::post('/borrower/confirm-location/{borrowingId}', [BorrowerBorrowingController::class, 'confirmLocation']);
 
-    // // ✅ NEW: Get copy by barcode (for borrower location confirmation)
+        //  NEW: Fines
+    Route::get('/borrower/fines', [BorrowerBorrowingController::class, 'fines']);
+
+    // //  NEW: Get copy by barcode (for borrower location confirmation)
     // Route::get('/borrower/copy-by-barcode/{barcode}', [BorrowerBorrowingController::class, 'getCopyByBarcode']);
 
-    // 👤 Profile
+    //  Profile
     Route::get('/borrower/profile', [BorrowerProfileController::class, 'show']);
     Route::put('/borrower/profile', [BorrowerProfileController::class, 'update']);
     Route::post('/borrower/profile-image', [BorrowerProfileController::class, 'updateProfileImage']);
 
     Route::post('/borrower/resubmit-verification', [BorrowerAuthController::class, 'resubmitVerification']);
 
-    // 🔐 Change Password
+    // Change Password
     Route::put('/borrower/change-password', [BorrowerProfileController::class, 'changePassword']);
     
-    // 🔔 NOTIFICATIONS
+    // NOTIFICATIONS
     Route::get('/borrower/notifications', [BorrowerNotificationController::class, 'index']);
     Route::put('/borrower/notifications/{id}/read', [BorrowerNotificationController::class, 'markAsRead']);
     Route::put('/borrower/notifications/read-all', [BorrowerNotificationController::class, 'markAllAsRead']);

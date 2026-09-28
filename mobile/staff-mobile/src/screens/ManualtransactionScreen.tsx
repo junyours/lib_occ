@@ -56,7 +56,13 @@ const CIVIL_STATUS_OPTIONS = ['Single', 'Married', 'Widowed', 'Divorced', 'Separ
 type LoanType = 'borrowed_out' | 'borrowed_in';
 type Book     = { id: number; title: string; author: string; total_copies: number };
 type BookCopy = { id: number; barcode: string };
-type Props    = { visible: boolean; onClose: () => void };
+
+// ✅ UPDATED: Added navigation prop so the modal can navigate to ReturnLocateScreen
+type Props = {
+  visible: boolean;
+  onClose: () => void;
+  navigation: any;
+};
 
 function formatDueDateDisplay(dateStr: string): string {
   const parts = dateStr.split(' ');
@@ -208,7 +214,8 @@ function StepBar({ step, totalSteps, labels }: { step: number; totalSteps: numbe
 /* ═══════════════════════════════════════════════════════════
    MAIN COMPONENT
 ═══════════════════════════════════════════════════════════ */
-export default function ManualTransactionModal({ visible, onClose }: Props) {
+// ✅ UPDATED: Function now accepts navigation prop
+export default function ManualTransactionModal({ visible, onClose, navigation }: Props) {
   const [step, setStep] = useState(0);
   const [loanType, setLoanType] = useState<LoanType>('borrowed_out');
 
@@ -376,6 +383,18 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
   // Helper: phone sanitizer
   const sanitizePhone = (text: string) => text.replace(/[^0-9]/g, '').slice(0, 11);
 
+  // ✅ NEW: Locate Book handler — reuses ReturnLocateScreen
+  const handleLocateBook = () => {
+    if (!assignedBarcode) {
+      Alert.alert('No Barcode', 'Please select a book first to locate it.');
+      return;
+    }
+    navigation.navigate('ReturnLocateScreen', { 
+      barcode: assignedBarcode,
+      hideConfirm: true,   // ← NEW: hides the "Book Located" confirm button
+    });
+  };
+
   function validate(): boolean {
     const e: Record<string, string> = {};
     const stepLabels = getStepLabels();
@@ -408,15 +427,12 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
       if (!country.trim())    e.country    = 'Country is required';
       if (!province.trim())   e.province   = 'Province is required';
     } else if (currentLabel === 'Patron Form') {
-      // ── Patron's Profile ──
-      // Since full_name and phone are derived/read-only, we just validate the derived values
       const derivedFullName = [firstName, middleName, lastName].filter(Boolean).join(' ').trim();
       if (!derivedFullName) e.patronFullName = 'Full Name is required (fill Borrower info first)';
       if (!phone.trim())    e.patronPhone    = 'Phone is required (fill Borrower info first)';
       if (!street.trim() && !barangay.trim() && !city.trim()) e.patronAddress = 'Address is required';
       if (!status.trim())   e.status         = 'Status is required';
 
-      // ── Voucher ──
       if (!voucherFullName.trim()) e.voucherFullName = 'Voucher Full Name is required';
       if (!office.trim())          e.office          = 'Office / Department / School is required';
       if (!voucherPhone.trim())    e.voucherPhone    = 'Phone Number is required';
@@ -460,12 +476,10 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
     if (!validate()) return;
     setLoading(true);
 
-    // Combine address for patron's profile
     const combinedAddress = [street, barangay, city, province, country].filter(Boolean).join(', ');
     const derivedFullName = [firstName, middleName, lastName].filter(Boolean).join(' ').trim();
 
     const payload = {
-      // Borrower base info
       first_name: firstName,
       last_name: lastName,
       middle_name: middleName,
@@ -482,19 +496,13 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
       postal_code: postalCode,
       country,
       province,
-
-      // Patron's Profile
       full_name: derivedFullName,
       address:   combinedAddress,
       status,
-
-      // Voucher
       voucher_full_name: voucherFullName,
       office,
       voucher_phone: voucherPhone,
       voucher_email: voucherEmail,
-
-      // Book & Loan
       book_id: bookId,
       copy_id: copyId,
       type: loanType,
@@ -709,7 +717,7 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
       );
     }
 
-    // Step 4: Patron Form (borrowed_out only) — Patron's Profile + Voucher
+    // Step 4: Patron Form
     if (currentLabel === 'Patron Form') {
       const combinedAddress = [street, barangay, city, province, country].filter(Boolean).join(', ');
       const derivedFullName = [firstName, middleName, lastName].filter(Boolean).join(' ').trim();
@@ -761,7 +769,6 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
             />
           </Field>
 
-          {/* ─── VOUCHER ─── */}
           <View style={s.sectionDivider}>
             <Text style={s.sectionDividerTxt}>VOUCHER</Text>
           </View>
@@ -976,6 +983,30 @@ export default function ManualTransactionModal({ visible, onClose }: Props) {
             )}
           </Field>
 
+          {/* ✅ NEW: Locate Book Button */}
+          {assignedBarcode ? (
+            <TouchableOpacity style={s.locateBtn} onPress={handleLocateBook} activeOpacity={0.82}>
+              <View style={s.locateBtnIcon}>
+                <Ionicons name="map-outline" size={17} color={C.deepGreen} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.locateBtnTxt}>Locate Book on Shelf</Text>
+                <Text style={s.locateBtnSub}>View the exact shelf location on the floor map</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={15} color={C.midGreen} />
+            </TouchableOpacity>
+          ) : (
+            <View style={[s.locateBtn, { opacity: 0.45 }]}>
+              <View style={s.locateBtnIcon}>
+                <Ionicons name="map-outline" size={17} color={C.deepGreen} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.locateBtnTxt}>Locate Book on Shelf</Text>
+                <Text style={s.locateBtnSub}>Select a book above to enable this</Text>
+              </View>
+            </View>
+          )}
+
           <Field label="Due Date & Time">
             <View style={[s.inputWrap, { opacity: 0.75 }]}>
               <Ionicons name="time-outline" size={15} color={C.muted} />
@@ -1162,6 +1193,22 @@ const s = StyleSheet.create({
   chip:       { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, borderWidth: 1.5, borderColor: C.border, backgroundColor: C.bg },
   chipActive: { backgroundColor: C.midGreen, borderColor: C.midGreen },
   chipTxt:    { fontSize: 12, fontWeight: '700', color: C.muted },
+
+  // ✅ NEW: Locate Book button styles
+  locateBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    backgroundColor: C.lightGreen,
+    borderWidth: 1.5, borderColor: C.border,
+    borderRadius: 12, padding: 14,
+    marginBottom: 14,
+  },
+  locateBtnIcon: {
+    width: 36, height: 36, borderRadius: 10,
+    backgroundColor: C.white, borderWidth: 1, borderColor: C.border,
+    alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+  },
+  locateBtnTxt: { fontSize: 13, fontWeight: '800', color: C.deepGreen },
+  locateBtnSub: { fontSize: 11, color: C.muted, marginTop: 2 },
 
   toggle:          { flexDirection: 'row', borderRadius: 12, overflow: 'hidden', borderWidth: 1.5, borderColor: C.border, marginBottom: 14 },
   toggleBtn:       { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 12, backgroundColor: C.paleGreen, gap: 2 },

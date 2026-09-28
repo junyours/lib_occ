@@ -4,11 +4,12 @@ import {
   StatusBar, TouchableOpacity, Modal,
   ScrollView, Image, RefreshControl,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context'; // ✅ use this instead
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';   // ✅ NEW
 import api from '../api/client';  
 
-const BASE_URL = 'http://192.168.1.81:8000';
+const BASE_URL = 'http://192.168.43.159:8000';
 
 const C = {
   deepGreen:   '#0f4c2a',
@@ -243,6 +244,8 @@ export default function BorrowingsScreen() {
   const [selected, setSelected]       = useState<Borrowing | null>(null);
   const [filter, setFilter]           = useState<'all' | 'active' | 'returned' | 'overdue'>('all');
 
+  const navigation = useNavigation<any>();   // ✅ NEW
+
   useEffect(() => { fetchBorrowings(); }, []);
 
   const fetchBorrowings = async () => {
@@ -258,6 +261,12 @@ export default function BorrowingsScreen() {
     setRefreshing(true);
     fetchBorrowings();
   }, []);
+
+  // ✅ NEW: Compute total unpaid fines
+  const totalFines = borrowings.reduce((sum, b) => {
+    return sum + (Number(b.fine_amount) || 0);
+  }, 0);
+  const hasFines = totalFines > 0;
 
   const filtered = borrowings.filter(b => {
     if (filter === 'all')      return true;
@@ -502,11 +511,10 @@ export default function BorrowingsScreen() {
   }
 
   return (
-    // ✅ SafeAreaView from react-native-safe-area-context with top edge
     <SafeAreaView style={{ flex: 1, backgroundColor: C.deepGreen }} edges={['top']}>
       <StatusBar barStyle="light-content" backgroundColor={C.deepGreen} />
 
-      {/* Header is now inside the safe area — no more overlap */}
+      {/* Header */}
       <View style={s.header}>
         <View style={{ flex: 1 }}>
           <Text style={s.headerTitle}>My Borrowings</Text>
@@ -534,6 +542,31 @@ export default function BorrowingsScreen() {
             <FilterPill id="returned" label="Returned" count={counts.returned} />
           </ScrollView>
         </View>
+
+        {/* ✅ NEW: Fines Box */}
+        <TouchableOpacity
+          style={[s.finesBox, hasFines && s.finesBoxAlert]}
+          onPress={() => navigation.navigate('Fines')}
+          activeOpacity={0.8}
+        >
+          <View style={[s.finesIcon, hasFines && s.finesIconAlert]}>
+            <Ionicons
+              name={hasFines ? 'cash' : 'cash-outline'}
+              size={22}
+              color={hasFines ? C.white : C.midGreen}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={s.finesLabel}>My Fines</Text>
+            <Text style={[s.finesAmount, hasFines && { color: C.red }]}>
+              {hasFines ? `₱${totalFines.toFixed(2)}` : 'No outstanding fines'}
+            </Text>
+            <Text style={s.finesSub}>
+              {hasFines ? 'Tap to view details & pay' : 'All clear! Keep returning on time.'}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={hasFines ? C.red : C.muted} />
+        </TouchableOpacity>
 
         <FlatList
           data={filtered}
@@ -607,6 +640,59 @@ const s = StyleSheet.create({
   filterBadgeActive:    { backgroundColor: 'rgba(255,255,255,0.2)' },
   filterBadgeTxt:       { fontSize: 10, fontWeight: '800', color: C.midGreen },
   filterBadgeTxtActive: { color: C.white },
+
+  // ✅ NEW: Fines Box Styles
+  finesBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: C.white,
+    borderRadius: 16,
+    padding: 14,
+    marginHorizontal: 14,
+    marginTop: 12,
+    borderWidth: 1.5,
+    borderColor: C.border,
+    shadowColor: C.deepGreen,
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  finesBoxAlert: {
+    borderColor: '#fecaca',
+    backgroundColor: '#fff5f5',
+  },
+  finesIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: C.lightGreen,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  finesIconAlert: {
+    backgroundColor: C.red,
+  },
+  finesLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: C.muted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 2,
+  },
+  finesAmount: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: C.deepGreen,
+    marginBottom: 2,
+  },
+  finesSub: {
+    fontSize: 11,
+    color: C.muted,
+  },
 
   list: { padding: 14, paddingBottom: 100 },
 

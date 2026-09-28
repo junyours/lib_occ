@@ -31,11 +31,11 @@ type RegisterScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'Register'>;
 };
 
-const BASE_URL  = 'http://192.168.1.81:8000';
+const BASE_URL  = 'http://192.168.43.159:8000';
 const PH_ISO2   = 'PH';
 const PSGC_BASE = 'https://psgc.gitlab.io/api';
 
-const isoToFlag = (iso2: string): string => {
+const isoToFlag = (iso2: string): string => { 
   if (!iso2 || iso2.length !== 2) return '🌐';
   return iso2
     .toUpperCase()

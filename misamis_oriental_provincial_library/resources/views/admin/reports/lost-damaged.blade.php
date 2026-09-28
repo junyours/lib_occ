@@ -36,6 +36,22 @@
     <!-- Filter form -->
     <div style="background:#fff; border:1px solid var(--border); border-radius:18px; padding:18px 20px; margin-bottom: 18px; box-shadow: 0 4px 16px rgba(15,76,42,.05);">
         <form method="GET" action="{{ route('admin.reports.lost-damaged') }}" style="display:flex; flex-wrap:wrap; gap:16px; align-items:flex-end;">
+            {{-- Type filter (Damaged / Lost) --}}
+            <div>
+                <label style="display:block; font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--green-deep); margin-bottom:6px;">Type</label>
+                <select name="type" style="
+                    border:1.5px solid var(--border); border-radius:10px;
+                    padding:8px 30px 8px 12px; font-size:.85rem; color:var(--charcoal);
+                    background:var(--green-pale); font-family:'DM Sans', sans-serif;
+                    outline:none; appearance:none; cursor:pointer;
+                    background-image: url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%235a7265' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E&quot;);
+                    background-repeat:no-repeat; background-position:right 12px center;
+                " onfocus="this.style.borderColor='var(--green-mid)';this.style.background='#fff'" onblur="this.style.borderColor='var(--border)';this.style.background='var(--green-pale)'">
+                    <option value="">All Types</option>
+                    <option value="damaged" {{ request('type') == 'damaged' ? 'selected' : '' }}>Damaged</option>
+                    <option value="lost" {{ request('type') == 'lost' ? 'selected' : '' }}>Lost</option>
+                </select>
+            </div>
             <div>
                 <label style="display:block; font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--green-deep); margin-bottom:6px;">Day</label>
                 <input type="date" name="day" value="{{ request('day') }}" style="
@@ -113,6 +129,9 @@
                 <tr style="background:var(--green-deep);">
                     <th style="padding:11px 16px; text-align:left; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--green-light);">Book Title</th>
                     <th style="padding:11px 16px; text-align:left; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--green-light);">ISBN</th>
+                    <th style="padding:11px 16px; text-align:left; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--green-light);">Borrower</th>
+                    {{-- ✅ NEW: Guarantor column --}}
+                    <th style="padding:11px 16px; text-align:left; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--green-light);">Guarantor</th>
                     <th style="padding:11px 16px; text-align:center; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--green-light);">Status</th>
                     <th style="padding:11px 16px; text-align:left; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--green-light);">Reason</th>
                     <th style="padding:11px 16px; text-align:left; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--green-light);">Reported Date</th>
@@ -123,21 +142,47 @@
                     <tr style="background: {{ $index % 2 === 1 ? 'var(--green-pale)' : '#fff' }}; border-bottom:1px solid #e6f8ed;">
                         <td style="padding:10px 16px; font-size:.83rem; font-weight:700; color:var(--green-deep);">{{ $item->book->title ?? '—' }}</td>
                         <td style="padding:10px 16px; font-size:.82rem; color:var(--muted); font-family:monospace;">{{ $item->book->isbn ?? '—' }}</td>
+                        <td style="padding:10px 16px; font-size:.83rem; color:var(--charcoal);">
+                            @if($item->borrower_name)
+                                <span style="display:inline-flex; align-items:center; gap:6px;">
+                                    <span style="width:22px;height:22px;border-radius:50%;background:#dcfce7;color:#0f4c2a;display:inline-flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;flex-shrink:0;">
+                                        {{ strtoupper(substr($item->borrower_name, 0, 1)) }}
+                                    </span>
+                                    <span style="font-weight:600;">{{ $item->borrower_name }}</span>
+                                </span>
+                            @else
+                                <span style="color:var(--muted);">—</span>
+                            @endif
+                        </td>
+                        {{-- ✅ NEW: Guarantor cell --}}
+                        <td style="padding:10px 16px; font-size:.83rem; color:var(--charcoal);">
+                            @if($item->guarantor_name)
+                                <span style="display:inline-flex; align-items:center; gap:6px;">
+                                    <span style="width:22px;height:22px;border-radius:50%;background:#dbeafe;color:#2563eb;display:inline-flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;flex-shrink:0;">
+                                        {{ strtoupper(substr($item->guarantor_name, 0, 1)) }}
+                                    </span>
+                                    <span style="font-weight:600;">{{ $item->guarantor_name }}</span>
+                                </span>
+                            @else
+                                <span style="color:var(--muted);">—</span>
+                            @endif
+                        </td>
                         <td style="padding:10px 16px; text-align:center;">
                             <span style="
                                 display:inline-block; border-radius:6px; padding:2px 12px;
                                 font-size:.8rem; font-weight:700;
-                                {{ $item->status == 'lost'
+                                {{ ($item->report_type ?? '') === 'lost'
                                     ? 'background:#fee2e2; color:#ef4444;'
                                     : 'background:#fef3c7; color:#92400e;' }}
-                            ">{{ ucfirst($item->status) }}</span>
+                            ">{{ ucfirst($item->report_type ?? 'damaged') }}</span>
                         </td>
                         <td style="padding:10px 16px; font-size:.83rem; color:var(--charcoal);">{{ $item->reason ?? '—' }}</td>
                         <td style="padding:10px 16px; font-size:.83rem; color:var(--charcoal);">{{ $item->created_at ? $item->created_at->format('M d, Y') : '—' }}</td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="5" style="text-align:center; padding:36px; color:var(--muted); font-style:italic; font-size:.85rem;">
+                        {{-- ✅ FIXED: colspan 6 → 7 --}}
+                        <td colspan="7" style="text-align:center; padding:36px; color:var(--muted); font-style:italic; font-size:.85rem;">
                             No lost or damaged records found.
                         </td>
                     </tr>

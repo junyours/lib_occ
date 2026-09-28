@@ -1,8 +1,12 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-//  Laravel API base URL
-export const API_URL = 'http://192.168.1.81:8000/api';
+// Laravel API base URL (inlined at build time from EXPO_PUBLIC_API_URL)
+export const API_URL = process.env.EXPO_PUBLIC_API_URL;
+
+if (!API_URL) {
+  throw new Error('EXPO_PUBLIC_API_URL is not defined. Check your .env file.');
+}
 
 const api = axios.create({
   baseURL: API_URL,
@@ -11,29 +15,25 @@ const api = axios.create({
   },
 });
 
-// ================= INTERCEPTOR (WITH DEBUG LOGS) =================
 api.interceptors.request.use(
   async (config) => {
     try {
       const token = await AsyncStorage.getItem('borrower_token');
 
-      //  DEBUG: Check token retrieval
-      console.log(' Interceptor - Token found:', token ? 'YES' : 'NO');
-      console.log(' Token value:', token);
+      if (__DEV__) {
+        console.log('Interceptor - Token found:', token ? 'YES' : 'NO');
+      }
 
       if (token && config.headers) {
         config.headers.Authorization = `Bearer ${token}`;
       }
     } catch (error) {
-      console.log(' Token retrieval error:', error);
+      console.log('Token retrieval error:', error);
     }
 
     return config;
   },
-  (error) => {
-    console.log(' Axios interceptor error:', error);
-    return Promise.reject(error);
-  }
+  (error) => Promise.reject(error)
 );
 
 export default api;

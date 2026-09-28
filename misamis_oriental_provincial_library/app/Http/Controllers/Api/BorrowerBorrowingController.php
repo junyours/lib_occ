@@ -408,4 +408,46 @@ class BorrowerBorrowingController extends Controller
             'barcode'   => $copy->barcode,
         ], 201);
     }
+
+ // ==================== FINES ====================
+
+    /**
+     * Get all fines for the authenticated borrower.
+     * ✅ Reads from the `fines` table with linked borrowing info
+     */
+    public function fines()
+    {
+        $borrowerId = $this->getBorrowerId();
+
+        $fines = \App\Models\Fine::with(['book', 'copy', 'borrowing', 'payments'])
+            ->where('borrower_id', $borrowerId)
+            ->orderBy('created_at', 'desc')
+            ->get()
+            ->map(function ($fine) {
+                // ✅ Compute days overdue from the LINKED BORROWING (accurate)
+                $daysOverdue = 0;
+                $dueDate     = $fine->borrowing?->due_date;
+
+                if ($dueDate) {
+                    $endDate = $fine->borrowing?->returned_at ?? now();
+                    $daysOverdue = max(0, (int) $dueDate->diffInDays($endDate));
+                }
+
+                return [
+                    'id'             => $fine->id,
+                    'book_title'     => optional($fine->book)->title ?? 'Unknown Book',
+                    'barcode'        => $fine->barcode,
+                    'days_overdue'   => $daysOverdue,
+                    'amount'         => (float) $fine->fine_amount,
+                    'amount_paid'    => (float) $fine->amount_paid,
+                    'balance'        => (float) $fine->balance,
+                    'status'         => $fine->status ?? 'unpaid',
+                    'due_date'       => $dueDate ? $dueDate->toIso8601String() : null,
+                    'created_at'     => $fine->created_at ? $fine->created_at->toIso8601String() : null,
+                    'payment_count'  => $fine->payments->count(),  // ✅ NEW: how many payments
+                ];
+            });
+
+        return response()->json($fines);
+    }
 }

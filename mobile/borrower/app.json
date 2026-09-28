@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "borrower",
+    "name": "Library Borrower",
     "slug": "borrower",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -16,6 +16,7 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.amerol11.borrowermobile",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
@@ -28,7 +29,14 @@
     },
     "plugins": [
       "@react-native-community/datetimepicker",
-      "expo-secure-store"
-    ]
+      "expo-secure-store",
+      "expo-font"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "d7b46472-7998-4d52-bd3a-709642f2412b"
+      }
+    },
+    "owner": "amerol11"
   }
 }

@@ -12,7 +12,13 @@ import api from '../api/client';
 import { Ionicons } from '@expo/vector-icons';
 import BorrowOutModal from './BorrowOutModal';
 
-const BASE_URL = 'http://192.168.1.81:8000';
+const API_URL = process.env.EXPO_PUBLIC_API_URL;
+
+if (!API_URL) {
+  throw new Error('EXPO_PUBLIC_API_URL is not defined. Check your .env file.');
+}
+// Server root without the trailing /api, used for /storage image URLs
+export const BASE_URL = API_URL.replace(/\/api\/?$/, '');
 
 const C = {
   deepGreen:   '#0f4c2a',

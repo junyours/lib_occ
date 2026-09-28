@@ -39,7 +39,7 @@ type Props = {
 };
 
 export default function ReturnLocateScreen({ navigation, route }: Props) {
-  const { barcode } = route.params;
+  const { barcode, hideConfirm } = route.params;
   const [loading, setLoading] = useState(true);
   const [floorData, setFloorData] = useState<any>(null);
   const [targetShelfId, setTargetShelfId] = useState<number | null>(null);
@@ -52,6 +52,8 @@ export default function ReturnLocateScreen({ navigation, route }: Props) {
     sectionCode?: string | null;
     rowCode?: string | null;
     barcode?: string | null;
+    title?: string | null;
+    borrowerName?: string | null;   // ✅ NEW
   } | null>(null);
   const [showActions, setShowActions] = useState(false);
   const [returnLoading, setReturnLoading] = useState(false);
@@ -76,6 +78,8 @@ export default function ReturnLocateScreen({ navigation, route }: Props) {
           sectionCode: data.section_code,
           rowCode: data.row_code,
           barcode,
+          title: data.book_title ?? data.title ?? null,
+          borrowerName: data.borrower_name ?? null,   // ✅ NEW
         });
       } catch (error: any) {
         if (cancelled) return;
@@ -110,6 +114,13 @@ export default function ReturnLocateScreen({ navigation, route }: Props) {
     }
   };
 
+  // ✅ NEW: Only trigger the return action sheet if hideConfirm is not set.
+  // When opened from Manual Borrowing, this is view-only.
+  const handleBookLocated = () => {
+    if (hideConfirm) return;
+    setShowActions(true);
+  };
+
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="light-content" backgroundColor={C.deepGreen} />
@@ -136,7 +147,8 @@ export default function ReturnLocateScreen({ navigation, route }: Props) {
             highlightedRowId={targetRowId}
             filterActive={true}
             locationDetails={locationDetails}
-            onBookLocated={() => setShowActions(true)}
+            onBookLocated={handleBookLocated}
+            hideLocatedButton={hideConfirm}
           />
         </View>
       ) : (
@@ -145,71 +157,70 @@ export default function ReturnLocateScreen({ navigation, route }: Props) {
         </View>
       )}
 
-      <Modal
-        visible={showActions}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowActions(false)}
-      >
-        <View style={{ flex: 1 }}>
-          <TouchableOpacity
-            style={styles.overlay}
-            activeOpacity={1}
-            onPress={() => setShowActions(false)}
-          />
-          <View style={styles.sheet}>
-            <View style={styles.handle} />
-            <View style={styles.sheetHead}>
-              <Text style={styles.sheetTitle}>Complete Return</Text>
-              <TouchableOpacity
-                onPress={() => setShowActions(false)}
-                style={styles.sheetClose}
+      {/* ✅ Only render the action sheet modal if hideConfirm is NOT set */}
+      {!hideConfirm && (
+        <Modal
+          visible={showActions}
+          transparent
+          animationType="slide"
+          onRequestClose={() => setShowActions(false)}
+        >
+          <View style={{ flex: 1 }}>
+            <TouchableOpacity
+              style={styles.overlay}
+              activeOpacity={1}
+              onPress={() => setShowActions(false)}
+            />
+            <View style={styles.sheet}>
+              <View style={styles.handle} />
+              <View style={styles.sheetHead}>
+                <Text style={styles.sheetTitle}>Complete Return</Text>
+                <TouchableOpacity
+                  onPress={() => setShowActions(false)}
+                  style={styles.sheetClose}
+                >
+                  <Ionicons name="close" size={18} color={C.muted} />
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.sheetBody}
               >
-                <Ionicons name="close" size={18} color={C.muted} />
-              </TouchableOpacity>
+                <Text style={styles.sheetSubtitle}>
+                  Confirm the book was found, then choose how to process the return.
+                </Text>
+
+                <TouchableOpacity
+                  style={[styles.returnBtn, returnLoading && styles.disabled]}
+                  onPress={() => processReturn(false)}
+                  disabled={returnLoading || damageLoading}
+                >
+                  {returnLoading ? (
+                    <ActivityIndicator color="#fff" />
+                  ) : (
+                    <>
+                      <Ionicons name="checkmark-circle-outline" size={20} color="#fff" />
+                      <Text style={styles.returnBtnText}>Return Book</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.damageBtn}
+                  onPress={() => {
+                    setShowActions(false);
+                    navigation.navigate('DamageScreen', { barcode, title: locationDetails?.title ?? undefined,borrowerName: locationDetails?.borrowerName ?? undefined, });///// ✅ NEW: pass title
+                  }}
+                >
+                  <Ionicons name="warning-outline" size={20} color="#fff" />
+                  <Text style={styles.damageBtnText}>Report Damage & Return</Text>
+                </TouchableOpacity>
+              </ScrollView>
             </View>
-
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.sheetBody}
-            >
-              <Text style={styles.sheetSubtitle}>
-                Confirm the book was found, then choose how to process the return.
-              </Text>
-
-              <TouchableOpacity
-                style={[styles.returnBtn, returnLoading && styles.disabled]}
-                onPress={() => processReturn(false)}
-                disabled={returnLoading || damageLoading}
-              >
-                {returnLoading ? (
-                  <ActivityIndicator color="#fff" />
-                ) : (
-                  <>
-                    <Ionicons name="checkmark-circle-outline" size={20} color="#fff" />
-                    <Text style={styles.returnBtnText}>Return Book</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.damageBtn, damageLoading && styles.disabled]}
-                onPress={() => processReturn(true)}
-                disabled={returnLoading || damageLoading}
-              >
-                {damageLoading ? (
-                  <ActivityIndicator color="#fff" />
-                ) : (
-                  <>
-                    <Ionicons name="warning-outline" size={20} color="#fff" />
-                    <Text style={styles.damageBtnText}>Report Damage & Return</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-            </ScrollView>
           </View>
-        </View>
-      </Modal>
+        </Modal>
+      )}
     </SafeAreaView>
   );
 }

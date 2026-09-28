@@ -204,6 +204,10 @@
             <a href="{{ route('admin.books.archive') }}" class="btn-ghost">
                 <i class="fas fa-box-archive" style="font-size:0.8rem;"></i> Archive
             </a>
+            {{-- ✅ NEW: Damaged Books button --}}
+            <a href="{{ route('admin.damaged-books.index') }}" class="btn-ghost" style="border-color:#fecaca; color:#dc2626;">
+                <i class="fas fa-book-medical" style="font-size:0.8rem;"></i> Damaged Books
+            </a>
             <a href="{{ route('admin.books.create') }}" class="btn-primary">
                 <i class="fas fa-plus" style="font-size:0.8rem;"></i> Add New Collections
             </a>

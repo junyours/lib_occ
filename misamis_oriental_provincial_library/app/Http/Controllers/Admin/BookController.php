@@ -19,7 +19,11 @@ class BookController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Book::where('is_active', true);
+        $query = Book::where('is_active', true)
+            // ✅ NEW: Exclude books that have any damaged copies
+            ->whereDoesntHave('copies', function ($q) {
+                $q->where('status', 'damaged');
+            });
 
         if ($request->filled('search')) {
             $search = $request->search;
