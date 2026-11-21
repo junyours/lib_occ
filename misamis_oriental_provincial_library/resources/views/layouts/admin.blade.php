@@ -145,6 +145,67 @@
         .dropdown-menu button:hover { background: #fff5f5; color: #dc2626; }
 
         [x-cloak] { display: none !important; }
+
+        /* ── PRINT STYLES ── */
+        @media print {
+            /* 1. Hide sidebar, topbar, and other UI chrome */
+            aside,
+            #topbar,
+            .user-pill,
+            .dropdown-menu,
+            nav {
+                display: none !important;
+            }
+
+            /* 2. Reset flex layout */
+            .flex.h-screen,
+            .h-screen,
+            .overflow-hidden {
+                display: block !important;
+                height: auto !important;
+                overflow: visible !important;
+            }
+
+            /* 3. Main content — full width */
+            main {
+                width: 100% !important;
+                max-width: 100% !important;
+                overflow: visible !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                background: #fff !important;
+            }
+
+            /* 4. Remove topbar container spacing */
+            main > .px-6.pt-6 {
+                display: none !important;
+            }
+
+            /* 5. Page content padding reset */
+            main > .px-6.py-6 {
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+
+            /* 6. Body reset */
+            body {
+                background: #fff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+
+            /* 7. Force color printing */
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            /* 8. Page setup */
+            @page {
+                margin: 12mm;
+                size: A4 portrait;
+            }
+        }
     </style>
 </head>
 
@@ -319,7 +380,7 @@
 
                 <!-- Left: logo + name -->
                 <div class="flex items-center gap-3">
-                    <img src="{{ asset('storage/images/lib.png') }}"
+                    <img src="{{ asset('storage/images/adaptive-icon.png') }}"
                         class="h-14 w-auto object-contain"
                         alt="Library Logo">
                     <div>

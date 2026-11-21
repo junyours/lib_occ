@@ -287,7 +287,7 @@
                     @if(isset($type) && $type)
                         @switch($type)
                             @case('verified')   Verified Borrowers   @break
-                            @case('pending')    Pending Accounts     @break
+                            @case('pending')    Pending Accounts (Active Borrowings) @break
                             @case('rejected')   Rejected Accounts    @break
                             @default            Borrowers
                         @endswitch
@@ -314,8 +314,26 @@
                             @break
                     @endswitch
                 @endif
+                {{-- 🔥 NEW: Active Filter Badge for Type Filter --}}
+                @if(request('type_filter') && !request()->has('type'))
+                    <span class="page-badge" style="background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;">
+                        <i class="fas fa-filter" style="font-size:.6rem;"></i> 
+                        {{ ucfirst(request('type_filter')) }} Only
+                    </span>
+                @endif
             </div>
-            <p style="color:var(--muted);font-size:0.85rem;margin-top:3px;">Manage borrower accounts and library access.</p>
+            {{-- ✅ DYNAMIC DESCRIPTION BASE SA TYPE --}}
+            <p style="color:var(--muted);font-size:0.85rem;margin-top:3px;">
+                @if(isset($type) && $type === 'pending')
+                    Pending borrowers with active (unreturned) borrowings.
+                @elseif(isset($type) && $type === 'verified')
+                    Verified borrower accounts.
+                @elseif(isset($type) && $type === 'rejected')
+                    Rejected borrower accounts.
+                @else
+                    Manage borrower accounts and library access.
+                @endif
+            </p>
         </div>
         <div class="flex items-center gap-3">
             <a href="{{ route('admin.borrowers.archive') }}" class="btn-ghost">
@@ -327,7 +345,9 @@
     <!-- Search Bar -->
     <div style="background:#fff;border:1px solid var(--border);border-radius:16px;padding:18px 20px;margin-bottom:18px;box-shadow:0 1px 6px rgba(15,76,42,.04);">
         <form method="GET" action="{{ route('admin.borrowers.index') }}"
-              style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;">
+            style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;">
+            
+            <!-- Search Input -->
             <div style="flex:1;min-width:200px;">
                 <label style="display:block;font-size:.7rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;">
                     Search
@@ -335,21 +355,89 @@
                 <div style="position:relative;">
                     <i class="fas fa-search" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:.78rem;pointer-events:none;"></i>
                     <input type="text" name="search" value="{{ request('search') }}"
-                           placeholder="Name or email…"
-                           class="f-input" style="padding-left:34px;">
+                        placeholder="Name or email…"
+                        class="f-input" style="padding-left:34px;">
                 </div>
             </div>
+
+            <!-- 🔥 TYPE FILTER (Verified / Manual) - Main Borrowers page only -->
+            @if(!request()->has('type'))
+            <div style="min-width:220px;">
+                <label style="display:block;font-size:.7rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;">
+                    Type
+                </label>
+                <select name="type_filter" class="f-input" style="padding-left:12px; height: 40px;">
+                    <option value="">All Borrowers</option>
+                    <option value="verified" {{ request('type_filter') == 'verified' ? 'selected' : '' }}>Verified (Active Borrowing)</option>
+                    <option value="manual" {{ request('type_filter') == 'manual' ? 'selected' : '' }}>Manual (Staff Walk-In)</option>
+                </select>
+            </div>
+            @endif
+
+            <!-- ✅ DYNAMIC DATE FILTER (Para sa Verified ug Rejected) -->
+            @if(isset($type) && ($type === 'verified' || $type === 'rejected'))
+                {{-- Filter Type Dropdown --}}
+                <div style="min-width:140px;">
+                    <label style="display:block;font-size:.7rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;">
+                        Filter Date
+                    </label>
+                    <select name="date_filter" id="dateFilterSelect" class="f-input" style="padding-left:12px; height: 40px;" onchange="toggleDateInput()">
+                        <option value="" {{ request('date_filter') == '' || request('date_filter') == null ? 'selected' : '' }}>All Time</option>
+                        <option value="daily" {{ request('date_filter') == 'daily' ? 'selected' : '' }}>Daily</option>
+                        <option value="weekly" {{ request('date_filter') == 'weekly' ? 'selected' : '' }}>Weekly</option>
+                        <option value="monthly" {{ request('date_filter') == 'monthly' ? 'selected' : '' }}>Monthly</option>
+                        <option value="yearly" {{ request('date_filter') == 'yearly' ? 'selected' : '' }}>Yearly</option>
+                    </select>
+                </div>
+
+                {{-- Dynamic Date Inputs --}}
+                <div style="min-width:160px;" id="dateInputContainer" class="{{ (request('date_filter') == '' || request('date_filter') == null) ? 'd-none' : '' }}">
+                    <label style="display:block;font-size:.7rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;">
+                        Select Date
+                    </label>
+
+                    {{-- Daily Input --}}
+                    <input type="date" name="date_value" id="inputDaily" 
+                        value="{{ request('date_value') }}" 
+                        class="f-input date-input" 
+                        style="cursor:pointer; height: 40px; display: {{ request('date_filter') == 'daily' ? 'block' : 'none' }};">
+
+                    {{-- Weekly Input --}}
+                    <input type="week" name="week_value" id="inputWeekly" 
+                        value="{{ request('week_value') }}" 
+                        class="f-input date-input" 
+                        style="cursor:pointer; height: 40px; display: {{ request('date_filter') == 'weekly' ? 'block' : 'none' }};">
+
+                    {{-- Monthly Input --}}
+                    <input type="month" name="month_value" id="inputMonthly" 
+                        value="{{ request('month_value') }}" 
+                        class="f-input date-input" 
+                        style="cursor:pointer; height: 40px; display: {{ request('date_filter') == 'monthly' ? 'block' : 'none' }};">
+
+                    {{-- Yearly Input --}}
+                    <select name="year_value" id="inputYearly" 
+                            class="f-input date-input" 
+                            style="cursor:pointer; height: 40px; display: {{ request('date_filter') == 'yearly' ? 'block' : 'none' }};">
+                        @for($y = date('Y'); $y >= 2000; $y--)
+                            <option value="{{ $y }}" {{ request('year_value') == $y ? 'selected' : '' }}>{{ $y }}</option>
+                        @endfor
+                    </select>
+                </div>
+            @endif
+
+            <!-- Hidden type for specific tabs (Pending, Rejected, etc.) -->
             @if(request()->has('type'))
                 <input type="hidden" name="type" value="{{ request('type') }}">
             @endif
+
+            <!-- Buttons -->
             <div style="display:flex;gap:10px;align-items:flex-end;">
                 <button type="submit" class="btn-primary">
                     <i class="fas fa-search" style="font-size:.76rem;"></i> Search
                 </button>
 
                 <a href="{{ request()->has('type') ? route('admin.borrowers.index', ['type' => request('type')]) : route('admin.borrowers.index') }}" class="btn-ghost">
-                    <i class="fas fa-rotate-left"></i>
-                    Reset
+                    <i class="fas fa-rotate-left"></i> Reset
                 </a>
             </div>
         </form>
@@ -537,5 +625,35 @@
     </div>
 
 </div>
+
+<script>
+    function toggleDateInput() {
+        const filter = document.getElementById('dateFilterSelect').value;
+        
+        // Hide all inputs first
+        document.querySelectorAll('.date-input').forEach(el => el.style.display = 'none');
+
+        // Show the correct input
+        if (filter === 'daily') {
+            document.getElementById('inputDaily').style.display = 'block';
+            document.getElementById('dateInputContainer').style.display = 'block';
+        } else if (filter === 'weekly') {
+            document.getElementById('inputWeekly').style.display = 'block';
+            document.getElementById('dateInputContainer').style.display = 'block';
+        } else if (filter === 'monthly') {
+            document.getElementById('inputMonthly').style.display = 'block';
+            document.getElementById('dateInputContainer').style.display = 'block';
+        } else if (filter === 'yearly') {
+            document.getElementById('inputYearly').style.display = 'block';
+            document.getElementById('dateInputContainer').style.display = 'block';
+        } else {
+            // All Time - hide the date input container
+            document.getElementById('dateInputContainer').style.display = 'none';
+        }
+    }
+
+    // Run on page load
+    document.addEventListener('DOMContentLoaded', toggleDateInput);
+</script>
 
 @endsection

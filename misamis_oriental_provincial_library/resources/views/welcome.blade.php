@@ -273,7 +273,7 @@
         <div class="nav-inner">
             <a href="#" class="brand">
                 <div class="brand-logo">
-                    <img src="{{ asset('storage/images/lib.png') }}" alt="Library Logo">
+                    <img src="{{ asset('storage/images/adaptive-icon.png') }}" alt="Library Logo">
                 </div>
                 <div class="brand-text">
                     <strong>Misamis Oriental</strong>
@@ -362,7 +362,7 @@
             </div>
 
             <div class="seal">
-                <img src="{{ asset('storage/images/lib.png') }}" alt="Official Seal">
+                <img src="{{ asset('storage/images/adaptive-icon.png') }}" alt="Official Seal">
             </div>
 
         </div>

@@ -9,8 +9,9 @@
         border-radius: 14px;
         padding: 20px;
         display: flex;
-        align-items: center;
+        flex-direction: column;
         justify-content: space-between;
+        height: 100%;
         position: relative;
         overflow: hidden;
         transition: box-shadow .2s;
@@ -31,6 +32,14 @@
     .stat-card.c-orange::before { background: #f97316; }
     .stat-card.c-gray::before   { background: #6b7280; }
     .stat-card.c-teal::before   { background: #14b8a6; }
+
+    .stat-content {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        width: 100%;
+        gap: 10px;
+    }
 
     .stat-icon {
         width: 46px; height: 46px; border-radius: 12px;
@@ -69,7 +78,6 @@
     }
     .card-head-sub { font-size: .72rem; color: var(--muted); margin-top: 1px; }
 
-    /* Period report buttons */
     .period-btn {
         background: var(--cream);
         border: 1.5px solid var(--border);
@@ -95,7 +103,6 @@
     .period-label { font-size: .85rem; font-weight: 700; color: var(--charcoal); }
     .period-sub { font-size: .7rem; color: var(--muted); margin-top: 2px; }
 
-    /* Export buttons */
     .exp-btn {
         display: flex; align-items: center; justify-content: center; gap: 7px;
         padding: 9px 14px; border-radius: 10px;
@@ -115,7 +122,6 @@
     }
     .exp-btn.pdf:hover { background: #ffe4e6; border-color: #fda4af; }
 
-    /* Quick links */
     .ql-item {
         display: flex; align-items: center; gap: 12px;
         padding: 11px 20px;
@@ -135,7 +141,6 @@
     .ql-sub { font-size: .72rem; color: var(--muted); margin-top: 1px; }
     .ql-arrow { margin-left: auto; font-size: .7rem; color: var(--muted); }
 
-    /* Custom date inputs */
     .date-input {
         width: 100%; padding: 9px 13px;
         border: 1.5px solid var(--border);
@@ -168,7 +173,6 @@
     }
     .gen-btn:hover { background: #0a3520; transform: translateY(-1px); }
 
-    /* Summary table */
     .rep-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
     .rep-table th {
         padding: 9px 16px; text-align: left;
@@ -195,7 +199,6 @@
     .badge-gray   { background: #f3f4f6; color: #374151; }
     .badge-purple { background: #f5f3ff; color: #5b21b6; }
 
-    /* toggle */
     .toggle-head {
         cursor: pointer; user-select: none;
     }
@@ -210,96 +213,130 @@
 
 <!-- ── KEY METRICS ── -->
 <div class="section-label">Key Metrics</div>
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:24px;">
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:24px; align-items: stretch;">
 
-    <a href="{{ route('admin.reports.books.list') }}" style="text-decoration:none;">
-        <div class="stat-card c-blue">
-            <div>
-                <p style="font-size:.72rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Total Books</p>
-                <p style="font-size:2.2rem;font-weight:800;color:var(--charcoal);line-height:1.1;margin-top:4px;">{{ $totalBooks }}</p>
-                <p style="font-size:.74rem;color:var(--muted);margin-top:3px;">In the collection</p>
+    <a href="{{ route('admin.reports.books.list') }}" style="text-decoration:none; display:flex;">
+        <div class="stat-card c-blue" style="width:100%;">
+            <div class="stat-content">
+                <div>
+                    <p style="font-size:.72rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Total Books</p>
+                    <p style="font-size:2.2rem;font-weight:800;color:var(--charcoal);line-height:1.1;margin-top:4px;">{{ $totalBooks }}</p>
+                </div>
+                <div class="stat-icon" style="background:#eff6ff;">
+                    <i class="fas fa-book" style="color:#3b82f6;"></i>
+                </div>
             </div>
-            <div class="stat-icon" style="background:#eff6ff;">
-                <i class="fas fa-book" style="color:#3b82f6;"></i>
-            </div>
+            <p style="font-size:.74rem;color:var(--muted);margin-top:8px;">In the collection</p>
         </div>
     </a>
 
-    <div class="stat-card c-green">
-        <div>
-            <p style="font-size:.72rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Total Borrowers</p>
-            <p style="font-size:2.2rem;font-weight:800;color:var(--charcoal);line-height:1.1;margin-top:4px;">{{ $totalBorrowers }}</p>
-            <p style="font-size:.74rem;color:var(--muted);margin-top:3px;">Registered members</p>
+    {{-- ✅ TOTAL BORROWERS CLICKABLE --}}
+    <a href="{{ route('admin.reports.borrowers') }}" style="text-decoration:none; display:flex;">
+        <div class="stat-card c-green" style="width:100%;">
+            <div class="stat-content">
+                <div>
+                    <p style="font-size:.72rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Total Borrowers</p>
+                    <p style="font-size:2.2rem;font-weight:800;color:var(--charcoal);line-height:1.1;margin-top:4px;">{{ $totalBorrowers }}</p>
+                </div>
+                <div class="stat-icon" style="background:var(--green-pale);">
+                    <i class="fas fa-users" style="color:var(--green-mid);"></i>
+                </div>
+            </div>
+            <p style="font-size:.74rem;color:var(--muted);margin-top:8px;">Registered members</p>
         </div>
-        <div class="stat-icon" style="background:var(--green-pale);">
-            <i class="fas fa-users" style="color:var(--green-mid);"></i>
-        </div>
-    </div>
+    </a>
 
-    <div class="stat-card c-amber">
-        <div>
-            <p style="font-size:.72rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Active Circulation</p>
-            <p style="font-size:2.2rem;font-weight:800;color:var(--charcoal);line-height:1.1;margin-top:4px;">{{ $activeLoans }}</p>
-            <p style="font-size:.74rem;color:var(--muted);margin-top:3px;">Currently borrowed</p>
+    {{-- ✅ TOTAL TRANSACTIONS CLICKABLE --}}
+    <a href="{{ route('admin.reports.transactions') }}" style="text-decoration:none; display:flex;">
+        <div class="stat-card c-amber" style="width:100%;">
+            <div class="stat-content">
+                <div>
+                    <p style="font-size:.72rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Total Transactions</p>
+                    <p style="font-size:2.2rem;font-weight:800;color:var(--charcoal);line-height:1.1;margin-top:4px;">{{ $activeLoans }}</p>
+                </div>
+                <div class="stat-icon" style="background:#fffbeb;">
+                    <i class="fas fa-book-open" style="color:#f59e0b;"></i>
+                </div>
+            </div>
+            <p style="font-size:.74rem;color:var(--muted);margin-top:8px;">All recorded Transactions</p>
         </div>
-        <div class="stat-icon" style="background:#fffbeb;">
-            <i class="fas fa-book-open" style="color:#f59e0b;"></i>
-        </div>
-    </div>
+    </a>
 
-    <div class="stat-card c-red">
-        <div>
-            <p style="font-size:.72rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Overdue</p>
-            <p style="font-size:2.2rem;font-weight:800;color:var(--charcoal);line-height:1.1;margin-top:4px;">{{ $overdueLoans }}</p>
-            <p style="font-size:.74rem;color:var(--muted);margin-top:3px;">Need attention</p>
+    {{-- ✅ OVERDUE CARD CLICKABLE --}}
+    <a href="{{ route('admin.reports.overdue') }}" style="text-decoration:none; display:flex;">
+        <div class="stat-card c-red" style="width:100%;">
+            <div class="stat-content">
+                <div>
+                    <p style="font-size:.72rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Total Overdue</p>
+                    <p style="font-size:2.2rem;font-weight:800;color:var(--charcoal);line-height:1.1;margin-top:4px;">{{ $overdueLoans }}</p>
+                </div>
+                <div class="stat-icon" style="background:#fee2e2;">
+                    <i class="fas fa-exclamation-triangle" style="color:#ef4444;"></i>
+                </div>
+            </div>
+            <p style="font-size:.74rem;color:var(--muted);margin-top:8px;">Past due date and not yet returned</p>
         </div>
-        <div class="stat-icon" style="background:#fee2e2;">
-            <i class="fas fa-exclamation-triangle" style="color:#ef4444;"></i>
-        </div>
-    </div>
+    </a>
 
-    <div class="stat-card c-purple">
-        <div>
-            <p style="font-size:.72rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Categories</p>
-            <p style="font-size:2.2rem;font-weight:800;color:var(--charcoal);line-height:1.1;margin-top:4px;">{{ $totalCategories ?? 0 }}</p>
-            <p style="font-size:.74rem;color:var(--muted);margin-top:3px;">Book categories</p>
+    {{-- ✅ CATEGORIES CARD CLICKABLE --}}
+    <a href="{{ route('admin.categories.index') }}" style="text-decoration:none; display:flex;">
+        <div class="stat-card c-purple" style="width:100%;">
+            <div class="stat-content">
+                <div>
+                    <p style="font-size:.72rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Total Categories</p>
+                    <p style="font-size:2.2rem;font-weight:800;color:var(--charcoal);line-height:1.1;margin-top:4px;">{{ $totalCategories ?? 0 }}</p>
+                </div>
+                <div class="stat-icon" style="background:#f5f3ff;">
+                    <i class="fas fa-tags" style="color:#8b5cf6;"></i>
+                </div>
+            </div>
+            <p style="font-size:.74rem;color:var(--muted);margin-top:8px;">Book categories</p>
         </div>
-        <div class="stat-icon" style="background:#f5f3ff;">
-            <i class="fas fa-tags" style="color:#8b5cf6;"></i>
-        </div>
-    </div>
+    </a>
 
-    <div class="stat-card c-orange">
-        <div>
-            <p style="font-size:.72rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Damage Reports</p>
-            <p style="font-size:2.2rem;font-weight:800;color:var(--charcoal);line-height:1.1;margin-top:4px;">{{ $totalDamageReports ?? 0 }}</p>
-            <p style="font-size:.74rem;color:var(--muted);margin-top:3px;">Pending review</p>
+    {{-- ✅ DAMAGE REPORTS CLICKABLE --}}
+    <a href="{{ route('admin.reports.lost-damaged') }}" style="text-decoration:none; display:flex;">
+        <div class="stat-card c-orange" style="width:100%;">
+            <div class="stat-content">
+                <div>
+                    <p style="font-size:.72rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Damage Reports</p>
+                    <p style="font-size:2.2rem;font-weight:800;color:var(--charcoal);line-height:1.1;margin-top:4px;">{{ $totalDamageReports ?? 0 }}</p>
+                </div>
+                <div class="stat-icon" style="background:#fff7ed;">
+                    <i class="fas fa-book-dead" style="color:#f97316;"></i>
+                </div>
+            </div>
+            <p style="font-size:.74rem;color:var(--muted);margin-top:8px;">Pending review</p>
         </div>
-        <div class="stat-icon" style="background:#fff7ed;">
-            <i class="fas fa-book-dead" style="color:#f97316;"></i>
-        </div>
-    </div>
+    </a>
 
-    <div class="stat-card c-gray">
-        <div>
-            <p style="font-size:.72rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Lost Reports</p>
-            <p style="font-size:2.2rem;font-weight:800;color:var(--charcoal);line-height:1.1;margin-top:4px;">{{ $totalLostReports ?? 0 }}</p>
-            <p style="font-size:.74rem;color:var(--muted);margin-top:3px;">Under investigation</p>
+    {{-- ✅ LOST REPORTS CLICKABLE --}}
+    <a href="{{ route('admin.reports.lost-damaged') }}" style="text-decoration:none; display:flex;">
+        <div class="stat-card c-gray" style="width:100%;">
+            <div class="stat-content">
+                <div>
+                    <p style="font-size:.72rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Lost Reports</p>
+                    <p style="font-size:2.2rem;font-weight:800;color:var(--charcoal);line-height:1.1;margin-top:4px;">{{ $totalLostReports ?? 0 }}</p>
+                </div>
+                <div class="stat-icon" style="background:#f9fafb;">
+                    <i class="fas fa-question-circle" style="color:#6b7280;"></i>
+                </div>
+            </div>
+            <p style="font-size:.74rem;color:var(--muted);margin-top:8px;">Under investigation</p>
         </div>
-        <div class="stat-icon" style="background:#f9fafb;">
-            <i class="fas fa-question-circle" style="color:#6b7280;"></i>
-        </div>
-    </div>
+    </a>
 
     <div class="stat-card c-teal">
-        <div>
-            <p style="font-size:.72rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Return Rate</p>
-            <p style="font-size:2.2rem;font-weight:800;color:var(--charcoal);line-height:1.1;margin-top:4px;">{{ $returnRate ?? 0 }}%</p>
-            <p style="font-size:.74rem;color:var(--muted);margin-top:3px;">Books returned on time</p>
+        <div class="stat-content">
+            <div>
+                <p style="font-size:.72rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Return Rate</p>
+                <p style="font-size:2.2rem;font-weight:800;color:var(--charcoal);line-height:1.1;margin-top:4px;">{{ $returnRate ?? 0 }}%</p>
+            </div>
+            <div class="stat-icon" style="background:#f0fdfa;">
+                <i class="fas fa-percent" style="color:#14b8a6;"></i>
+            </div>
         </div>
-        <div class="stat-icon" style="background:#f0fdfa;">
-            <i class="fas fa-percent" style="color:#14b8a6;"></i>
-        </div>
+        <p style="font-size:.74rem;color:var(--muted);margin-top:8px;">Books returned on time</p>
     </div>
 
 </div>

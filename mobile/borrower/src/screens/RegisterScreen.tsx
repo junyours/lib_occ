@@ -31,7 +31,7 @@ type RegisterScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'Register'>;
 };
 
-const BASE_URL  = 'http://192.168.43.159:8000';
+const BASE_URL  = 'http://192.168.1.81:8000';
 const PH_ISO2   = 'PH';
 const PSGC_BASE = 'https://psgc.gitlab.io/api';
 
@@ -514,16 +514,38 @@ export default function RegisterScreen({ navigation }: RegisterScreenProps) {
             {/* ── Name ── */}
             <Text style={styles.sectionTitle}>Name</Text>
             <View style={styles.row}>
-              <TextInput style={[styles.input, styles.half]} placeholder="Last Name"  value={lastName}   onChangeText={setLastName}   autoCapitalize="words" />
-              <TextInput style={[styles.input, styles.half]} placeholder="First Name" value={firstName}  onChangeText={setFirstName}  autoCapitalize="words" />
+              <TextInput 
+                style={[styles.input, styles.half]} 
+                placeholder="Last Name"  
+                placeholderTextColor="#94a3b8"    // ✅ NEW
+                value={lastName}   
+                onChangeText={setLastName}   
+                autoCapitalize="words" 
+              />
+              <TextInput 
+                style={[styles.input, styles.half]} 
+                placeholder="First Name" 
+                placeholderTextColor="#94a3b8"    // ✅ NEW
+                value={firstName}  
+                onChangeText={setFirstName}  
+                autoCapitalize="words" 
+              />
             </View>
-            <TextInput style={styles.input} placeholder="Middle Name (optional)" value={middleName} onChangeText={setMiddleName} autoCapitalize="words" />
+            <TextInput 
+              style={styles.input} 
+              placeholder="Middle Name (optional)" 
+              placeholderTextColor="#94a3b8"      // ✅ NEW
+              value={middleName} 
+              onChangeText={setMiddleName} 
+              autoCapitalize="words" 
+            />
 
             {/* ── Phone ── */}
             <Text style={styles.sectionTitle}>Phone Number</Text>
             <TextInput
               style={styles.input}
               placeholder="0912-000-0000"
+              placeholderTextColor="#94a3b8"
               value={phone}
               keyboardType="number-pad"
               onChangeText={(text) => {
@@ -538,7 +560,12 @@ export default function RegisterScreen({ navigation }: RegisterScreenProps) {
             {/* ── Gender ── */}
             <Text style={styles.sectionTitle}>Gender</Text>
             <View style={styles.pickerWrap}>
-              <Picker selectedValue={gender} onValueChange={setGender}>
+              <Picker 
+                selectedValue={gender} 
+                onValueChange={setGender}
+                style={{ color: '#0f172a' }}
+                dropdownIconColor="#0f172a"
+              >
                 <Picker.Item label="Select Gender"         value="" enabled={false} />
                 <Picker.Item label="Male"                  value="male" />
                 <Picker.Item label="Female"                value="female" />
@@ -549,7 +576,12 @@ export default function RegisterScreen({ navigation }: RegisterScreenProps) {
             {/* ── Civil Status ── */}
             <Text style={styles.sectionTitle}>Civil Status</Text>
             <View style={styles.pickerWrap}>
-              <Picker selectedValue={civilStatus} onValueChange={setCivilStatus}>
+              <Picker 
+                selectedValue={civilStatus} 
+                onValueChange={setCivilStatus}
+                style={{ color: '#0f172a' }}        // ✅ NEW: Dark text
+                dropdownIconColor="#0f172a"          // ✅ NEW: Dark arrow
+              >
                 <Picker.Item label="Select Civil Status"   value="" enabled={false} />
                 <Picker.Item label="Single"                value="single" />
                 <Picker.Item label="Married"               value="married" />
@@ -562,7 +594,12 @@ export default function RegisterScreen({ navigation }: RegisterScreenProps) {
             {/* ── Valid ID ── */}
             <Text style={styles.sectionTitle}>Valid ID</Text>
             <View style={styles.pickerWrap}>
-              <Picker selectedValue={idType} onValueChange={setIdType}>
+              <Picker 
+                selectedValue={idType} 
+                onValueChange={setIdType}
+                style={{ color: '#0f172a' }}        // ✅ NEW: Dark text
+                dropdownIconColor="#0f172a"          // ✅ NEW: Dark arrow
+              >
                 <Picker.Item label="Select Valid ID"           value="" enabled={false} />
                 <Picker.Item label="PhilHealth ID"             value="philhealth" />
                 <Picker.Item label="SSS ID"                    value="sss" />
@@ -574,7 +611,13 @@ export default function RegisterScreen({ navigation }: RegisterScreenProps) {
                 <Picker.Item label="School ID"                 value="school_id" />
               </Picker>
             </View>
-            <TextInput style={styles.input} placeholder="ID Number" value={idNumber} onChangeText={setIdNumber} />
+            <TextInput 
+              style={styles.input} 
+              placeholder="ID Number" 
+              placeholderTextColor="#94a3b8"    // ✅ NEW
+              value={idNumber} 
+              onChangeText={setIdNumber} 
+            />
 
             {/* ── ID Image ── */}
             <Text style={styles.sectionTitle}>Upload Valid ID Image</Text>
@@ -659,10 +702,11 @@ export default function RegisterScreen({ navigation }: RegisterScreenProps) {
 
             {selectedCountry !== '' && (
               <>
-                <TextInput style={styles.input} placeholder="Street Address" value={street} onChangeText={setStreet} />
+                <TextInput style={styles.input} placeholder="Street Address" placeholderTextColor="#94a3b8" value={street} onChangeText={setStreet} />
                 <TextInput
                   style={styles.input}
                   placeholder="Postal Code"
+                  placeholderTextColor="#94a3b8"
                   value={postalCode}
                   onChangeText={(t) => setPostalCode(t.replace(/[^0-9]/g, ''))}
                   keyboardType="numeric"
@@ -677,6 +721,7 @@ export default function RegisterScreen({ navigation }: RegisterScreenProps) {
             <TextInput
               style={styles.input}
               placeholder="Email"
+              placeholderTextColor="#94a3b8" 
               value={email}
               onChangeText={setEmail}
               autoCapitalize="none"
@@ -766,13 +811,13 @@ const styles = StyleSheet.create({
   card:           { width: '100%', backgroundColor: '#fff', borderRadius: 24, padding: 20 },
   input: {
     borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 14,
-    padding: 14, marginBottom: 12, color: '#0f172a', justifyContent: 'center',
+    padding: 14, marginBottom: 12, color: '#0f172a',backgroundColor: '#f8fafc', justifyContent: 'center',
   },
   row:        { flexDirection: 'row', gap: 10 },
   half:       { flex: 1 },
   pickerWrap: {
     borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 14,
-    marginBottom: 12, overflow: 'hidden', minHeight: 50, justifyContent: 'center',
+    marginBottom: 12, overflow: 'hidden', minHeight: 50, justifyContent: 'center',backgroundColor: '#f8fafc',
   },
   button:      { borderRadius: 40, overflow: 'hidden', marginTop: 10 },
   buttonInner: { padding: 16, alignItems: 'center' },
@@ -793,7 +838,7 @@ const styles = StyleSheet.create({
     borderColor: '#e2e8f0',
     borderRadius: 14,
     marginBottom: 12,
-    backgroundColor: '#fff',
+    backgroundColor: '#f8fafc',
   },
   passwordInput: {
     flex: 1,

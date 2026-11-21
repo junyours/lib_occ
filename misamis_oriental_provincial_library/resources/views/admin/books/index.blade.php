@@ -35,6 +35,11 @@
         padding-right: 34px;
         cursor: pointer;
     }
+    /* Date input specific styling */
+    input[type="date"].f-input {
+        cursor: pointer;
+        color: var(--charcoal);
+    }
     .btn-primary {
         background: var(--green-mid);
         color: #fff;
@@ -204,7 +209,7 @@
             <a href="{{ route('admin.books.archive') }}" class="btn-ghost">
                 <i class="fas fa-box-archive" style="font-size:0.8rem;"></i> Archive
             </a>
-            {{-- ✅ NEW: Damaged Books button --}}
+            {{-- ✅ Damaged Books button --}}
             <a href="{{ route('admin.damaged-books.index') }}" class="btn-ghost" style="border-color:#fecaca; color:#dc2626;">
                 <i class="fas fa-book-medical" style="font-size:0.8rem;"></i> Damaged Books
             </a>
@@ -214,10 +219,12 @@
         </div>
     </div>
 
-    <!-- Search Bar -->
+    <!-- Search & Filter Bar -->
     <div style="background:#fff;border:1px solid var(--border);border-radius:16px;padding:18px 20px;margin-bottom:18px;box-shadow:0 1px 6px rgba(15,76,42,.04);">
         <form method="GET" action="{{ route('admin.books.index') }}"
               style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;">
+            
+            <!-- Search -->
             <div style="flex:1;min-width:200px;">
                 <label style="display:block;font-size:.7rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;">
                     Search
@@ -230,7 +237,8 @@
                 </div>
             </div>
 
-            <div style="min-width:200px;">
+            <!-- Category -->
+            <div style="min-width:160px;">
                 <label style="display:block;font-size:.7rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;">
                     Category
                 </label>
@@ -244,14 +252,22 @@
                 </select>
             </div>
 
+            <!-- Date Filter -->
+            <div style="min-width:160px;">
+                <label style="display:block;font-size:.7rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;">
+                    Date Added
+                </label>
+                <input type="date" name="date_added" value="{{ request('date_added') }}" class="f-input">
+            </div>
+
+            <!-- Actions -->
             <div style="display:flex;gap:10px;align-items:flex-end;">
                 <button type="submit" class="btn-primary">
-                    <i class="fas fa-search" style="font-size:.76rem;"></i> Search
+                    <i class="fas fa-filter" style="font-size:.76rem;"></i> Filter
                 </button>
 
                 <a href="{{ route('admin.books.index') }}" class="btn-ghost">
-                    <i class="fas fa-rotate-left"></i>
-                    Reset
+                    <i class="fas fa-rotate-left"></i> Reset
                 </a>
             </div>
         </form>
@@ -264,6 +280,7 @@
                 <tr>
                     <th class="text-left" style="border-radius:18px 0 0 0;">Title</th>
                     <th class="text-left">Quantity</th>
+                    <th class="text-left">Date Added</th> {{-- ✅ Added Date Column --}}
                     <th class="text-left">Status</th>
                     <th class="text-left">Actions</th>
                 </tr>
@@ -275,6 +292,9 @@
                         <span style="font-weight:600;">{{ $book->title }}</span>
                     </td>
                     <td style="color:var(--muted);">{{ $book->available_copies }} / {{ $book->total_copies }}</td>
+                    <td style="color:var(--muted); font-size:0.8rem;">
+                        {{ $book->created_at ? $book->created_at->format('M d, Y') : '—' }}
+                    </td>
                     <td>
                         @if($book->available_copies > 0)
                             <span class="badge-active"><i class="fas fa-circle" style="font-size:0.45rem;vertical-align:middle;margin-right:4px;"></i>Available</span>
@@ -287,7 +307,6 @@
                             <a href="{{ route('admin.books.show', ['book' => $book, 'redirect' => request()->fullUrl()]) }}" class="action-btn view" title="View">
                                 <i class="fas fa-eye"></i>
                             </a>
-                            {{-- Updated edit link to include redirect parameter --}}
                             <a href="{{ route('admin.books.edit', ['book' => $book, 'redirect' => request()->fullUrl()]) }}" class="action-btn edit" title="Edit">
                                 <i class="fas fa-pen"></i>
                             </a>
@@ -307,12 +326,16 @@
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="4" style="text-align:center;padding:48px 20px;">
+                    <td colspan="5" style="text-align:center;padding:48px 20px;">
                         <div style="color:var(--muted);">
                             <i class="fas fa-book" style="font-size:2rem;opacity:.3;display:block;margin-bottom:12px;"></i>
                             <div style="font-weight:600;margin-bottom:4px;color:var(--charcoal);">No books found</div>
                             <div style="font-size:0.82rem;">
-                                <a href="{{ route('admin.books.create') }}" style="color:var(--green-mid);font-weight:600;text-decoration:none;">Add your first book →</a>
+                                @if(request()->has('search') || request()->has('category_id') || request()->has('date_added'))
+                                    <a href="{{ route('admin.books.index') }}" style="color:var(--green-mid);font-weight:600;text-decoration:none;">Clear filters →</a>
+                                @else
+                                    <a href="{{ route('admin.books.create') }}" style="color:var(--green-mid);font-weight:600;text-decoration:none;">Add your first book →</a>
+                                @endif
                             </div>
                         </div>
                     </td>

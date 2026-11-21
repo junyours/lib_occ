@@ -56,22 +56,38 @@
 </div>
 
 {{-- ── Summary stat ── --}}
-@php $count = $overdueLoans->total(); @endphp
-<div style="
-    background: linear-gradient(135deg, #7f1d1d, #dc2626);
-    border-radius: 16px; padding: 18px 24px; margin-bottom: 20px;
-    display: flex; align-items: center; justify-content: space-between;
-    box-shadow: 0 4px 20px rgba(220,38,38,.2);
-">
-    <div>
-        <p style="font-size:.72rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:rgba(255,255,255,.6);margin:0 0 4px;">Total Overdue</p>
-        <p style="font-size:2rem;font-weight:800;color:#fff;margin:0;line-height:1.1;">{{ $count }}</p>
-        <p style="font-size:.78rem;color:rgba(255,255,255,.55);margin:4px 0 0;">
-            loan{{ $count !== 1 ? 's' : '' }} past due date
-        </p>
+@php 
+    $count = $overdueLoans->total(); 
+    // Kalkulahon ang breakdown base sa tibuok filtered result (dili lang sa page 1)
+    $totalIn = $overdueLoans->where('type', 'borrowed_in')->count();
+    $totalOut = $overdueLoans->where('type', 'borrowed_out')->count();
+@endphp
+
+<div style="display:flex; gap:16px; margin-bottom: 20px; flex-wrap:wrap;">
+    <!-- Total Overdue Card -->
+    <div style="flex:2; min-width:250px; background: linear-gradient(135deg, #7f1d1d, #dc2626); border-radius: 16px; padding: 18px 24px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 4px 20px rgba(220,38,38,.2);">
+        <div>
+            <p style="font-size:.72rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:rgba(255,255,255,.6);margin:0 0 4px;">Total Overdue</p>
+            <p style="font-size:2rem;font-weight:800;color:#fff;margin:0;line-height:1.1;">{{ $count }}</p>
+            <p style="font-size:.78rem;color:rgba(255,255,255,.55);margin:4px 0 0;">
+                transaction{{ $count !== 1 ? 's' : '' }} past due date
+            </p>
+        </div>
+        <div style="width:52px;height:52px;border-radius:14px;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;">
+            <i class="fas fa-alarm-exclamation" style="color:rgba(255,255,255,.75);font-size:1.3rem;"></i>
+        </div>
     </div>
-    <div style="width:52px;height:52px;border-radius:14px;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;">
-        <i class="fas fa-alarm-exclamation" style="color:rgba(255,255,255,.75);font-size:1.3rem;"></i>
+
+    <!-- Borrowed-In Card -->
+    <div style="flex:1; min-width:160px; background:#fff; border:1px solid var(--border); border-radius:16px; padding:16px 20px; box-shadow: 0 2px 10px rgba(15,76,42,.03);">
+        <div style="font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--muted);">Borrowed-In</div>
+        <div style="font-size:1.5rem; font-weight:800; color:#1d4ed8; margin-top:4px;">{{ $totalIn }}</div>
+    </div>
+
+    <!-- Borrowed-Out Card -->
+    <div style="flex:1; min-width:160px; background:#fff; border:1px solid var(--border); border-radius:16px; padding:16px 20px; box-shadow: 0 2px 10px rgba(15,76,42,.03);">
+        <div style="font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--muted);">Borrowed-Out</div>
+        <div style="font-size:1.5rem; font-weight:800; color:#92400e; margin-top:4px;">{{ $totalOut }}</div>
     </div>
 </div>
 
@@ -80,16 +96,25 @@
     <form method="GET" action="{{ route('admin.reports.overdue') }}"
           style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;">
 
+        <!-- ✅ Day Filter -->
         <div style="flex:1;min-width:140px;">
             <label class="f-label">Day</label>
             <input type="date" name="day" value="{{ request('day') }}" class="f-input" style="width:100%;">
         </div>
 
+        <!-- ✅ Week Filter -->
+        <div style="flex:1;min-width:140px;">
+            <label class="f-label">Week</label>
+            <input type="week" name="week" value="{{ request('week') }}" class="f-input" style="width:100%;">
+        </div>
+
+        <!-- ✅ Month Filter -->
         <div style="flex:1;min-width:140px;">
             <label class="f-label">Month</label>
             <input type="month" name="month" value="{{ request('month') }}" class="f-input" style="width:100%;">
         </div>
 
+        <!-- ✅ Year Filter -->
         <div style="flex:1;min-width:120px;">
             <label class="f-label">Year</label>
             <select name="year" class="f-input" style="width:100%;">
@@ -100,6 +125,17 @@
             </select>
         </div>
 
+        <!-- ✅ Transaction Type Filter -->
+        <div style="flex:1;min-width:140px;">
+            <label class="f-label">Transaction Type</label>
+            <select name="type" class="f-input" style="width:100%;">
+                <option value="">All Types</option>
+                <option value="borrowed_in"  {{ request('type') == 'borrowed_in'  ? 'selected' : '' }}>Borrowed-In</option>
+                <option value="borrowed_out" {{ request('type') == 'borrowed_out' ? 'selected' : '' }}>Borrowed-Out</option>
+            </select>
+        </div>
+
+        <!-- Buttons -->
         <div style="display:flex;gap:8px;align-items:flex-end;">
             <button type="submit" class="btn-primary">
                 <i class="fas fa-search" style="font-size:.76rem;"></i> Filter
@@ -121,6 +157,7 @@
                     <th style="text-align:left;">Book Title</th>
                     <th style="text-align:left;">Borrow Date</th>
                     <th style="text-align:left;">Due Date</th>
+                    <th style="text-align:left;">Type</th>
                     <th style="text-align:left;">Days Overdue</th>
                 </tr>
             </thead>
@@ -153,7 +190,7 @@
                     </td>
 
                     {{-- Borrow date --}}
-                    <td style="color:var(--muted);white-space:nowrap;">
+                    <td style="color:var(--charcoal);white-space:nowrap; font-weight:600;">
                         {{ $loan->borrowed_at ? $loan->borrowed_at->format('M d, Y') : '—' }}
                     </td>
 
@@ -162,6 +199,21 @@
                         <span style="color:#dc2626;font-weight:600;">
                             {{ $loan->due_date ? $loan->due_date->format('M d, Y') : '—' }}
                         </span>
+                    </td>
+
+                    {{-- ✅ Type Cell --}}
+                    <td style="white-space:nowrap;">
+                        @if($loan->type === 'borrowed_in')
+                            <span style="display:inline-flex; align-items:center; gap:5px; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; border-radius:99px; padding:4px 12px; font-size:.72rem; font-weight:700;">
+                                <i class="fas fa-building-columns" style="font-size:.6rem;"></i> Borrowed-In
+                            </span>
+                        @elseif($loan->type === 'borrowed_out')
+                            <span style="display:inline-flex; align-items:center; gap:5px; background:#fffbeb; color:#92400e; border:1px solid #fde68a; border-radius:99px; padding:4px 12px; font-size:.72rem; font-weight:700;">
+                                <i class="fas fa-home" style="font-size:.6rem;"></i> Borrowed-Out
+                            </span>
+                        @else
+                            <span style="color:var(--muted); font-size:.82rem;">—</span>
+                        @endif
                     </td>
 
                     {{-- Days overdue --}}
@@ -174,7 +226,7 @@
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="5" style="padding:52px 20px;text-align:center;">
+                    <td colspan="6" style="padding:52px 20px;text-align:center;">
                         <div style="display:inline-flex;flex-direction:column;align-items:center;gap:10px;">
                             <div style="width:54px;height:54px;border-radius:50%;background:var(--green-pale);
                                         display:flex;align-items:center;justify-content:center;">

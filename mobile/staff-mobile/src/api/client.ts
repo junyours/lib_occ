@@ -1,14 +1,18 @@
 import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
-if (!API_URL) {
-  throw new Error('EXPO_PUBLIC_API_URL is not defined. Check your .env file.');
-}
+const BASE_URL = 'http://192.168.1.81:8000/api';
+//10.171.214.48
+// const API_URL = process.env.EXPO_PUBLIC_API_URL;
+
+// if (!API_URL) {
+//   throw new Error('EXPO_PUBLIC_API_URL is not defined. Check your .env file.');
+// }
 
 const api = axios.create({
-  baseURL: API_URL,
+   baseURL: BASE_URL,
+  // baseURL: API_URL,
   headers: { 'Content-Type': 'application/json' },
 });
 

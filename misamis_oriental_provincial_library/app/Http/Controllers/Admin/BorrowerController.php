@@ -13,35 +13,140 @@ class BorrowerController extends Controller
     public function index(Request $request)
     {
         $type = $request->get('type'); // null, 'verified', 'pending', 'rejected'
+        $typeFilter = $request->get('type_filter'); // 'verified', 'manual', or null
+
         $query = Borrower::with('user');
 
-        // Apply type-based filters using constants
+        // ─────────────────────────────────────────────────────────────
+        // Apply type-based filters
+        // ─────────────────────────────────────────────────────────────
         if ($type === Borrower::VERIFICATION_VERIFIED) {
             $query->where('verification_status', Borrower::VERIFICATION_VERIFIED)
-                  ->where('is_active', true);
+                ->where('is_active', true);
+
+            // ✅ DYNAMIC DATE FILTER PARA SA VERIFIED BORROWERS
+            if ($request->filled('date_filter')) {
+                $filter = $request->date_filter;
+
+                switch ($filter) {
+                    case 'daily':
+                        if ($request->filled('date_value')) {
+                            $date = \Carbon\Carbon::parse($request->date_value);
+                            $query->whereDate('created_at', $date);
+                        }
+                        break;
+                    case 'weekly':
+                        if ($request->filled('week_value')) {
+                            $weekParts = explode('-W', $request->week_value);
+                            if (count($weekParts) === 2) {
+                                $startOfWeek = \Carbon\Carbon::now()->setISODate($weekParts[0], $weekParts[1])->startOfWeek(\Carbon\Carbon::MONDAY)->startOfDay();
+                                $endOfWeek = \Carbon\Carbon::now()->setISODate($weekParts[0], $weekParts[1])->endOfWeek(\Carbon\Carbon::SUNDAY)->endOfDay();
+                                $query->whereBetween('created_at', [$startOfWeek, $endOfWeek]);
+                            }
+                        }
+                        break;
+                    case 'monthly':
+                        if ($request->filled('month_value')) {
+                            $date = \Carbon\Carbon::parse($request->month_value . '-01');
+                            $query->whereMonth('created_at', $date->month)
+                                ->whereYear('created_at', $date->year);
+                        }
+                        break;
+                    case 'yearly':
+                        if ($request->filled('year_value')) {
+                            $query->whereYear('created_at', $request->year_value);
+                        }
+                        break;
+                }
+            }
         } elseif ($type === Borrower::VERIFICATION_PENDING) {
-            $query->where('verification_status', Borrower::VERIFICATION_PENDING);
+            $query->where('verification_status', Borrower::VERIFICATION_PENDING)
+                ->where('is_active', true)
+                ->whereHas('borrowings', function ($q) {
+                    $q->whereNull('returned_at');
+                });
         } elseif ($type === Borrower::VERIFICATION_REJECTED) {
             $query->where('verification_status', Borrower::VERIFICATION_REJECTED);
+
+            // ✅ DYNAMIC DATE FILTER PARA SA REJECTED BORROWERS
+            if ($request->filled('date_filter')) {
+                $filter = $request->date_filter;
+
+                switch ($filter) {
+                    case 'daily':
+                        if ($request->filled('date_value')) {
+                            $date = \Carbon\Carbon::parse($request->date_value);
+                            $query->whereDate('created_at', $date);
+                        }
+                        break;
+                    case 'weekly':
+                        if ($request->filled('week_value')) {
+                            $weekParts = explode('-W', $request->week_value);
+                            if (count($weekParts) === 2) {
+                                $startOfWeek = \Carbon\Carbon::now()->setISODate($weekParts[0], $weekParts[1])->startOfWeek(\Carbon\Carbon::MONDAY)->startOfDay();
+                                $endOfWeek = \Carbon\Carbon::now()->setISODate($weekParts[0], $weekParts[1])->endOfWeek(\Carbon\Carbon::SUNDAY)->endOfDay();
+                                $query->whereBetween('created_at', [$startOfWeek, $endOfWeek]);
+                            }
+                        }
+                        break;
+                    case 'monthly':
+                        if ($request->filled('month_value')) {
+                            $date = \Carbon\Carbon::parse($request->month_value . '-01');
+                            $query->whereMonth('created_at', $date->month)
+                                ->whereYear('created_at', $date->year);
+                        }
+                        break;
+                    case 'yearly':
+                        if ($request->filled('year_value')) {
+                            $query->whereYear('created_at', $request->year_value);
+                        }
+                        break;
+                }
+            }
         } else {
-            // DEFAULT: verified, active, and have at least one active borrowing (not returned)
-            $query->where('verification_status', Borrower::VERIFICATION_VERIFIED)
-                  ->where('is_active', true)
-                  ->whereHas('borrowings', function ($q) {
-                      $q->whereNull('returned_at');
-                  });
+            // DEFAULT: Verified ug Pending ra, basta naay active borrowing
+            if (!$typeFilter) {
+                $query->whereIn('verification_status', [
+                        Borrower::VERIFICATION_VERIFIED,
+                        Borrower::VERIFICATION_PENDING,
+                    ])
+                    ->where('is_active', true)
+                    ->whereHas('borrowings', function ($q) {
+                        $q->whereNull('returned_at');
+                    });
+            }
         }
 
+        // ─────────────────────────────────────────────────────────────
+        // 🔥 TYPE FILTER (Verified / Manual)
+        // ─────────────────────────────────────────────────────────────
+        if ($typeFilter && !$type) {
+            if ($typeFilter === 'verified') {
+                $query->where('verification_status', Borrower::VERIFICATION_VERIFIED)
+                    ->where('is_active', true)
+                    ->whereHas('borrowings', function ($q) {
+                        $q->whereNull('returned_at');
+                    });
+            } elseif ($typeFilter === 'manual') {
+                $query->whereHas('borrowings', function ($q) {
+                    $q->whereNull('returned_at')
+                    ->where('is_manual', true);
+                });
+            }
+        }
+
+        // ─────────────────────────────────────────────────────────────
         // Search by name, email, or phone
+        // ─────────────────────────────────────────────────────────────
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('first_name', 'like', "%{$search}%")
-                  ->orWhere('last_name', 'like', "%{$search}%")
-                  ->orWhere('phone', 'like', "%{$search}%")
-                  ->orWhereHas('user', function ($u) use ($search) {
-                      $u->where('email', 'like', "%{$search}%");
-                  });
+                ->orWhere('last_name', 'like', "%{$search}%")
+                ->orWhere('phone', 'like', "%{$search}%")
+                ->orWhereHas('user', function ($u) use ($search) {
+                    $u->where('email', 'like', "%{$search}%");
+                });
             });
         }
 
@@ -56,6 +161,7 @@ class BorrowerController extends Controller
         }
 
         $borrowers = $query->orderBy('created_at', 'desc')->paginate(15);
+        $borrowers->appends($request->query());
 
         // Calculate borrowing stats
         foreach ($borrowers as $borrower) {
@@ -67,7 +173,7 @@ class BorrowerController extends Controller
                 ->count();
         }
 
-        return view('admin.borrowers.index', compact('borrowers', 'type'));
+        return view('admin.borrowers.index', compact('borrowers', 'type', 'typeFilter'));
     }
 
     public function archive(Request $request)

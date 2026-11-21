@@ -6,7 +6,7 @@
         <!-- Left side: logo + text -->
         <div class="flex items-center gap-3">
             <img 
-                src="{{ asset('storage/images/lib.png') }}" 
+                src="{{ asset('storage/images/adaptive-icon.png') }}" 
                 alt="Library Logo"
                 class="w-10 h-10 object-contain"
             >

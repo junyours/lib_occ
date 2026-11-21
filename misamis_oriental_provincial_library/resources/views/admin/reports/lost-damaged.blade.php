@@ -36,6 +36,7 @@
     <!-- Filter form -->
     <div style="background:#fff; border:1px solid var(--border); border-radius:18px; padding:18px 20px; margin-bottom: 18px; box-shadow: 0 4px 16px rgba(15,76,42,.05);">
         <form method="GET" action="{{ route('admin.reports.lost-damaged') }}" style="display:flex; flex-wrap:wrap; gap:16px; align-items:flex-end;">
+            
             {{-- Type filter (Damaged / Lost) --}}
             <div>
                 <label style="display:block; font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--green-deep); margin-bottom:6px;">Type</label>
@@ -52,6 +53,8 @@
                     <option value="lost" {{ request('type') == 'lost' ? 'selected' : '' }}>Lost</option>
                 </select>
             </div>
+
+            {{-- Day Filter --}}
             <div>
                 <label style="display:block; font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--green-deep); margin-bottom:6px;">Day</label>
                 <input type="date" name="day" value="{{ request('day') }}" style="
@@ -61,6 +64,19 @@
                     outline:none;
                 " onfocus="this.style.borderColor='var(--green-mid)';this.style.background='#fff'" onblur="this.style.borderColor='var(--border)';this.style.background='var(--green-pale)'">
             </div>
+
+            {{-- ✅ Week Filter --}}
+            <div>
+                <label style="display:block; font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--green-deep); margin-bottom:6px;">Week</label>
+                <input type="week" name="week" value="{{ request('week') }}" style="
+                    border:1.5px solid var(--border); border-radius:10px;
+                    padding:8px 12px; font-size:.85rem; color:var(--charcoal);
+                    background:var(--green-pale); font-family:'DM Sans', sans-serif;
+                    outline:none;
+                " onfocus="this.style.borderColor='var(--green-mid)';this.style.background='#fff'" onblur="this.style.borderColor='var(--border)';this.style.background='var(--green-pale)'">
+            </div>
+
+            {{-- Month Filter --}}
             <div>
                 <label style="display:block; font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--green-deep); margin-bottom:6px;">Month</label>
                 <input type="month" name="month" value="{{ request('month') }}" style="
@@ -70,6 +86,8 @@
                     outline:none;
                 " onfocus="this.style.borderColor='var(--green-mid)';this.style.background='#fff'" onblur="this.style.borderColor='var(--border)';this.style.background='var(--green-pale)'">
             </div>
+
+            {{-- Year Filter --}}
             <div>
                 <label style="display:block; font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--green-deep); margin-bottom:6px;">Year</label>
                 <select name="year" style="
@@ -86,6 +104,8 @@
                     @endfor
                 </select>
             </div>
+
+            {{-- Buttons --}}
             <div style="display:flex; gap:10px; align-items:center;">
                 <button type="submit" style="
                     background:var(--green-mid); color:#fff; border:none;
@@ -130,7 +150,7 @@
                     <th style="padding:11px 16px; text-align:left; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--green-light);">Book Title</th>
                     <th style="padding:11px 16px; text-align:left; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--green-light);">ISBN</th>
                     <th style="padding:11px 16px; text-align:left; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--green-light);">Borrower</th>
-                    {{-- ✅ NEW: Guarantor column --}}
+                    {{-- ✅ Guarantor column --}}
                     <th style="padding:11px 16px; text-align:left; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--green-light);">Guarantor</th>
                     <th style="padding:11px 16px; text-align:center; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--green-light);">Status</th>
                     <th style="padding:11px 16px; text-align:left; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--green-light);">Reason</th>
@@ -154,7 +174,7 @@
                                 <span style="color:var(--muted);">—</span>
                             @endif
                         </td>
-                        {{-- ✅ NEW: Guarantor cell --}}
+                        {{-- ✅ Guarantor cell --}}
                         <td style="padding:10px 16px; font-size:.83rem; color:var(--charcoal);">
                             @if($item->guarantor_name)
                                 <span style="display:inline-flex; align-items:center; gap:6px;">
@@ -181,7 +201,6 @@
                     </tr>
                 @empty
                     <tr>
-                        {{-- ✅ FIXED: colspan 6 → 7 --}}
                         <td colspan="7" style="text-align:center; padding:36px; color:var(--muted); font-style:italic; font-size:.85rem;">
                             No lost or damaged records found.
                         </td>

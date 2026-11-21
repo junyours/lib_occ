@@ -1,75 +1,166 @@
 <!DOCTYPE html>
 <html>
 <head>
+    <meta charset="utf-8">
     <title>{{ $period }} Loans Report</title>
     <style>
-        body { font-family: Arial, sans-serif; }
-        .header { text-align: center; margin-bottom: 30px; }
-        h1 { color: #1e3a8a; margin-bottom: 5px; }
-        .date { color: #64748b; font-size: 14px; }
-        .period-badge { 
-            display: inline-block; 
-            background: #e0e7ff; 
-            padding: 4px 12px; 
-            border-radius: 20px; 
-            font-size: 12px;
-            margin-top: 10px;
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'DejaVu Sans', sans-serif;
+            font-size: 10px;
+            color: #1c2b22;
+            background: #fff;
+            padding: 28px 32px;
         }
-        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
-        th { background-color: #4f46e5; color: white; }
-        .footer { margin-top: 30px; text-align: center; font-size: 12px; color: #94a3b8; }
-        .summary { margin-top: 20px; padding: 15px; background: #f1f5f9; border-radius: 8px; }
-        .summary h3 { margin: 0 0 10px 0; color: #1e293b; }
+
+        /* ── Header ── */
+        .header { margin-bottom: 20px; }
+        .header-top {
+            display: flex; align-items: center; gap: 14px;
+            padding-bottom: 14px; border-bottom: 2.5px solid #0f4c2a; margin-bottom: 14px;
+        }
+        .logo { height: 52px; width: 52px; border-radius: 8px; }
+        .lib-info .lib-name {
+            font-family: 'DejaVu Serif', serif; font-size: 15px;
+            font-weight: bold; color: #0f4c2a; line-height: 1.2;
+        }
+        .lib-info .lib-sub { font-size: 9px; color: #5a7265; margin-top: 3px; }
+        .report-meta { margin-left: auto; text-align: right; }
+        .report-meta .report-label {
+            font-size: 8px; text-transform: uppercase; letter-spacing: 0.06em;
+            color: #5a7265; font-weight: bold;
+        }
+        .report-meta .report-date { font-size: 9px; color: #1c2b22; margin-top: 2px; }
+
+        /* ── Title strip ── */
+        .title-strip {
+            background: #0f4c2a; color: #fff; padding: 10px 16px; border-radius: 7px;
+            display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;
+        }
+        .title-strip h1 { font-size: 13px; font-weight: bold; letter-spacing: 0.03em; }
+        .title-strip .badge {
+            font-size: 8px; background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 99px; padding: 3px 10px; font-weight: bold; color: #a7f3c8;
+        }
+
+        /* ── Filter pill (For the Period) ── */
+        .filters-row {
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .filter-label {
+            font-size: 9px; color: #5a7265; font-weight: bold;
+            text-transform: uppercase; letter-spacing: 0.05em;
+        }
+        .filter-pill {
+            display: inline-flex; align-items: center;
+            background-color: #ffffff; border: 1.5px solid #86efac; color: #166534;
+            padding: 4px 12px; border-radius: 99px; font-size: 9.5px; font-weight: bold; line-height: 1;
+        }
+
+        /* ── Table ── */
+        table { width: 100%; border-collapse: collapse; font-size: 9.5px; }
+        thead tr { background: #0f4c2a; }
+        thead th {
+            padding: 8px 10px; color: #dcfce7; font-weight: bold; text-align: left;
+            font-size: 8px; text-transform: uppercase; letter-spacing: 0.07em; border: none;
+        }
+        tbody tr:nth-child(even) { background: #f0fdf4; }
+        tbody tr:nth-child(odd) { background: #fff; }
+        tbody td {
+            padding: 7px 10px; color: #1c2b22; border-bottom: 1px solid #e6f8ed; vertical-align: middle;
+        }
+
+        .overdue-text { color: #dc2626; font-weight: bold; }
+        .returned-text { color: #1a7a42; font-weight: bold; }
+
+        /* ── Summary bar ── */
+        .summary-bar {
+            display: flex; gap: 0; margin-top: 14px; border: 1px solid #c6e8d4;
+            border-radius: 8px; overflow: hidden;
+        }
+        .summary-item { flex: 1; padding: 8px 12px; border-right: 1px solid #c6e8d4; background: #f0fdf4; }
+        .summary-item:last-child { border-right: none; }
+        .summary-item .s-label { font-size: 7.5px; text-transform: uppercase; letter-spacing: 0.06em; color: #5a7265; font-weight: bold; }
+        .summary-item .s-val { font-size: 13px; font-weight: bold; color: #0f4c2a; margin-top: 2px; }
+
+        /* ── Footer ── */
+        .footer {
+            margin-top: 22px; padding-top: 10px; border-top: 1px solid #c6e8d4;
+            display: flex; align-items: center; justify-content: space-between;
+        }
+        .footer-left { font-size: 8.5px; color: #5a7265; }
+        .footer-right { font-size: 8px; color: #5a7265; text-align: right; }
+        .footer-badge { display: inline-block; background: #0f4c2a; color: #dcfce7; border-radius: 4px; padding: 2px 7px; font-size: 7.5px; font-weight: bold; }
     </style>
 </head>
 <body>
+
+    {{-- ── Header ── --}}
     <div class="header">
-        <h1>Library Loan Report</h1>
-        <div class="date">{{ $period }} Report: {{ $reportDate }}</div>
-        <div class="period-badge">{{ $period }} Summary</div>
+        <div class="header-top">
+            <img src="{{ public_path('storage/images/adaptive-icon.png') }}" class="logo" alt="Library Logo">
+            <div class="lib-info">
+                <div class="lib-name">Misamis Oriental Provincial Library</div>
+                <div class="lib-sub">Cagayan de Oro City, Misamis Oriental</div>
+            </div>
+            <div class="report-meta">
+                <div class="report-label">Report Generated</div>
+                <div class="report-date">{{ now()->format('F d, Y') }} &nbsp;·&nbsp; {{ now()->format('h:i A') }}</div>
+            </div>
+        </div>
+    </div>
+
+    {{-- ── Title strip ── --}}
+    <div class="title-strip">
+        <h1>📖 {{ $period }} Loans Report</h1>
+        <span class="badge">OFFICIAL DOCUMENT</span>
+    </div>
+
+    {{-- ── Filter Pill (Report Period) ── --}}
+    <div class="filters-row">
+        <span class="filter-label">FILTERS:</span>
+        <span class="filter-pill">{{ $reportDate }}</span>
     </div>
 
     @php
         $totalBorrowers = $loans->unique('user_id')->count();
         $totalBooks = $loans->count();
         $totalOverdue = $loans->filter(function($loan) {
-            return $loan->status === 'borrowed' && $loan->due_date < now();
+            return $loan->status === 'borrowed' && $loan->due_date && $loan->due_date->isPast();
         })->count();
     @endphp
 
-    <div class="summary">
-        <h3>Report Summary</h3>
-        <p><strong>📚 Total Books Borrowed:</strong> {{ $totalBooks }}</p>
-        <p><strong>👥 Unique Borrowers:</strong> {{ $totalBorrowers }}</p>
-        <p><strong>⚠️ Overdue Books:</strong> {{ $totalOverdue }}</p>
-        <p><strong>📅 Report Period:</strong> {{ $reportDate }}</p>
-    </div>
-
+    {{-- ── Table ── --}}
     <table>
         <thead>
             <tr>
-                <th>ID</th>
-                <th>Borrower</th>
-                <th>Book Title</th>
-                <th>Borrowed Date</th>
-                <th>Due Date</th>
-                <th>Status</th>
+                <th style="width:8%;">ID</th>
+                <th style="width:22%;">Borrower</th>
+                <th style="width:30%;">Book Title</th>
+                <th style="width:15%;">Borrowed Date</th>
+                <th style="width:15%;">Due Date</th>
+                <th style="width:10%;">Status</th>
             </tr>
         </thead>
         <tbody>
             @forelse($loans as $loan)
             <tr>
                 <td>{{ $loan->id }}</td>
-                <td>{{ $loan->borrower->name ?? 'N/A' }}</td>
-                <td>{{ $loan->book->title ?? 'N/A' }}</td>
-                <td>{{ $loan->borrowed_at->format('Y-m-d') }}</td>
-                <td class="{{ $loan->isOverdue() ? 'overdue' : '' }}">{{ $loan->due_date->format('Y-m-d') }}</td>
+                <td>{{ $loan->borrower->full_name ?? $loan->borrower->name ?? '—' }}</td>
+                <td>{{ $loan->book->title ?? '—' }}</td>
+                <td>{{ $loan->borrowed_at ? $loan->borrowed_at->format('M d, Y') : '—' }}</td>
+                <td class="{{ $loan->due_date && $loan->due_date->isPast() && $loan->status !== 'returned' ? 'overdue-text' : '' }}">
+                    {{ $loan->due_date ? $loan->due_date->format('M d, Y') : '—' }}
+                </td>
                 <td>
-                    @if($loan->status == 'returned')
-                        ✓ Returned
-                    @elseif($loan->isOverdue())
-                        ⚠ Overdue
+                    @if($loan->status == 'returned' || $loan->returned_at)
+                        <span class="returned-text">✓ Returned</span>
+                    @elseif($loan->due_date && $loan->due_date->isPast())
+                        <span class="overdue-text">⚠ Overdue</span>
                     @else
                         Active
                     @endif
@@ -77,14 +168,43 @@
             </tr>
             @empty
             <tr>
-                <td colspan="6" style="text-align: center;">No loans found for this period</td>
+                <td colspan="6" style="text-align: center; padding: 24px; color: #5a7265; font-style: italic;">
+                    No loans found for this period.
+                </td>
             </tr>
             @endforelse
         </tbody>
     </table>
 
-    <div class="footer">
-        <p>Generated on {{ now()->format('F d, Y h:i A') }} | Library Management System</p>
+    {{-- ── Summary bar ── --}}
+    @if($loans->count() > 0)
+    <div class="summary-bar">
+        <div class="summary-item">
+            <div class="s-label">Total Books</div>
+            <div class="s-val">{{ $totalBooks }}</div>
+        </div>
+        <div class="summary-item">
+            <div class="s-label">Unique Borrowers</div>
+            <div class="s-val">{{ $totalBorrowers }}</div>
+        </div>
+        <div class="summary-item">
+            <div class="s-label">Overdue Books</div>
+            <div class="s-val" style="color: #dc2626;">{{ $totalOverdue }}</div>
+        </div>
     </div>
+    @endif
+
+    {{-- ── Footer ── --}}
+    <div class="footer">
+        <div class="footer-left">
+            <span class="footer-badge">CONFIDENTIAL</span>
+            &nbsp; Misamis Oriental Provincial Library — {{ $period }} Loans Report
+        </div>
+        <div class="footer-right">
+            This document is system-generated and requires no signature.<br>
+            {{ now()->format('F d, Y \a\t h:i A') }}
+        </div>
+    </div>
+
 </body>
 </html>

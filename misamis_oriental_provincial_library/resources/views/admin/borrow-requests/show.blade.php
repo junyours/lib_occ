@@ -196,7 +196,10 @@
                         <i class="fas fa-times-circle mr-1"></i> Rejected
                     </span>
                     @if($borrowing->rejection_reason)
-                        <p class="text-sm text-red-600 mt-1"><strong>Reason:</strong> {{ $borrowing->rejection_reason }}</p>
+                        <div class="rj-reason">
+                            <div class="rj-reason-label"><i class="fas fa-comment-alt"></i> Reason for rejection</div>
+                            <p>{{ $borrowing->rejection_reason }}</p>
+                        </div>
                     @endif
                 @else
                     <span class="bg-yellow-100 text-yellow-800 px-3 py-1 rounded-full text-sm font-medium">
@@ -228,38 +231,193 @@
     </div>
 </div>
 
+@php
+    $rejectReasons = [
+        'Incomplete or invalid information',
+        'Borrower is not eligible to borrow',
+        'Voucher could not be verified',
+    ];
+@endphp
+
+<style>
+    .rj-overlay { position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center; padding:20px; background:rgba(15,23,42,.55); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); }
+    .rj-overlay.is-open { display:flex; animation:rjFade .18s ease; }
+    .rj-box { background:#fff; width:100%; max-width:520px; max-height:92vh; overflow-y:auto; border-radius:20px; box-shadow:0 24px 60px rgba(15,23,42,.28); animation:rjPop .2s ease; }
+    @keyframes rjFade { from { opacity:0 } to { opacity:1 } }
+    @keyframes rjPop  { from { opacity:0; transform:translateY(10px) scale(.97) } to { opacity:1; transform:none } }
+
+    .rj-head { display:flex; align-items:flex-start; gap:14px; padding:22px 24px 0; }
+    .rj-icon { flex:none; width:46px; height:46px; border-radius:50%; background:#fee2e2; color:#dc2626; display:grid; place-items:center; font-size:1.15rem; }
+    .rj-title { margin:0; font-size:1.15rem; font-weight:800; color:#111827; line-height:1.3; }
+    .rj-sub { margin:3px 0 0; font-size:.84rem; color:#6b7280; }
+    .rj-x { margin-left:auto; flex:none; width:32px; height:32px; border:none; border-radius:8px; background:#f3f4f6; color:#6b7280; cursor:pointer; transition:background .15s,color .15s; }
+    .rj-x:hover { background:#fee2e2; color:#b91c1c; }
+
+    .rj-body { padding:18px 24px 6px; }
+    .rj-ctx { display:flex; align-items:center; gap:12px; background:#f9fafb; border:1px solid #e5e7eb; border-radius:12px; padding:12px 14px; margin-bottom:18px; }
+    .rj-ctx i { color:#9ca3af; font-size:1.1rem; }
+    .rj-ctx b { display:block; font-size:.9rem; color:#111827; }
+    .rj-ctx span { font-size:.8rem; color:#6b7280; }
+
+    .rj-label { display:block; font-size:.72rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:#6b7280; margin-bottom:8px; }
+    .rj-chips { display:flex; flex-wrap:wrap; gap:7px; margin-bottom:14px; }
+    .rj-chip { border:1px solid #e5e7eb; background:#fff; color:#4b5563; border-radius:99px; padding:6px 13px; font-size:.78rem; font-weight:600; cursor:pointer; transition:background .15s,border-color .15s,color .15s; }
+    .rj-chip:hover { border-color:#fca5a5; background:#fef2f2; color:#b91c1c; }
+    .rj-chip.is-active { background:#fee2e2; border-color:#f87171; color:#b91c1c; }
+
+    .rj-text { width:100%; min-height:110px; resize:vertical; border:1.5px solid #d1d5db; border-radius:12px; padding:12px 14px; font-size:.9rem; font-family:inherit; color:#111827; outline:none; transition:border-color .15s,box-shadow .15s; }
+    .rj-text:focus { border-color:#ef4444; box-shadow:0 0 0 3px rgba(239,68,68,.12); }
+    .rj-meta { display:flex; justify-content:space-between; gap:10px; margin-top:6px; font-size:.76rem; color:#9ca3af; }
+    .rj-error { color:#dc2626; font-weight:600; }
+
+    .rj-note { display:flex; gap:9px; align-items:flex-start; margin-top:14px; background:#fffbeb; border:1px solid #fde68a; color:#92400e; border-radius:10px; padding:10px 12px; font-size:.8rem; }
+
+    .rj-foot { display:flex; justify-content:flex-end; gap:10px; padding:18px 24px 22px; }
+    .rj-btn { border:none; border-radius:10px; padding:10px 20px; font-size:.88rem; font-weight:700; font-family:inherit; cursor:pointer; display:inline-flex; align-items:center; gap:8px; transition:background .15s,opacity .15s,transform .1s; }
+    .rj-btn:active { transform:scale(.98); }
+    .rj-cancel { background:#f3f4f6; color:#374151; }
+    .rj-cancel:hover { background:#e5e7eb; }
+    .rj-danger { background:#dc2626; color:#fff; }
+    .rj-danger:hover { background:#b91c1c; }
+    .rj-danger:disabled { opacity:.45; cursor:not-allowed; }
+
+    /* Used by the optional PART 2 (rejected request details) */
+    .rj-reason { margin-top:10px; background:#fef2f2; border:1px solid #fecaca; border-left:4px solid #dc2626; border-radius:10px; padding:10px 14px; max-width:460px; }
+    .rj-reason-label { font-size:.7rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:#b91c1c; margin-bottom:3px; }
+    .rj-reason p { margin:0; font-size:.88rem; color:#7f1d1d; }
+
+    @media (max-width:520px) {
+        .rj-foot { flex-direction:column-reverse; }
+        .rj-btn { justify-content:center; width:100%; }
+    }
+</style>
+
 <!-- Rejection Modal -->
-<div id="rejectModal" class="fixed inset-0 z-50 hidden overflow-y-auto" aria-labelledby="modal-title" role="dialog">
-    <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-        <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" onclick="closeRejectModal()"></div>
-        <div class="inline-block overflow-hidden text-left align-bottom transition-all transform bg-white rounded-lg shadow-xl sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
-            <div class="px-4 pt-5 pb-4 bg-white sm:p-6 sm:pb-4">
-                <div class="sm:flex sm:items-start">
-                    <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left w-full">
-                        <h3 class="text-lg font-medium leading-6 text-gray-900" id="modal-title">Reject Request</h3>
-                        <p class="text-sm text-gray-500 mt-2">Please provide a reason for rejecting this borrow request.</p>
-                        <form id="rejectForm" action="{{ route('admin.borrow-requests.reject', $borrowing) }}" method="POST" class="mt-4">
-                            @csrf
-                            @method('PUT')
-                            <textarea name="reason" rows="4" class="w-full border border-gray-300 rounded-lg px-4 py-2" placeholder="Enter rejection reason..." required></textarea>
-                            <div class="mt-4 flex justify-end gap-3">
-                                <button type="button" onclick="closeRejectModal()" class="bg-gray-200 text-gray-800 px-4 py-2 rounded-lg hover:bg-gray-300">Cancel</button>
-                                <button type="submit" class="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700">Reject</button>
-                            </div>
-                        </form>
+<div id="rejectModal" class="rj-overlay" role="dialog" aria-modal="true" aria-labelledby="rejectTitle">
+    <div class="rj-box">
+        <form id="rejectForm" action="{{ route('admin.borrow-requests.reject', $borrowing) }}" method="POST" novalidate>
+            @csrf
+            @method('PUT')
+
+            <div class="rj-head">
+                <div class="rj-icon"><i class="fas fa-ban"></i></div>
+                <div>
+                    <h3 class="rj-title" id="rejectTitle">Decline Request</h3>
+                    <p class="rj-sub">Tell the borrower why this request can’t be approved.</p>
+                </div>
+                <button type="button" class="rj-x" onclick="closeRejectModal()" aria-label="Close">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+
+            <div class="rj-body">
+                {{-- Which request is being declined --}}
+                <div class="rj-ctx">
+                    <i class="fas fa-book"></i>
+                    <div>
+                        <b>{{ $borrowing->book->title ?? 'Book' }}</b>
+                        <span>Requested by {{ $borrowing->borrower->full_name ?? $patronFullName ?? 'N/A' }}</span>
                     </div>
                 </div>
+
+                {{-- Quick reasons --}}
+                <span class="rj-label">Quick reasons</span>
+                <div class="rj-chips">
+                    @foreach($rejectReasons as $r)
+                        <button type="button" class="rj-chip" data-reason="{{ $r }}">{{ $r }}</button>
+                    @endforeach
+                </div>
+
+                {{-- Reason --}}
+                <label class="rj-label" for="rejectReason">Reason for rejection</label>
+                <textarea id="rejectReason" name="reason" class="rj-text" maxlength="255"
+                    placeholder="Pick a quick reason above or write your own…" required></textarea>
+                <div class="rj-meta">
+                    <span class="rj-error" id="rejectError"></span>
+                    <span id="rejectCount">0 / 255</span>
+                </div>
+
+                <div class="rj-note">
+                    <i class="fas fa-info-circle" style="margin-top:2px;"></i>
+                    <span>This reason is saved with the request and will show on its details page.</span>
+                </div>
             </div>
-        </div>
+
+            <div class="rj-foot">
+                <button type="button" class="rj-btn rj-cancel" onclick="closeRejectModal()">Cancel</button>
+                <button type="submit" class="rj-btn rj-danger" id="rejectSubmit" disabled>
+                    <i class="fas fa-times-circle"></i> Decline Request
+                </button>
+            </div>
+        </form>
     </div>
 </div>
 
 <script>
-    function openRejectModal() {
-        document.getElementById('rejectModal').classList.remove('hidden');
+(function () {
+    var modal  = document.getElementById('rejectModal');
+    var form   = document.getElementById('rejectForm');
+    var ta     = document.getElementById('rejectReason');
+    var count  = document.getElementById('rejectCount');
+    var submit = document.getElementById('rejectSubmit');
+    var error  = document.getElementById('rejectError');
+    var chips  = modal.querySelectorAll('.rj-chip');
+    var MIN = 5, MAX = 255, sending = false;
+
+    function refresh() {
+        var len = ta.value.trim().length;
+        count.textContent = ta.value.length + ' / ' + MAX;
+        submit.disabled = sending || len < MIN;
+        if (len >= MIN) error.textContent = '';
+        chips.forEach(function (c) {
+            c.classList.toggle('is-active', ta.value.trim() === c.dataset.reason);
+        });
     }
-    function closeRejectModal() {
-        document.getElementById('rejectModal').classList.add('hidden');
-    }
+
+    window.openRejectModal = function () {
+        modal.classList.add('is-open');
+        document.body.style.overflow = 'hidden';
+        setTimeout(function () { ta.focus(); }, 50);
+        refresh();
+    };
+
+    window.closeRejectModal = function () {
+        if (sending) return;
+        modal.classList.remove('is-open');
+        document.body.style.overflow = '';
+    };
+
+    // Quick reasons fill the textarea (click again to clear)
+    chips.forEach(function (chip) {
+        chip.addEventListener('click', function () {
+            ta.value = (ta.value.trim() === chip.dataset.reason) ? '' : chip.dataset.reason;
+            refresh();
+            ta.focus();
+        });
+    });
+
+    ta.addEventListener('input', refresh);
+
+    // Click on the dark backdrop or press Esc to close
+    modal.addEventListener('click', function (e) { if (e.target === modal) closeRejectModal(); });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && modal.classList.contains('is-open')) closeRejectModal();
+    });
+
+    // Validate + prevent double submit
+    form.addEventListener('submit', function (e) {
+        if (ta.value.trim().length < MIN) {
+            e.preventDefault();
+            error.textContent = 'Please enter at least ' + MIN + ' characters.';
+            ta.focus();
+            return;
+        }
+        sending = true;
+        setTimeout(function () {
+            submit.disabled = true;
+            submit.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Declining…';
+        }, 0);
+    });
+})();
 </script>
 @endsection

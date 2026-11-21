@@ -19,12 +19,40 @@ use Illuminate\Support\Facades\Log;
 class LoanController extends Controller
 {
     // ================= INDEX (grouped by borrower) =================
-    public function index(Request $request)
-    {
-        $query = Borrower::whereHas('borrowings', function ($q) {
-            $q->whereNull('returned_at');
-        })->with('user');
+public function index(Request $request)
+{
+        $query = Borrower::with('user');
 
+        // 1. Base logic / Date Filter
+        if ($request->filled('borrowed_date')) {
+            $date = $request->borrowed_date;
+            
+            // ✅ Kuhaon ang mga borrower nga naay active (wala pa nauli) niadtong petsaha
+            // APAN dili apilon ang mga rejected
+            $query->whereHas('borrowings', function ($q) use ($date) {
+                $q->whereDate('created_at', $date)
+                  ->whereNull('returned_at')
+                  ->where('status', '!=', Borrowing::STATUS_REJECTED); 
+            });
+            
+            $query->withMax(['borrowings' => function ($q) use ($date) {
+                $q->whereDate('created_at', $date)
+                  ->whereNull('returned_at')
+                  ->where('status', '!=', Borrowing::STATUS_REJECTED);
+            }], 'created_at');
+            
+        } else {
+            // Kung wala'y filter, ipakita kadtong naay active loans karon
+            // APAN dili apilon ang mga rejected
+            $query->whereHas('borrowings', function ($q) {
+                $q->whereNull('returned_at')
+                  ->where('status', '!=', Borrowing::STATUS_REJECTED);
+            });
+            
+            $query->withMax('borrowings', 'created_at');
+        }
+
+        // 2. Search
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
@@ -35,11 +63,14 @@ class LoanController extends Controller
             });
         }
 
+        // 3. Status
         if ($request->filled('status')) {
             $status = $request->status;
             if ($status === 'overdue') {
                 $query->whereHas('borrowings', function ($q) {
-                    $q->whereNull('returned_at')->where('due_date', '<', now());
+                    $q->whereNull('returned_at')
+                      ->where('status', '!=', Borrowing::STATUS_REJECTED) // ✅ DILI APILON ANG REJECTED
+                      ->where('due_date', '<', now());
                 });
             } elseif ($status === 'returned') {
                 $query->whereHas('borrowings', function ($q) {
@@ -48,44 +79,69 @@ class LoanController extends Controller
             }
         }
 
+        // 4. Fetch and Sort
         $borrowers = $query
             ->with([
-                'borrowings' => function ($q) {
+                'borrowings' => function ($q) use ($request) {
+                    if ($request->filled('borrowed_date')) {
+                        $q->whereDate('created_at', $request->borrowed_date)
+                          ->whereNull('returned_at')
+                          ->where('status', '!=', Borrowing::STATUS_REJECTED);
+                    }
                     $q->orderBy('borrowed_at', 'desc')->with(['book', 'copy', 'processedBy', 'returnedBy']);
                 }
             ])
-            ->orderBy('created_at', 'desc')
+            ->orderByDesc('borrowings_max_created_at') 
             ->paginate(15);
 
+        // 5. Count (Para sigurado nga sakto ang numero sa "Currently Borrowed")
         foreach ($borrowers as $borrower) {
-            $borrower->currently_borrowed = $borrower->borrowings()
-                ->whereNull('returned_at')
-                ->count();
+            if ($request->filled('borrowed_date')) {
+                $borrower->currently_borrowed = $borrower->borrowings()
+                    ->whereDate('created_at', $request->borrowed_date)
+                    ->whereNull('returned_at')
+                    ->where('status', '!=', Borrowing::STATUS_REJECTED) // ✅ DILI APILON
+                    ->count();
+            } else {
+                $borrower->currently_borrowed = $borrower->borrowings()
+                    ->whereNull('returned_at')
+                    ->where('status', '!=', Borrowing::STATUS_REJECTED) // ✅ DILI APILON
+                    ->count();
+            }
         }
 
+        // 6. Stats (Top Cards)
         $stats = [
             'total'    => Borrowing::count(),
-            'active'   => Borrowing::whereNull('returned_at')->count(),
-            'overdue'  => Borrowing::whereNull('returned_at')
-                                ->where('due_date', '<', now())
-                                ->count(),
+            // ✅ Dili apilon ang rejected sa active count
+            'active'   => Borrowing::whereNull('returned_at')->where('status', '!=', Borrowing::STATUS_REJECTED)->count(),
+            'overdue'  => Borrowing::whereNull('returned_at')->where('status', '!=', Borrowing::STATUS_REJECTED)->where('due_date', '<', now())->count(),
             'returned' => Borrowing::whereNotNull('returned_at')->count(),
         ];
 
-        return view('admin.loans.index', compact('borrowers', 'stats'));
-    }
-
+    return view('admin.loans.index', compact('borrowers', 'stats'));
+}
     // ================= DETAILED LOANS FOR A SINGLE BORROWER (only currently borrowed) =================
+// ================= DETAILED LOANS FOR A SINGLE BORROWER =================
     public function borrowerLoans(Borrower $borrower)
     {
         $loans = Borrowing::where('borrower_id', $borrower->id)
-            ->whereNull('returned_at')
+            // ✅ KINI ANG MAG-TANGGAL SA REJECTED
+            ->where('status', '!=', Borrowing::STATUS_REJECTED)
+            
+            ->where(function ($query) {
+                // Show active borrowed transactions (wala pa na-return)
+                $query->whereNull('returned_at')
+                    // Also show pending requests
+                    ->orWhere('status', Borrowing::STATUS_PENDING);
+            })
             ->with(['book', 'copy', 'processedBy', 'returnedBy'])
-            ->orderBy('borrowed_at', 'desc')
+            ->orderBy('created_at', 'desc')
             ->get();
 
         return view('admin.loans.borrower_loans', compact('borrower', 'loans'));
     }
+
 
     // ================= CREATE FORM (Manual Entry) =================
     public function create()
@@ -142,7 +198,7 @@ class LoanController extends Controller
                 'barangay'             => $validated['barangay'],
                 'street'               => $validated['street'],
                 'postal_code'          => $validated['postal_code'],
-                'verification_status'  => 'verified',
+                'verification_status'  => 'pending',
                 'is_active'            => true,
             ]);
         } else {
@@ -183,9 +239,12 @@ class LoanController extends Controller
             'book_id'      => $copy->book_id,
             'copy_id'      => $copy->id,
             'borrowed_by'  => auth()->id(),
+            'created_by'   => auth()->id(),
             'borrowed_at'  => $borrowedAt,
             'due_date'     => $dueDate,
             'type'         => $validated['type'],
+            'status'       => Borrowing::STATUS_BORROWED,
+            'is_manual'    => true, // ✅ MAG-TAG AS MANUAL
             'notes'        => $validated['notes'] ?? null,
         ]);
 
@@ -291,6 +350,7 @@ class LoanController extends Controller
                     'status'         => Borrowing::STATUS_PENDING,
                     'due_date'       => $validated['due_date'],
                     'created_by'     => $staff->id,
+                    'is_manual'      => true, // ✅ KINI ANG KULANG KAGANINA
                     'requested_data' => [
                         // Base Borrower Info
                         'first_name'        => $validated['first_name'],
@@ -464,8 +524,18 @@ class LoanController extends Controller
     // ================= SHOW SINGLE LOAN DETAILS =================
     public function show(Borrowing $loan)
     {
-        $loan->load(['borrower', 'book', 'processedBy', 'copy']);
-        return view('admin.loans.show', compact('loan'));
+        // ✅ Load all relationships needed for the detail page
+        $loan->load(['borrower', 'book', 'copy', 'processedBy', 'createdBy', 'returnedBy']);
+        
+        // ✅ Compute stats para sa borrower (para sa summary card)
+        $borrowerStats = [
+            'total'       => Borrowing::where('borrower_id', $loan->borrower_id)->count(),
+            'active'      => Borrowing::where('borrower_id', $loan->borrower_id)->whereNull('returned_at')->count(),
+            'returned'    => Borrowing::where('borrower_id', $loan->borrower_id)->whereNotNull('returned_at')->count(),
+            'overdue'     => Borrowing::where('borrower_id', $loan->borrower_id)->whereNull('returned_at')->where('due_date', '<', now())->count(),
+        ];
+
+        return view('admin.loans.show', compact('loan', 'borrowerStats'));
     }
 
     // ================= EDIT LOAN =================
@@ -542,31 +612,31 @@ class LoanController extends Controller
     // ================= MANUAL BORROWINGS (staff-created) =================
     public function manualBorrowings(Request $request)
     {
-        $query = Borrowing::with([
-                'borrower',
-                'book',
-                'copy',
-                'createdBy',      // ✅ para sa "Processed By" column
-                'processedBy',
-                'returnedBy'
-            ])
-            ->whereNotNull('created_by')   // ✅ ONLY staff-created manual requests
+        $query = Borrowing::with(['borrower', 'book', 'copy', 'processedBy', 'returnedBy', 'createdBy'])
+            // ✅ KINI RA ANG BASEHAN: Katong mga transaction nga gi-tag as manual (Walk-In)
+            ->where('is_manual', true)
+            // ✅ Siguroha nga naay aktwal nga Borrower ug Book (dili null)
+            ->whereHas('borrower')
+            ->whereHas('book')
             ->orderBy('created_at', 'desc');
 
-        // Optional search
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->whereHas('borrower', function ($b) use ($search) {
                     $b->where('first_name', 'like', "%{$search}%")
-                    ->orWhere('last_name', 'like', "%{$search}%");
+                      ->orWhere('last_name', 'like', "%{$search}%");
                 })->orWhereHas('book', function ($b) use ($search) {
                     $b->where('title', 'like', "%{$search}%");
                 });
             });
         }
 
-        $loans = $query->paginate(20);
+        if ($request->filled('type')) {
+            $query->where('type', $request->type);
+        }
+
+        $loans = $query->paginate(15);
 
         return view('admin.loans.manual', compact('loans'));
     }

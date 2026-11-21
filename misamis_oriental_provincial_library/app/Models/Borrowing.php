@@ -26,6 +26,7 @@ class Borrowing extends Model
         'borrower_id',
         'book_id',
         'copy_id',
+        'type',
         'borrowed_by',
         'borrowed_at',
         'due_date',
@@ -39,6 +40,7 @@ class Borrowing extends Model
         'returned_by',
         'fine_amount',      // ✅ Kinahanglan
         'fine_paid_at',     // ✅ Kinahanglan
+        'is_manual', // ✅ IDUGANG KINI
     ];
 
     protected $casts = [

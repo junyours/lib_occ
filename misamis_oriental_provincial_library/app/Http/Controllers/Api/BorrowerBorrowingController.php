@@ -299,6 +299,34 @@ class BorrowerBorrowingController extends Controller
             return response()->json(['message' => 'An error occurred. Please try again.'], 500);
         }
     }
+    public function markAsLocated(Request $request, $id)
+    {
+        $borrowing = Borrowing::where('id', $id)
+            ->where('borrower_id', $this->getBorrowerId())
+            ->firstOrFail();
+
+        if ($borrowing->status !== Borrowing::STATUS_APPROVED) {
+            return response()->json(['message' => 'Invalid status for this action.'], 400);
+        }
+
+        $borrowing->update(['status' => Borrowing::STATUS_PENDING]);
+
+        // Notify staff
+        $staffUsers = User::where('role', 'staff')->get();
+        foreach ($staffUsers as $staff) {
+            AdminNotification::create([
+                'admin_id'         => $staff->id,
+                'notifiable_type'  => Borrowing::class,
+                'notifiable_id'    => $borrowing->id,
+                'type'             => 'borrow_in_located',
+                'title'            => 'Borrow-In Ready for Scan',
+                'message'          => "Borrower {$borrowing->borrower->full_name} has located '{$borrowing->book->title}'. Please scan the barcode.",
+                'data'             => ['borrowing_id' => $borrowing->id],
+            ]);
+        }
+
+        return response()->json(['message' => 'Book location confirmed. Awaiting staff scan.']);
+    }
 
     // ==================== OTHER METHODS ====================
 

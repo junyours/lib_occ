@@ -1,215 +1,282 @@
 @extends('layouts.admin')
 
 @section('content')
-<style>
-    /* Scoped to this page; reuses the same tokens (--green-deep, --border,
-       --muted, --charcoal, --green-pale, --green-light, --green-mid) the
-       rest of the admin panel already defines, so this page matches
-       instead of looking like a different app. */
-    .detail-card {
-        background: #fff;
-        border-radius: 18px;
-        border: 1px solid var(--border);
-        box-shadow: 0 1px 6px rgba(15,76,42,0.05);
-        padding: 22px 24px;
-        margin-bottom: 18px;
-    }
-    .detail-card h3 {
-        font-size: 0.95rem;
-        font-weight: 700;
-        color: var(--green-deep);
-        border-bottom: 1px solid var(--border);
-        padding-bottom: 10px;
-        margin-bottom: 16px;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-    }
-    .info-grid {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 16px 24px;
-    }
-    @media (max-width: 640px) {
-        .info-grid { grid-template-columns: 1fr; }
-    }
-    .info-field label {
-        display: block;
-        font-size: 0.68rem;
-        font-weight: 800;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: var(--muted);
-        margin-bottom: 4px;
-    }
-    .info-field .val {
-        font-size: 0.9rem;
-        color: var(--charcoal);
-        font-weight: 500;
-    }
-    .back-link {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        font-size: 0.85rem;
-        font-weight: 600;
-        color: var(--muted);
-        text-decoration: none;
-        transition: color .15s;
-    }
-    .back-link:hover { color: var(--green-deep); }
-
-    .pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        border-radius: 99px;
-        padding: 3px 10px;
-        font-size: 0.74rem;
-        font-weight: 700;
-        white-space: nowrap;
-        border: 1px solid transparent;
-    }
-    .pill::before {
-        content: '';
-        width: 5px; height: 5px;
-        border-radius: 50%;
-        display: inline-block;
-        flex-shrink: 0;
-    }
-    .pill-returned { background: #dcfce7; color: #1a7a42; border-color: #bbf7d0; }
-    .pill-returned::before { background: #1a7a42; }
-    .pill-overdue  { background: #fee2e2; color: #ef4444; border-color: #fecaca; }
-    .pill-overdue::before  { background: #ef4444; }
-    .pill-active   { background: #fef3c7; color: #92400e; border-color: #fde68a; }
-    .pill-active::before   { background: #f59e0b; }
-    .pill-in       { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
-    .pill-in::before       { background: #3b82f6; }
-    .pill-out      { background: #f5f3ff; color: #5b21b6; border-color: #ddd6fe; }
-    .pill-out::before      { background: #8b5cf6; }
-
-    .btn-primary {
-        background: var(--green-mid);
-        color: #fff;
-        border: none;
-        border-radius: 10px;
-        padding: 10px 22px;
-        font-size: 0.85rem;
-        font-weight: 600;
-        cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        transition: background .15s, box-shadow .15s;
-    }
-    .btn-primary:hover {
-        background: var(--green-deep);
-        box-shadow: 0 4px 12px rgba(15,76,42,0.18);
-    }
-</style>
-
 <div class="px-6 py-6">
-    <div class="flex items-center gap-4 mb-6">
-        <a href="{{ route('admin.loans.index') }}" class="back-link">
-            <i class="fas fa-arrow-left"></i> Back
+    <!-- Back button & title -->
+    <div class="flex items-center justify-between mb-6">
+        <a href="{{ url()->previous() }}" class="text-gray-600 hover:text-gray-900">
+            ← Back to Manual Borrowings
         </a>
-        <h2 style="font-family:'DM Serif Display',serif;font-size:1.5rem;color:var(--green-deep);margin:0;">
-            Loan Details
-        </h2>
+        <h2 class="text-xl font-bold text-gray-800">Loan Details</h2>
+        <div></div>
     </div>
 
-    <div class="detail-card">
-        <h3><i class="fas fa-book" style="color:var(--green-mid);font-size:.85rem;"></i> Book Information</h3>
-        <div class="info-grid">
-            <div class="info-field">
-                <label>Title</label>
-                <div class="val">{{ $loan->book->title ?? 'N/A' }}</div>
-            </div>
-            <div class="info-field">
-                <label>Author</label>
-                <div class="val">{{ $loan->book->author ?? 'N/A' }}</div>
-            </div>
-            <div class="info-field">
-                <label>Copy Barcode</label>
-                <div class="val">
-                    <span style="font-family:monospace;font-size:0.82rem;background:var(--green-pale);border:1px solid var(--border);border-radius:6px;padding:2px 8px;">
-                        {{ $loan->copy->barcode ?? '—' }}
-                    </span>
+    <!-- Header Card (Profile Summary) -->
+    <div class="bg-white rounded-2xl shadow-sm p-6 mb-6">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div class="flex items-start gap-6">
+                {{-- Profile image / Avatar --}}
+                @if($loan->borrower && $loan->borrower->profile_image_url)
+                    <img src="{{ asset('storage/' . $loan->borrower->profile_image_url) }}" class="w-32 h-32 rounded-full object-cover border-2 border-gray-200">
+                @else
+                    <div class="w-32 h-32 bg-gray-100 rounded-full flex items-center justify-center text-gray-400">
+                        <i class="fas fa-user text-5xl"></i>
+                    </div>
+                @endif
+
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-800">
+                        {{ $loan->borrower->last_name ?? '—' }},
+                        {{ $loan->borrower->first_name ?? '—' }}
+                        {{ $loan->borrower->middle_name ?? '' }}
+                    </h1>
+                    <div class="mt-2">
+                        @php
+                            if ($loan->type === 'borrowed_in') {
+                                $badgeLabel = 'Borrow-In (In-Library)';
+                                $badgeClass = 'bg-blue-100 text-blue-700';
+                            } else {
+                                $badgeLabel = 'Borrow-Out (Take Home)';
+                                $badgeClass = 'bg-purple-100 text-purple-700';
+                            }
+                        @endphp
+                        <span class="{{ $badgeClass }} text-xs px-3 py-1 rounded-full font-medium">
+                            ● {{ $badgeLabel }}
+                        </span>
+                    </div>
+                    <div class="text-gray-500 text-sm mt-2 space-y-1">
+                        <div><i class="fas fa-envelope mr-2"></i>{{ $loan->borrower->email ?? ($loan->borrower->user->email ?? '—') }}</div>
+                        <div><i class="fas fa-phone mr-2"></i>{{ $loan->borrower->phone ?? '—' }}</div>
+                        <div><i class="fas fa-book mr-2"></i>Loan ID: #{{ $loan->id }}</div>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="detail-card">
-        <h3><i class="fas fa-file-invoice" style="color:var(--green-mid);font-size:.85rem;"></i> Transaction Information</h3>
-        <div class="info-grid">
-            <div class="info-field">
-                <label>Borrowed Date</label>
-                <div class="val">{{ $loan->borrowed_at ? $loan->borrowed_at->format('F d, Y H:i') : '—' }}</div>
-            </div>
-            <div class="info-field">
-                <label>Due Date</label>
-                <div class="val">
-                    @if($loan->due_date)
-                        {{ $loan->due_date->format('F d, Y H:i') }}
-                    @elseif(($loan->type ?? '') === 'borrowed_in')
-                        <span style="color:var(--muted);">— (library use, no due date)</span>
-                    @else
-                        <span style="color:var(--muted);">—</span>
-                    @endif
-                </div>
-            </div>
-            <div class="info-field">
-                <label>Returned Date</label>
-                <div class="val">{{ $loan->returned_at ? $loan->returned_at->format('F d, Y H:i') : '—' }}</div>
-            </div>
-            <div class="info-field">
-                <label>Transaction Type</label>
-                <div class="val">
-                    @if(($loan->type ?? '') === 'borrowed_in')
-                        <span class="pill pill-in">In‑Library</span>
-                    @elseif(($loan->type ?? '') === 'borrowed_out')
-                        <span class="pill pill-out">Take Home</span>
-                    @else
-                        <span style="color:var(--muted);">—</span>
-                    @endif
-                </div>
-            </div>
-            <div class="info-field">
-                <label>Status</label>
-                <div class="val">
-                    @php
-                        $status = 'active';
-                        if ($loan->returned_at) {
-                            $status = 'returned';
-                        } elseif (($loan->type ?? '') === 'borrowed_in') {
-                            $status = 'active';
-                        } elseif ($loan->due_date && $loan->due_date->isPast()) {
-                            $status = 'overdue';
-                        }
-                    @endphp
-                    @if($status === 'returned')
-                        <span class="pill pill-returned">Returned</span>
-                    @elseif($status === 'overdue')
-                        <span class="pill pill-overdue">Overdue</span>
-                    @else
-                        <span class="pill pill-active">Active</span>
-                    @endif
-                </div>
+    <!-- Two-column layout with Alpine toggling -->
+    <div class="flex flex-col md:flex-row gap-6" x-data="{ activeSection: 'details' }">
+
+        <!-- Left Sidebar Menu -->
+        <div class="md:w-48 flex-shrink-0">
+            <div class="bg-white rounded-2xl shadow-sm p-4 sticky top-6">
+                <h3 class="font-semibold text-gray-400 text-xs uppercase tracking-wider mb-3">MENU</h3>
+                <nav class="space-y-1">
+                    <a href="#" @click.prevent="activeSection = 'details'"
+                        class="flex items-center gap-3 px-3 py-2 rounded-lg transition text-sm"
+                        :class="activeSection === 'details' ? 'bg-blue-50 text-blue-700 font-medium' : 'text-gray-600 hover:bg-gray-100'">
+                        <i class="fas fa-file-invoice w-4"></i>
+                        <span>Loan Details</span>
+                    </a>
+                    <a href="#" @click.prevent="activeSection = 'history'"
+                        class="flex items-center gap-3 px-3 py-2 rounded-lg transition text-sm"
+                        :class="activeSection === 'history' ? 'bg-blue-50 text-blue-700 font-medium' : 'text-gray-600 hover:bg-gray-100'">
+                        <i class="fas fa-history w-4"></i>
+                        <span>Borrowing History</span>
+                    </a>
+                </nav>
             </div>
         </div>
-    </div>
 
-    @if(!$loan->returned_at && ($loan->type ?? '') !== 'borrowed_in')
-    <div class="mt-2 flex justify-end">
-        <form action="{{ route('admin.loans.return', $loan) }}" method="POST">
-            @csrf
-            @method('PUT')
-            <button type="submit" class="btn-primary">
-                <i class="fas fa-check"></i> Mark as Returned
-            </button>
-        </form>
+        <!-- Right Content Area -->
+        <div class="flex-1">
+
+            <!-- Loan Details Section -->
+            <div x-show="activeSection === 'details'" x-cloak>
+                <h2 class="text-lg font-medium text-gray-800 mb-4">Loan Information</h2>
+
+                <!-- Row 1: Book Info + Transaction Info -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+
+                    <!-- Book Information -->
+                    <div class="bg-white rounded-2xl shadow-sm p-6">
+                        <h3 class="text-sm font-medium text-blue-600 flex items-center gap-2 border-b pb-3 mb-4">
+                            <i class="fas fa-book"></i> Book Information
+                        </h3>
+                        <div class="space-y-3 text-sm">
+                            <div>
+                                <p class="text-gray-400 text-xs">Title</p>
+                                <p class="text-gray-800 font-semibold">{{ $loan->book->title ?? '—' }}</p>
+                            </div>
+                            <div>
+                                <p class="text-gray-400 text-xs">Author</p>
+                                <p class="text-gray-800">{{ $loan->book->author ?? '—' }}</p>
+                            </div>
+                            <div>
+                                <p class="text-gray-400 text-xs">Category</p>
+                                <p class="text-gray-800">{{ $loan->book->category->name ?? '—' }}</p>
+                            </div>
+                            <div>
+                                <p class="text-gray-400 text-xs">Copy Barcode</p>
+                                <p class="text-gray-800 font-mono bg-gray-50 px-2 py-1 rounded inline-block">{{ $loan->copy->barcode ?? '—' }}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Transaction Information -->
+                    <div class="bg-white rounded-2xl shadow-sm p-6">
+                        <h3 class="text-sm font-medium text-blue-600 flex items-center gap-2 border-b pb-3 mb-4">
+                            <i class="fas fa-file-invoice"></i> Transaction Information
+                        </h3>
+                        <div class="space-y-3 text-sm">
+                            <div>
+                                <p class="text-gray-400 text-xs">Borrowed At</p>
+                                <p class="text-gray-800">{{ $loan->borrowed_at ? $loan->borrowed_at->format('F j, Y h:i A') : '—' }}</p>
+                            </div>
+                            <div>
+                                <p class="text-gray-400 text-xs">Due Date</p>
+                                <p class="text-gray-800">{{ $loan->due_date ? $loan->due_date->format('F j, Y h:i A') : '—' }}</p>
+                            </div>
+                            <div>
+                                <p class="text-gray-400 text-xs">Returned At</p>
+                                <p class="text-gray-800">{{ $loan->returned_at ? $loan->returned_at->format('F j, Y h:i A') : '—' }}</p>
+                            </div>
+                            <div>
+                                <p class="text-gray-400 text-xs">Status</p>
+                                @php
+                                    $status = 'active';
+                                    if ($loan->returned_at) $status = 'returned';
+                                    elseif ($loan->due_date && $loan->due_date->isPast()) $status = 'overdue';
+                                @endphp
+                                @if($status === 'returned')
+                                    <span class="bg-green-100 text-green-700 px-2 py-1 rounded-full text-xs font-medium">Returned</span>
+                                @elseif($status === 'overdue')
+                                    <span class="bg-red-100 text-red-700 px-2 py-1 rounded-full text-xs font-medium">Overdue</span>
+                                @else
+                                    <span class="bg-yellow-100 text-yellow-700 px-2 py-1 rounded-full text-xs font-medium">Active</span>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Row 2: Staff Info + Borrower Stats -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+                    <!-- Staff Information -->
+                    <div class="bg-white rounded-2xl shadow-sm p-6">
+                        <h3 class="text-sm font-medium text-blue-600 flex items-center gap-2 border-b pb-3 mb-4">
+                            <i class="fas fa-user-tie"></i> Staff Information
+                        </h3>
+                        <div class="space-y-3 text-sm">
+                            <div>
+                                <p class="text-gray-400 text-xs">Processed By</p>
+                                <p class="text-gray-800">{{ $loan->processedBy->name ?? $loan->createdBy->name ?? '—' }}</p>
+                            </div>
+                            <div>
+                                <p class="text-gray-400 text-xs">Created By</p>
+                                <p class="text-gray-800">{{ $loan->createdBy->name ?? '—' }}</p>
+                            </div>
+                            <div>
+                                <p class="text-gray-400 text-xs">Returned By</p>
+                                <p class="text-gray-800">{{ $loan->returnedBy->name ?? '—' }}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Borrower Stats -->
+                    <div class="bg-white rounded-2xl shadow-sm p-6">
+                        <h3 class="text-sm font-medium text-blue-600 flex items-center gap-2 border-b pb-3 mb-4">
+                            <i class="fas fa-book-reader"></i> Borrower Stats
+                        </h3>
+                        <div class="space-y-3 text-sm">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-gray-400 text-xs">Total Borrowings</p>
+                                    <p class="text-gray-800 font-bold text-lg">{{ $borrowerStats['total'] }}</p>
+                                </div>
+                                <div class="w-9 h-9 bg-blue-100 rounded-lg flex items-center justify-center">
+                                    <i class="fas fa-book text-blue-600 text-sm"></i>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-gray-400 text-xs">Currently Borrowed</p>
+                                    <p class="text-gray-800 font-semibold">{{ $borrowerStats['active'] }}</p>
+                                </div>
+                                <div class="w-9 h-9 bg-green-100 rounded-lg flex items-center justify-center">
+                                    <i class="fas fa-book-open text-green-600 text-sm"></i>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-gray-400 text-xs">Returned Books</p>
+                                    <p class="text-gray-800 font-semibold">{{ $borrowerStats['returned'] }}</p>
+                                </div>
+                                <div class="w-9 h-9 bg-emerald-100 rounded-lg flex items-center justify-center">
+                                    <i class="fas fa-check-circle text-emerald-600 text-sm"></i>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-gray-400 text-xs">Overdue Books</p>
+                                    <p class="text-gray-800 font-semibold {{ $borrowerStats['overdue'] > 0 ? 'text-red-600' : '' }}">
+                                        {{ $borrowerStats['overdue'] }}
+                                    </p>
+                                </div>
+                                <div class="w-9 h-9 bg-red-100 rounded-lg flex items-center justify-center">
+                                    <i class="fas fa-exclamation-circle text-red-600 text-sm"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Borrowing History Section -->
+            <div x-show="activeSection === 'history'" x-cloak>
+                <div class="bg-white rounded-2xl shadow-sm p-6">
+                    <h3 class="text-lg font-medium text-gray-800 border-b pb-3 mb-4">Borrowing History (All Transactions)</h3>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Book Title</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Copy Barcode</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Type</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Borrowed Date</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Due Date</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Returned Date</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100">
+                                @forelse($loan->borrower->borrowings()->latest()->get() as $history)
+                                <tr>
+                                    <td class="px-4 py-3 text-sm text-gray-800">{{ $history->book->title ?? '—' }}</td>
+                                    <td class="px-4 py-3 text-sm text-gray-600">{{ $history->copy->barcode ?? '—' }}</td>
+                                    <td class="px-4 py-3 text-sm">
+                                        @if(($history->type ?? '') === 'borrowed_in')
+                                            <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">In‑Library</span>
+                                        @else
+                                            <span class="bg-purple-100 text-purple-800 px-2 py-1 rounded-full text-xs">Take Home</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-4 py-3 text-sm text-gray-600">{{ optional($history->borrowed_at)->format('M d, Y') ?? '—' }}</td>
+                                    <td class="px-4 py-3 text-sm text-gray-600">{{ optional($history->due_date)->format('M d, Y') ?? '—' }}</td>
+                                    <td class="px-4 py-3 text-sm text-gray-600">{{ optional($history->returned_at)->format('M d, Y') ?? '—' }}</td>
+                                    <td class="px-4 py-3 text-sm">
+                                        @if($history->returned_at)
+                                            <span class="bg-green-100 text-green-700 px-2 py-1 rounded-full text-xs font-medium">Returned</span>
+                                        @elseif($history->due_date && $history->due_date->isPast())
+                                            <span class="bg-red-100 text-red-700 px-2 py-1 rounded-full text-xs font-medium">Overdue</span>
+                                        @else
+                                            <span class="bg-yellow-100 text-yellow-700 px-2 py-1 rounded-full text-xs font-medium">Active</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                                @empty
+                                <tr>
+                                    <td colspan="7" class="px-4 py-6 text-center text-gray-400 text-sm">No borrowing history found.</td>
+                                </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </div>
     </div>
-    @endif
 </div>
 @endsection

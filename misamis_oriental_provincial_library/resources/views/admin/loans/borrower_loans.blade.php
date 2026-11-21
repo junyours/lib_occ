@@ -61,19 +61,46 @@
     .badge-green  { background: var(--green-light); color: var(--green-deep); border: 1px solid var(--border); }
     .badge-red    { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
     .badge-amber  { background: #fef9c3; color: #854d0e; border: 1px solid #fde68a; }
+
+    /* ✅ BAG-O NGA BUTTON PARA SA BORROWER PROFILE */
+    .btn-outline {
+        background: #fff;
+        color: var(--green-deep);
+        border: 1.5px solid var(--border);
+        border-radius: 10px;
+        padding: 8px 16px;
+        font-size: 0.84rem;
+        font-weight: 600;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        transition: background .15s, border-color .15s;
+    }
+    .btn-outline:hover {
+        background: var(--green-pale);
+        border-color: var(--green-mid);
+    }
 </style>
 
 <!-- Page Header -->
-<div class="flex items-center gap-3 mb-6">
-    <a href="{{ route('admin.loans.index') }}" class="back-link">
-        <i class="fas fa-arrow-left"></i>
-    </a>
-    <div>
-        <h1 style="font-family:'DM Serif Display',serif;font-size:1.5rem;color:var(--green-deep);margin:0;line-height:1.2;">
-            Transactions History of {{ $borrower->full_name }}
-        </h1>
-        <p style="color:var(--muted);font-size:0.82rem;margin-top:3px;">All borrowing records for this borrower.</p>
+<div class="flex items-center justify-between mb-6">
+    <div class="flex items-center gap-3">
+        <a href="{{ route('admin.loans.index') }}" class="back-link">
+            <i class="fas fa-arrow-left"></i>
+        </a>
+        <div>
+            <h1 style="font-family:'DM Serif Display',serif;font-size:1.5rem;color:var(--green-deep);margin:0;line-height:1.2;">
+                Transactions History of {{ $borrower->full_name }}
+            </h1>
+            <p style="color:var(--muted);font-size:0.82rem;margin-top:3px;">All borrowing records for this borrower.</p>
+        </div>
     </div>
+
+    <!-- ✅ BUTTON DERITSO SA BORROWER PROFILE -->
+    <a href="{{ route('admin.borrowers.show', $borrower->id) }}" class="btn-outline">
+        <i class="fas fa-user-circle"></i> View Borrower Profile
+    </a>
 </div>
 
 <!-- Loans Table -->
@@ -87,7 +114,7 @@
                 <th>Due Date / Time</th>
                 <th>Returned Date</th>
                 <th>Transaction Type</th>
-                <th>Confirmed By</th>   {{-- ✅ NEW COLUMN --}}
+                <th>Confirmed By</th>
                 <th>Status</th>
             </tr>
         </thead>
@@ -116,12 +143,30 @@
                 </td>
                 <td>{{ $loan->processedBy->name ?? '—' }}</td>
                 <td>
-                    @if($loan->status == 'returned')
-                        <span class="badge badge-green"><i class="fas fa-circle" style="font-size:.4rem;"></i> Returned</span>
-                    @elseif($loan->due_date && $loan->due_date->isPast())
-                        <span class="badge badge-red"><i class="fas fa-circle" style="font-size:.4rem;"></i> Overdue</span>
+                    {{-- ✅ Gikuha na ang 'rejected' condition dinhi --}}
+                    @if($loan->status === 'pending')
+                        <span class="badge badge-amber">
+                            <i class="fas fa-circle" style="font-size: .4rem;"></i>
+                            Pending
+                        </span>
+
+                    @elseif($loan->returned_at || $loan->status === 'returned')
+                        <span class="badge badge-green">
+                            <i class="fas fa-circle" style="font-size: .4rem;"></i>
+                            Returned
+                        </span>
+
+                    @elseif($loan->due_date && \Carbon\Carbon::parse($loan->due_date)->isPast())
+                        <span class="badge badge-red">
+                            <i class="fas fa-circle" style="font-size: .4rem;"></i>
+                            Overdue
+                        </span>
+
                     @else
-                        <span class="badge badge-amber"><i class="fas fa-circle" style="font-size:.4rem;"></i> Borrowed</span>
+                        <span class="badge badge-amber">
+                            <i class="fas fa-circle" style="font-size: .4rem;"></i>
+                            Borrowed
+                        </span>
                     @endif
                 </td>
             </tr>

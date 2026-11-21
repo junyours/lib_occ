@@ -161,14 +161,13 @@
     }
 </style>
 
-<!-- Page Header -->
-<div class="flex items-center justify-between mb-6">
-    <div>
-        <h1 style="font-family:'DM Serif Display',serif;font-size:1.6rem;color:var(--green-deep);margin:0;">Transactions</h1>
-        <p style="color:var(--muted);font-size:0.85rem;margin-top:3px;">Track borrowings, due dates, and returns.</p>
+    <!-- Page Header -->
+    <div class="flex items-center justify-between mb-6">
+        <div>
+            <h1 style="font-family:'DM Serif Display',serif;font-size:1.6rem;color:var(--green-deep);margin:0;">Transactions</h1>
+            <p style="color:var(--muted);font-size:0.85rem;margin-top:3px;">Track borrowings, due dates, and returns.</p>
+        </div>
     </div>
-    <!-- "New Borrowing" button removed -->
-</div>
 
 <!-- Statistics Cards -->
 @php
@@ -223,6 +222,14 @@
             </div>
         </div>
 
+        {{-- ✅ Date Filter --}}
+        <div style="min-width:180px;">
+            <label style="display:block;font-size:.7rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;">
+                Transaction Date
+            </label>
+            <input type="date" name="borrowed_date" value="{{ request('borrowed_date') }}" class="f-input" style="cursor:pointer;">
+        </div>
+
         <div style="display:flex;gap:10px;align-items:flex-end;">
             <button type="submit" class="btn-primary">
                 <i class="fas fa-search" style="font-size:.76rem;"></i> Search
@@ -243,6 +250,10 @@
             <tr>
                 <th class="text-left" style="border-radius:18px 0 0 0;">Borrower</th>
                 <th class="text-left">Currently Borrowed</th>
+                {{-- ✅ Dynamic Header: Mag-ilis kung naay filter --}}
+                <th class="text-left">
+                    {{ request('borrowed_date') ? 'Transaction Date' : 'Latest Transaction Date' }}
+                </th>
                 <th class="text-left">Actions</th>
             </tr>
         </thead>
@@ -257,6 +268,14 @@
                         <i class="fas fa-book" style="font-size:.66rem;"></i> {{ $borrower->currently_borrowed ?? 0 }}
                     </span>
                 </td>
+                {{-- ✅ Date Display --}}
+                <td style="color:var(--muted); font-size:0.85rem;">
+                    @if($borrower->borrowings_max_created_at)
+                        {{ \Carbon\Carbon::parse($borrower->borrowings_max_created_at)->format('M d, Y - h:i A') }}
+                    @else
+                        —
+                    @endif
+                </td>
                 <td>
                     <a href="{{ route('admin.loans.borrower', $borrower) }}" class="action-btn view" title="View Loans">
                         <i class="fas fa-eye"></i>
@@ -265,7 +284,7 @@
             </tr>
             @empty
             <tr>
-                <td colspan="3" style="text-align:center;padding:48px 20px;">
+                <td colspan="4" style="text-align:center;padding:48px 20px;">
                     <div style="color:var(--muted);">
                         <i class="fas fa-exchange-alt" style="font-size:2rem;opacity:.3;display:block;margin-bottom:12px;"></i>
                         <div style="font-weight:600;margin-bottom:4px;color:var(--charcoal);">No borrowers found</div>
@@ -279,7 +298,8 @@
 
     @if($borrowers->hasPages())
     <div style="padding:16px 20px;border-top:1px solid var(--border);">
-        {{ $borrowers->links() }}
+        {{-- ✅ FIX: Gigamit ang appends() para dili mawala ang date filter inig page 2 --}}
+        {{ $borrowers->appends(request()->query())->links() }}
     </div>
     @endif
 </div>

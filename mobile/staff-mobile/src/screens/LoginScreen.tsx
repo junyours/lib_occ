@@ -24,7 +24,7 @@ type LoginScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'Login'>;
 };
 
-const BASE_URL = 'http://192.168.43.159:8000/api';
+const BASE_URL = 'http://192.168.1.81:8000/api';
 //https://lawngreen-chicken-893713.hostingersite.com
 export default function LoginScreen({ navigation }: LoginScreenProps) {
   // Main steps

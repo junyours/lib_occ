@@ -9,7 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';   // ✅ NEW
 import api from '../api/client';  
 
-const BASE_URL = 'http://192.168.43.159:8000';
+const BASE_URL = 'http://192.168.1.81:8000';
 
 const C = {
   deepGreen:   '#0f4c2a',
@@ -56,12 +56,27 @@ type Borrowing = {
 type DueInfo = { text: string; color: string; icon: any; urgency: 'ok' | 'warn' | 'overdue' | 'none' | 'returned' };
 
 function formatDue(item: Borrowing): DueInfo {
+  // ✅ PENDING STATUS (bag-ong request, naghulat sa staff scan)
+  if (item.status === 'pending') {
+    return { text: 'Pending Staff Scan', color: C.amber, icon: 'time-outline', urgency: 'warn' };
+  }
+
+  // ✅ REJECTED STATUS (gi-reject sa staff/admin)
+  if (item.status === 'rejected') {
+    return { text: 'Rejected', color: C.red, icon: 'close-circle', urgency: 'overdue' };
+  }
+
+  // RETURNED STATUS
   if (item.status === 'returned') {
     return { text: 'Returned', color: C.emerald, icon: 'checkmark-circle', urgency: 'returned' };
   }
+
+  // NO DUE DATE (library use)
   if (!item.due_date) {
     return { text: 'Library use — no due date', color: C.muted, icon: 'library-outline', urgency: 'none' };
   }
+
+  // OVERDUE COMPUTATION
   const now = new Date();
   const due = new Date(item.due_date);
   const diffMs = due.getTime() - now.getTime();
@@ -108,6 +123,8 @@ const URGENCY_BG: Record<string, string> = {
   ok:       C.paleGreen,
   none:     C.paleGreen,
   returned: '#f0fdf4',
+  pending:  '#fffbeb', // ✅ IDUGANG
+  rejected: '#fff5f5', // ✅ IDUGANG
 };
 const URGENCY_BORDER: Record<string, string> = {
   overdue:  '#fecaca',
@@ -115,18 +132,26 @@ const URGENCY_BORDER: Record<string, string> = {
   ok:       C.border,
   none:     C.border,
   returned: C.border,
+  pending:  '#fde68a', // ✅ IDUGANG
+  rejected: '#fecaca', // ✅ IDUGANG
 };
 
 function StatusChip({ item }: { item: Borrowing }) {
   const due = formatDue(item);
   const label =
     item.status === 'returned' ? 'Returned' :
+    item.status === 'rejected' ? 'Rejected' :
+    item.status === 'pending'  ? 'Pending'  :
     due.urgency === 'overdue'  ? 'Overdue'  : 'Active';
   const bg =
     item.status === 'returned' ? C.lightGreen :
+    item.status === 'rejected' ? '#fee2e2'    :
+    item.status === 'pending'  ? '#fffbeb'    :
     due.urgency === 'overdue'  ? '#fee2e2'    : '#dbeafe';
   const color =
     item.status === 'returned' ? C.midGreen :
+    item.status === 'rejected' ? C.red      :
+    item.status === 'pending'  ? C.amber    :
     due.urgency === 'overdue'  ? C.red      : C.blue;
 
   return (
@@ -242,7 +267,7 @@ export default function BorrowingsScreen() {
   const [loading, setLoading]         = useState(true);
   const [refreshing, setRefreshing]   = useState(false);
   const [selected, setSelected]       = useState<Borrowing | null>(null);
-  const [filter, setFilter]           = useState<'all' | 'active' | 'returned' | 'overdue'>('all');
+  const [filter, setFilter] = useState<'all' | 'active' | 'returned' | 'overdue' | 'pending' | 'rejected'>('all');
 
   const navigation = useNavigation<any>();   // ✅ NEW
 
@@ -268,25 +293,29 @@ export default function BorrowingsScreen() {
   }, 0);
   const hasFines = totalFines > 0;
 
-  const filtered = borrowings.filter(b => {
-    if (filter === 'all')      return true;
-    if (filter === 'returned') return b.status === 'returned';
-    if (filter === 'active')   return b.status !== 'returned' && !isOverdue(b);
-    if (filter === 'overdue')  return isOverdue(b);
-    return true;
-  });
+const filtered = borrowings.filter(b => {
+  if (filter === 'all')      return true;
+  if (filter === 'returned') return b.status === 'returned';
+  if (filter === 'pending')  return b.status === 'pending';
+  if (filter === 'rejected') return b.status === 'rejected';
+  if (filter === 'active')   return b.status !== 'returned' && b.status !== 'pending' && b.status !== 'rejected' && !isOverdue(b);
+  if (filter === 'overdue')  return isOverdue(b);
+  return true;
+});
 
   function isOverdue(b: Borrowing) {
     if (b.status === 'returned' || !b.due_date) return false;
     return new Date(b.due_date).getTime() < Date.now();
   }
 
-  const counts = {
-    all:      borrowings.length,
-    active:   borrowings.filter(b => b.status !== 'returned' && !isOverdue(b)).length,
-    returned: borrowings.filter(b => b.status === 'returned').length,
-    overdue:  borrowings.filter(b => isOverdue(b)).length,
-  };
+const counts = {
+  all:      borrowings.length,
+  active:   borrowings.filter(b => b.status !== 'returned' && b.status !== 'pending' && b.status !== 'rejected' && !isOverdue(b)).length,
+  returned: borrowings.filter(b => b.status === 'returned').length,
+  pending:  borrowings.filter(b => b.status === 'pending').length,  // ✅ IDUGANG
+  rejected: borrowings.filter(b => b.status === 'rejected').length, // ✅ IDUGANG
+  overdue:  borrowings.filter(b => isOverdue(b)).length,
+};
 
   const FilterPill = ({ id, label, count }: { id: typeof filter; label: string; count: number }) => (
     <TouchableOpacity
@@ -538,6 +567,8 @@ export default function BorrowingsScreen() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingVertical: 2 }}>
             <FilterPill id="all"      label="All"      count={counts.all} />
             <FilterPill id="active"   label="Active"   count={counts.active} />
+            <FilterPill id="pending"  label="Pending"  count={counts.pending} />
+            <FilterPill id="rejected" label="Rejected" count={counts.rejected} />
             <FilterPill id="overdue"  label="Overdue"  count={counts.overdue} />
             <FilterPill id="returned" label="Returned" count={counts.returned} />
           </ScrollView>

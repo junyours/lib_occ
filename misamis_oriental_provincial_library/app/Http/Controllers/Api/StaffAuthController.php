@@ -251,6 +251,7 @@ class StaffAuthController extends Controller
             'reference_code' => $staff->reference_code,
             'phone' => $staff->phone,
             'library_role' => $staff->library_role,
+            'id_number' => $staff->id_number,
         ];
     }
 }

@@ -259,7 +259,7 @@
 
         <div class="logo-wrap">
             <div class="logo-ring">
-                <img src="{{ asset('storage/images/lib.png') }}" alt="Library Logo">
+                <img src="{{ asset('storage/images/adaptive-icon.png') }}" alt="Library Logo">
             </div>
             <h1 class="logo-title">Create Account</h1>
             <p class="logo-sub">Misamis Oriental Provincial Library</p>

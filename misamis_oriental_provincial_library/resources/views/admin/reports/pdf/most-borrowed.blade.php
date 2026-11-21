@@ -95,29 +95,39 @@
             color: #a7f3c8;
         }
 
-        /* ── Filter pills ── */
-        .filters {
-            margin-bottom: 14px;
+        /* ── Filter pills (Exact Design) ── */
+        .filters-row {
+            margin-bottom: 16px;
             display: flex;
-            gap: 8px;
-            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px; /* Gap sa tunga sa FILTERS: ug sa pill */
+        }
+
+        .filter-label {
+            font-size: 9px;
+            color: #5a7265;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin: 0;
+            padding: 0;
+            line-height: 1;
+            display: flex;
+            align-items: center;
         }
 
         .filter-pill {
-            background: #f0fdf4;
-            border: 1px solid #c6e8d4;
+            display: inline-flex;
+            align-items: center;
+            background-color: #ffffff;
+            border: 1.5px solid #86efac;
+            color: #166534;
+            padding: 4px 12px;
             border-radius: 99px;
-            padding: 3px 10px;
-            font-size: 8.5px;
-            color: #1a7a42;
+            font-size: 9.5px;
             font-weight: bold;
+            line-height: 1;
         }
-
-        .filter-pill span {
-            color: #5a7265;
-            font-weight: normal;
-        }
-
         /* ── Table ── */
         table {
             width: 100%;
@@ -164,12 +174,7 @@
             color: #0f4c2a;
         }
 
-        td.muted {
-            color: #5a7265;
-        }
-
-        /* Rank badges — gold / silver / bronze for the top 3, plain green
-           pill for everyone else so the leaderboard reads at a glance. */
+        /* Rank badges */
         .rank-badge {
             display: inline-flex;
             align-items: center;
@@ -183,20 +188,9 @@
             color: #1a7a42;
         }
 
-        .rank-badge.gold {
-            background: #fde68a;
-            color: #92400e;
-        }
-
-        .rank-badge.silver {
-            background: #e5e7eb;
-            color: #4b5563;
-        }
-
-        .rank-badge.bronze {
-            background: #fdba8c;
-            color: #9a3412;
-        }
+        .rank-badge.gold { background: #fde68a; color: #92400e; }
+        .rank-badge.silver { background: #e5e7eb; color: #4b5563; }
+        .rank-badge.bronze { background: #fdba8c; color: #9a3412; }
 
         .count-badge {
             display: inline-block;
@@ -294,7 +288,7 @@
     {{-- ── Header ── --}}
     <div class="header">
         <div class="header-top">
-            <img src="{{ public_path('storage/images/lib.png') }}" class="logo" alt="Library Logo">
+            <img src="{{ public_path('storage/images/adaptive-icon.png') }}" class="logo" alt="Library Logo">
             <div class="lib-info">
                 <div class="lib-name">Misamis Oriental Provincial Library</div>
                 <div class="lib-sub">Cagayan de Oro City, Misamis Oriental</div>
@@ -312,19 +306,11 @@
         <span class="badge">OFFICIAL DOCUMENT</span>
     </div>
 
-    {{-- ── Active filters ── --}}
-    @if(request('month') || request('year') || request('limit'))
-    <div class="filters">
-        <span style="font-size:8.5px;color:#5a7265;line-height:22px;font-weight:bold;">FILTERS:</span>
-        @if(request('month'))
-            <span class="filter-pill">Month: <span>{{ request('month') }}</span></span>
-        @endif
-        @if(request('year'))
-            <span class="filter-pill">Year: <span>{{ request('year') }}</span></span>
-        @endif
-        @if(request('limit'))
-            <span class="filter-pill">Limit: <span>Top {{ request('limit') }}</span></span>
-        @endif
+    {{-- ✅ KINI ANG PART NGA IMONG ILISAN --}}
+    @if(isset($filterText) && $filterText !== 'All Time')
+    <div class="filters-row">
+        <span class="filter-label">FILTERS:</span>
+        <span class="filter-pill">{{ $filterText }}</span>
     </div>
     @endif
 

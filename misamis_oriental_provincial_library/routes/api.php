@@ -126,6 +126,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/borrower/request-borrow-in', [BorrowerBorrowingController::class, 'requestBorrowIn']);
     Route::post('/borrower/borrow-out', [BorrowerBorrowingController::class, 'borrowOut']);
     Route::get('/borrower/borrowings', [BorrowerBorrowingController::class, 'index']);
+
+    // ✅ IDUGANG KINI NGA ROUTE
+    Route::put('/borrower/borrowings/{id}/located', [BorrowerBorrowingController::class, 'markAsLocated']);
     
     //  NEW: Borrow-out request workflow endpoints
     Route::post('/borrower/request-borrow-out', [BorrowerBorrowingController::class, 'requestBorrowOut']);

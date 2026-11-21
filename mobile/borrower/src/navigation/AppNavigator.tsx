@@ -26,7 +26,12 @@ export type RootStackParamList = {
   BookDetail: { bookId: number };
   BookLocation: { book: any };
   LoanDetail: { loanId: number };
-  LocateBook: { borrowingId: number; bookId: number; location?: string };
+  LocateBook: {
+  borrowingId: number;
+  bookId: number;
+  location?: string;
+  type?: 'borrowed_in' | 'borrowed_out';
+  };
   Fines: undefined;   // ✅ NEW
 };
 

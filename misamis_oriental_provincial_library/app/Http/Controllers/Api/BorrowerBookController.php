@@ -40,19 +40,38 @@ class BorrowerBookController extends Controller
     }
 
     // ✅ GET SINGLE BOOK (also include available copies + floor layout info)
-     public function show($id): JsonResponse
+    public function show($id): JsonResponse
     {
+        // ✅ GIGAMIT NATO ANG 'row' BASE SA IMONG BOOK MODEL
         $book = Book::with([
             'category',
             'row.section.shelf.floorLayout.objects',
             'row.section.shelf.floorLayout.shelves.sections.rows',
-            'floorLayout.objects',
-            'floorLayout.shelves.sections.rows',
         ])
         ->withCount(['copies as available_copies' => function ($q) {
             $q->where('status', 'available');
         }])
         ->findOrFail($id);
+
+        // ✅ I-CONSTRUCT ANG FLOOR LAYOUT OBJECT
+        $shelf = $book->row?->section?->shelf;
+        $floorLayout = null;
+
+        if ($shelf && $shelf->floorLayout) {
+            $layout = $shelf->floorLayout;
+            $floorLayout = [
+                'id'          => $layout->id,
+                'name'        => $layout->name,
+                'image_url'   => $layout->background_image ? asset('storage/' . $layout->background_image) : null,
+                'entrance_x'  => $layout->entrance_x,
+                'entrance_y'  => $layout->entrance_y,
+                'objects'     => $layout->objects,
+                'shelves'     => $layout->shelves,
+            ];
+        }
+
+        // ✅ I-ATTACH ANG floor_layout SA RESPONSE
+        $book->setAttribute('floor_layout', $floorLayout);
 
         return response()->json($book);
     }

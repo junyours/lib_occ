@@ -7,6 +7,7 @@ use App\Models\AdminNotification;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\ReportController;
+use App\Http\Controllers\Admin\BorrowerVerificationController;
 /*
 |--------------------------------------------------------------------------
 | Web Routes
@@ -40,7 +41,7 @@ Route::post('/otp/resend', [OtpController::class, 'resend'])->name('otp.resend')
 
 
 // =========================
-// PASSWORD RESET ROUTES
+// PASSWORD RESET ROUTESa
 // =========================
 Route::get('/forgot-password', [PasswordResetController::class, 'showLinkRequestForm'])->name('password.request');
 Route::post('/forgot-password', [PasswordResetController::class, 'sendResetOtp'])->name('password.email');
@@ -67,6 +68,10 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
     Route::get('/books/archive', [App\Http\Controllers\Admin\BookController::class, 'archive'])->name('admin.books.archive');
     Route::get('/books/{book}/copies', [App\Http\Controllers\Admin\BookController::class, 'getCopies'])->name('admin.books.copies');
     Route::get('/copy/{copy}/history', [App\Http\Controllers\Admin\BookController::class, 'copyHistory'])->name('admin.copy.history');
+
+        // ✅ Print Barcodes (para sa Option 2 ug 3)
+    Route::get('/books/print-barcodes', [App\Http\Controllers\Admin\BookController::class, 'printBarcodes'])->name('admin.books.print-barcodes');
+
     Route::resource('books', App\Http\Controllers\Admin\BookController::class)->names('admin.books');
 
     // Floors
@@ -180,6 +185,16 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
 
     Route::get('/lost-damaged/excel', [App\Http\Controllers\Admin\ReportController::class, 'exportLostDamagedExcel'])->name('lost-damaged.excel');
     Route::get('/lost-damaged/pdf', [App\Http\Controllers\Admin\ReportController::class, 'exportLostDamagedPdf'])->name('lost-damaged.pdf');
+
+    // ✅ KINI ANG SAKTONG BORROWERS ROUTES
+    Route::get('/borrowers', [ReportController::class, 'borrowers'])->name('borrowers');
+    Route::get('/borrowers/excel', [ReportController::class, 'exportBorrowersExcel'])->name('borrowers.excel');
+    Route::get('/borrowers/pdf', [ReportController::class, 'exportBorrowersPdf'])->name('borrowers.pdf');
+
+        // ✅ NEW: Transactions Report
+    Route::get('/transactions', [App\Http\Controllers\Admin\ReportController::class, 'transactionsReport'])->name('transactions');
+    Route::get('/transactions/excel', [App\Http\Controllers\Admin\ReportController::class, 'exportTransactionsExcel'])->name('transactions.excel');
+    Route::get('/transactions/pdf', [App\Http\Controllers\Admin\ReportController::class, 'exportTransactionsPdf'])->name('transactions.pdf');
 
     // ================= EXPORT REPORTS =================
     Route::get('/books/excel', [App\Http\Controllers\Admin\ReportController::class, 'exportBooksExcel'])->name('books.excel');

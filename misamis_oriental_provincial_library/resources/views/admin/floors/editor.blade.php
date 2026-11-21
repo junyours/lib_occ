@@ -189,6 +189,27 @@
             <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
                 <div class="px-5 py-3 border-b bg-slate-50">
                     <h3 class="text-sm font-bold text-slate-700 mb-2">Unassigned Books</h3>
+
+                    {{-- ✅ TOTAL COUNT --}}
+                    <div class="mb-2 flex items-center justify-between">
+                        <span class="text-xs font-bold text-indigo-600" x-text="'Total: ' + unassignedTotal + ' book(s)'"></span>
+                    </div>
+
+                    {{-- ✅ DATE FILTER --}}
+                    <div class="flex gap-2 mb-2">
+                        <select x-model="dateFilter" @change="fetchUnassigned()"
+                            class="flex-1 text-xs border border-slate-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-300">
+                            <option value="">All Time</option>
+                            <option value="daily">Daily</option>
+                            <option value="weekly">Weekly</option>
+                            <option value="monthly">Monthly</option>
+                            <option value="yearly">Yearly</option>
+                        </select>
+                        <input type="date" x-model="dateValue" @change="fetchUnassigned()"
+                            class="flex-1 text-xs border border-slate-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+                            x-show="dateFilter !== ''">
+                    </div>
+
                     <div class="relative">
                         <input type="text" x-model.debounce.400="bookSearch" @input="fetchUnassigned()"
                             placeholder="Search by title, author, call no…"
@@ -204,10 +225,13 @@
                     <template x-if="!loadingBooks && unassignedBooks.length === 0">
                         <div class="text-xs text-slate-400 text-center py-4">No unassigned books found.</div>
                     </template>
-                    <template x-for="book in unassignedBooks" :key="book.id">
-                        <div @click="toggleBookSelection(book)"
-                             :class="{'bg-indigo-100 border-indigo-500 ring-2 ring-indigo-300': selectedBooks.includes(book.id), 'bg-slate-50 border-slate-200 hover:bg-indigo-50 hover:border-indigo-300': !selectedBooks.includes(book.id)}"
-                             class="flex items-center gap-2 border rounded-lg px-2 py-1.5 cursor-grab transition-colors"
+                    
+                    {{-- ✅ SEE MORE / SEE LESS LOGIC --}}
+                    <template x-for="(book, index) in unassignedBooks" :key="book.id">
+                        <div x-show="index < visibleCount" 
+                            @click="toggleBookSelection(book)"
+                            :class="{'bg-indigo-100 border-indigo-500 ring-2 ring-indigo-300': selectedBooks.includes(book.id), 'bg-slate-50 border-slate-200 hover:bg-indigo-50 hover:border-indigo-300': !selectedBooks.includes(book.id)}"
+                            class="flex items-center gap-2 border rounded-lg px-2 py-1.5 cursor-grab transition-colors"
                             draggable="true"
                             @dragstart="startBookDrag($event, book)">
 
@@ -225,6 +249,24 @@
                             <svg class="w-3.5 h-3.5 text-slate-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
                         </div>
                     </template>
+                </div>
+
+                {{-- ✅ SEE MORE / SEE LESS BUTTONS --}}
+                <div x-show="unassignedBooks.length > 10" class="border-t border-slate-200 p-3 text-center">
+                    <button 
+                        x-show="visibleCount < unassignedBooks.length"
+                        @click="visibleCount += 10"
+                        class="w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-600 text-xs font-bold py-2 rounded-lg transition"
+                    >
+                        See More
+                    </button>
+                    <button 
+                        x-show="visibleCount >= unassignedBooks.length"
+                        @click="visibleCount = 10"
+                        class="w-full bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold py-2 rounded-lg transition"
+                    >
+                        See Less
+                    </button>
                 </div>
             </div>
 
@@ -419,7 +461,11 @@ function floorEditor(initialFloor, bgUrl, categories, initialObjects) {
         // unassigned books
         bookSearch: '',
         unassignedBooks: [],
+        unassignedTotal: 0,  // ✅ BAG-ONG STATE
         loadingBooks: false,
+        dateFilter: '',      // ✅ BAG-ONG STATE
+        dateValue: '',       // ✅ BAG-ONG STATE
+        visibleCount: 10,   // ✅ BAG-ONG STATE
 
         // modals
         shelfModal: { open: false, editing: false, shelf: null, code: '', name: '', width: 140, height: 70, rotation: 0, category_ids: [], max_capacity: 50, saving: false },
@@ -982,15 +1028,33 @@ function floorEditor(initialFloor, bgUrl, categories, initialObjects) {
         // ── Unassigned Books ───────────────────────────────────────────────────
         async fetchUnassigned() {
             this.loadingBooks = true;
+            this.visibleCount = 10; // ✅ I-RESET SA 10 KUNG MAG-FILTER
             try {
                 const params = new URLSearchParams();
                 if (this.bookSearch) params.set('q', this.bookSearch);
+                
+                // ✅ DATE FILTER PARAMS
+                if (this.dateFilter) params.set('date_filter', this.dateFilter);
+                if (this.dateValue) params.set('date_value', this.dateValue);
+                
                 (this.selectedShelf?.category_ids || []).forEach(id => params.append('category_ids[]', id));
 
-                const res = await fetch(`/admin/books/unassigned?${params.toString()}`, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
-                this.unassignedBooks = await res.json();
-            } catch { this.unassignedBooks = []; }
-            finally { this.loadingBooks = false; }
+                const res = await fetch(`/admin/books/unassigned?${params.toString()}`, { 
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' } 
+                });
+                const data = await res.json();
+
+                // ✅ Handle bag-ong response format (books + total)
+                this.unassignedBooks = data.books || data; // Fallback kung karaan nga format
+                this.unassignedTotal = data.total ?? (data.books ? data.books.length : 0);
+                
+            } catch (error) {
+                console.error('Failed to fetch unassigned books:', error);
+                this.unassignedBooks = [];
+                this.unassignedTotal = 0;
+            } finally {
+                this.loadingBooks = false;
+            }
         },
 
         // ── Utilities ──────────────────────────────────────────────────────────

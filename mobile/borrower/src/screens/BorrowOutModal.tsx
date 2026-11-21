@@ -225,13 +225,13 @@ export default function BorrowOutModal({ visible, bookId, onClose, onSuccess }: 
                 multiline
               />
               <Field
-                label="Status *"
+                label="Status/Student/Researcher *"
                 value={form.status}
                 setter={t => setForm({ ...form, status: t })}
               />
 
               {/* ── Voucher ── */}
-              <Text style={styles.sectionTitle}>VOUCHER</Text>
+              <Text style={styles.sectionTitle}>GUARANTOR</Text>
 
               <Field
                 label="Full Name *"

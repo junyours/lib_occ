@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DamageReport;
 use App\Models\BookCopy;
 use Illuminate\Http\Request;
+use Carbon\Carbon; // ✅ Gidugang para sa date filtering
 
 class DamageReportController extends Controller
 {
@@ -15,14 +16,32 @@ class DamageReportController extends Controller
             ->where('status', '!=', 'resolved') // or any filter
             ->orderBy('created_at', 'desc');
 
-        // Search filter
+        // 1. Search Filter
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->whereHas('book', function ($q) use ($search) {
-                $q->where('title', 'like', "%{$search}%");
-            })->orWhereHas('copy', function ($q) use ($search) {
-                $q->where('barcode', 'like', "%{$search}%");
+            $query->where(function($q) use ($search) {
+                $q->whereHas('book', function ($b) use ($search) {
+                    $b->where('title', 'like', "%{$search}%");
+                })->orWhereHas('copy', function ($c) use ($search) {
+                    $c->where('barcode', 'like', "%{$search}%");
+                });
             });
+        }
+
+        // 2. ✅ NEW: Daily and Weekly Date Filter
+        if ($request->filled('report_date')) {
+            $date = $request->report_date;
+            $filterType = $request->input('filter_type', 'daily'); // Default sa 'daily'
+
+            if ($filterType === 'daily') {
+                // Daily: Exact nga adlaw
+                $query->whereDate('created_at', $date);
+            } elseif ($filterType === 'weekly') {
+                // Weekly: Gikan Lunes hangtud Domingo niadtong semanaa
+                $startOfWeek = Carbon::parse($date)->startOfWeek();
+                $endOfWeek = Carbon::parse($date)->endOfWeek();
+                $query->whereBetween('created_at', [$startOfWeek, $endOfWeek]);
+            }
         }
 
         $damagedBooks = $query->paginate(20);

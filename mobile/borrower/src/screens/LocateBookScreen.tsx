@@ -49,7 +49,7 @@ type LocateBookScreenProps = {
 };
 
 export default function LocateBookScreen({ route, navigation }: LocateBookScreenProps) {
-  const { bookId, location } = route.params;
+const {borrowingId, bookId, location, type = 'borrowed_in',} = route.params;
   const [loading, setLoading] = useState(true);
   const [floorData, setFloorData] = useState<any>(null);
   const [activeShelfId, setActiveShelfId] = useState<number | null>(null);
@@ -74,14 +74,18 @@ export default function LocateBookScreen({ route, navigation }: LocateBookScreen
       const bookRes = await api.get(`/borrower/books/${bookId}`);
       const book = bookRes.data;
 
-      // Extract section and row details safely
-      const activeRow = book.row || null;
+      // ✅ SAFE EXTRACTION (Base sa Book Model nga 'row')
+      const activeRow = book?.row || null;
       const activeSec = activeRow?.section || null;
       const activeShelf = activeSec?.shelf || null;
 
-      // Resolve floor layout object (handles direct or indirect relation)
-      const layout = activeShelf?.floor_layout || book.floor_layout || null;
+      // ✅ GAMIT ANG 'floor_layout' nga gi-attach sa backend (book.floor_layout)
+      const layout = book?.floor_layout || activeShelf?.floorLayout || activeShelf?.floor_layout || null;
 
+      console.log('BOOK RESPONSE:', JSON.stringify(book, null, 2));
+      console.log('FLOOR LAYOUT:', JSON.stringify(layout, null, 2));
+      console.log('BACKGROUND IMAGE:', layout?.image_url);
+      
       setActiveShelfId(activeShelf?.id || null);
       setActiveSectionId(activeSec?.id || null);
       setActiveRowId(activeRow?.id || null);
@@ -104,12 +108,36 @@ export default function LocateBookScreen({ route, navigation }: LocateBookScreen
     }
   };
 
-  const handleFound = () => {
-    Alert.alert(
-      'Great!',
-      'Please proceed to the Second Floor Staff Desk to confirm and complete your book borrowing.'
-    );
-    navigation.goBack();
+  const handleFound = async () => {
+    try {
+      // Borrow-In ra ang motawag sa located API.
+      // Borrow-Out magpabilin sa APPROVED status para makita sa staff barcode scan.
+      if (type === 'borrowed_in') {
+        await api.put(`/borrower/borrowings/${borrowingId}/located`);
+      }
+
+      Alert.alert(
+        'Book Located',
+        'Please proceed to the Second Floor Staff Desk. The staff will scan the book to complete the borrowing process.',
+        [
+          {
+            text: 'OK',
+            onPress: () => navigation.goBack(),
+          },
+        ]
+      );
+    } catch (error: any) {
+      console.error(
+        'Failed to confirm location:',
+        error.response?.data || error.message
+      );
+
+      Alert.alert(
+        'Error',
+        error.response?.data?.message ||
+          'Could not confirm book location. Please try again.'
+      );
+    }
   };
 
   // SVG canvas size = editor space scaled by current zoom

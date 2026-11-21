@@ -18,7 +18,7 @@ import api from '../api/client';
 import { Ionicons } from '@expo/vector-icons';
 import BorrowOutModal from './BorrowOutModal';
 
-const BASE_URL = 'http://192.168.43.159:8000';
+const BASE_URL = 'http://192.168.1.81:8000';
 
 // ── Same palette as the rest of the app (HomeScreen etc.) ─────────
 const C = {
@@ -141,6 +141,7 @@ export default function BookDetailScreen() {
                         borrowingId: borrowing.id,
                         bookId: bookId,
                         location: book.location || 'Main Floor',
+                        type: 'borrowed_in',
                       });
                     },
                   },

@@ -15,247 +15,101 @@
         }
 
         /* ── Header ── */
-        .header {
-            margin-bottom: 20px;
-        }
-
+        .header { margin-bottom: 20px; }
         .header-top {
-            display: flex;
-            align-items: center;
-            gap: 14px;
-            padding-bottom: 14px;
-            border-bottom: 2.5px solid #0f4c2a;
-            margin-bottom: 14px;
+            display: flex; align-items: center; gap: 14px;
+            padding-bottom: 14px; border-bottom: 2.5px solid #0f4c2a; margin-bottom: 14px;
         }
-
-        .logo {
-            height: 52px;
-            width: 52px;
-            border-radius: 8px;
-        }
-
+        .logo { height: 52px; width: 52px; border-radius: 8px; }
         .lib-info .lib-name {
-            font-family: 'DejaVu Serif', serif;
-            font-size: 15px;
-            font-weight: bold;
-            color: #0f4c2a;
-            line-height: 1.2;
+            font-family: 'DejaVu Serif', serif; font-size: 15px;
+            font-weight: bold; color: #0f4c2a; line-height: 1.2;
         }
-
-        .lib-info .lib-sub {
-            font-size: 9px;
-            color: #5a7265;
-            margin-top: 3px;
-        }
-
-        .report-meta {
-            margin-left: auto;
-            text-align: right;
-        }
-
+        .lib-info .lib-sub { font-size: 9px; color: #5a7265; margin-top: 3px; }
+        .report-meta { margin-left: auto; text-align: right; }
         .report-meta .report-label {
-            font-size: 8px;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
-            color: #5a7265;
-            font-weight: bold;
+            font-size: 8px; text-transform: uppercase; letter-spacing: 0.06em;
+            color: #5a7265; font-weight: bold;
         }
-
-        .report-meta .report-date {
-            font-size: 9px;
-            color: #1c2b22;
-            margin-top: 2px;
-        }
+        .report-meta .report-date { font-size: 9px; color: #1c2b22; margin-top: 2px; }
 
         /* ── Title strip ── */
         .title-strip {
-            background: #0f4c2a;
-            color: #fff;
-            padding: 10px 16px;
-            border-radius: 7px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 16px;
+            background: #0f4c2a; color: #fff; padding: 10px 16px; border-radius: 7px;
+            display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;
         }
-
-        .title-strip h1 {
-            font-size: 13px;
-            font-weight: bold;
-            letter-spacing: 0.03em;
-        }
-
+        .title-strip h1 { font-size: 13px; font-weight: bold; letter-spacing: 0.03em; }
         .title-strip .badge {
-            font-size: 8px;
-            background: rgba(255,255,255,0.18);
-            border: 1px solid rgba(255,255,255,0.3);
-            border-radius: 99px;
-            padding: 3px 10px;
-            font-weight: bold;
-            color: #a7f3c8;
+            font-size: 8px; background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 99px; padding: 3px 10px; font-weight: bold; color: #a7f3c8;
         }
 
         /* ── Filter pills ── */
-        .filters {
-            margin-bottom: 14px;
+        .filters-row {
+            margin-bottom: 16px;
             display: flex;
-            gap: 8px;
-            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
         }
-
+        .filter-label {
+            font-size: 9px; color: #5a7265; font-weight: bold;
+            text-transform: uppercase; letter-spacing: 0.05em;
+        }
         .filter-pill {
-            background: #f0fdf4;
-            border: 1px solid #c6e8d4;
-            border-radius: 99px;
-            padding: 3px 10px;
-            font-size: 8.5px;
-            color: #1a7a42;
-            font-weight: bold;
-        }
-
-        .filter-pill span {
-            color: #5a7265;
-            font-weight: normal;
+            display: inline-flex; align-items: center;
+            background-color: #ffffff; border: 1.5px solid #86efac; color: #166534;
+            padding: 4px 12px; border-radius: 99px; font-size: 9.5px; font-weight: bold; line-height: 1;
         }
 
         /* ── Table ── */
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 9.5px;
-        }
-
-        thead tr {
-            background: #0f4c2a;
-        }
-
+        table { width: 100%; border-collapse: collapse; font-size: 9.5px; }
+        thead tr { background: #0f4c2a; }
         thead th {
-            padding: 8px 10px;
-            color: #dcfce7;
-            font-weight: bold;
-            text-align: left;
-            font-size: 8px;
-            text-transform: uppercase;
-            letter-spacing: 0.07em;
-            border: none;
+            padding: 8px 10px; color: #dcfce7; font-weight: bold; text-align: left;
+            font-size: 8px; text-transform: uppercase; letter-spacing: 0.07em; border: none;
         }
-
         thead th.text-center { text-align: center; }
 
-        tbody tr:nth-child(even) {
-            background: #f0fdf4;
-        }
-
-        tbody tr:nth-child(odd) {
-            background: #fff;
-        }
+        tbody tr:nth-child(even) { background: #f0fdf4; }
+        tbody tr:nth-child(odd) { background: #fff; }
 
         tbody td {
-            padding: 7px 10px;
-            color: #1c2b22;
-            border-bottom: 1px solid #e6f8ed;
-            vertical-align: middle;
+            padding: 7px 10px; color: #1c2b22; border-bottom: 1px solid #e6f8ed; vertical-align: middle;
         }
 
         td.text-center { text-align: center; }
-
-        td.borrower-name {
-            font-weight: bold;
-            color: #0f4c2a;
-        }
-
-        td.book-title {
-            color: #1c2b22;
-        }
-
-        td.muted {
-            color: #5a7265;
-        }
+        td.borrower-name { font-weight: bold; color: #0f4c2a; }
+        td.book-title { color: #1c2b22; }
+        td.muted { color: #5a7265; }
 
         .overdue-badge {
-            display: inline-block;
-            background: #fee2e2;
-            color: #b91c1c;
-            border-radius: 99px;
-            padding: 2px 10px;
-            font-weight: bold;
-            font-size: 8.5px;
+            display: inline-block; background: #fee2e2; color: #b91c1c;
+            border-radius: 99px; padding: 2px 10px; font-weight: bold; font-size: 8.5px;
         }
 
         /* ── Empty state ── */
         .empty-row td {
-            text-align: center;
-            padding: 24px;
-            color: #5a7265;
-            font-style: italic;
+            text-align: center; padding: 24px; color: #5a7265; font-style: italic;
         }
 
         /* ── Summary bar ── */
         .summary-bar {
-            display: flex;
-            gap: 0;
-            margin-top: 14px;
-            border: 1px solid #c6e8d4;
-            border-radius: 8px;
-            overflow: hidden;
+            display: flex; gap: 0; margin-top: 14px; border: 1px solid #c6e8d4;
+            border-radius: 8px; overflow: hidden;
         }
-
-        .summary-item {
-            flex: 1;
-            padding: 8px 12px;
-            border-right: 1px solid #c6e8d4;
-            background: #f0fdf4;
-        }
-
-        .summary-item:last-child {
-            border-right: none;
-        }
-
-        .summary-item .s-label {
-            font-size: 7.5px;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
-            color: #5a7265;
-            font-weight: bold;
-        }
-
-        .summary-item .s-val {
-            font-size: 13px;
-            font-weight: bold;
-            color: #0f4c2a;
-            margin-top: 2px;
-        }
+        .summary-item { flex: 1; padding: 8px 12px; border-right: 1px solid #c6e8d4; background: #f0fdf4; }
+        .summary-item:last-child { border-right: none; }
+        .summary-item .s-label { font-size: 7.5px; text-transform: uppercase; letter-spacing: 0.06em; color: #5a7265; font-weight: bold; }
+        .summary-item .s-val { font-size: 13px; font-weight: bold; color: #0f4c2a; margin-top: 2px; }
 
         /* ── Footer ── */
         .footer {
-            margin-top: 22px;
-            padding-top: 10px;
-            border-top: 1px solid #c6e8d4;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
+            margin-top: 22px; padding-top: 10px; border-top: 1px solid #c6e8d4;
+            display: flex; align-items: center; justify-content: space-between;
         }
-
-        .footer-left {
-            font-size: 8.5px;
-            color: #5a7265;
-        }
-
-        .footer-right {
-            font-size: 8px;
-            color: #5a7265;
-            text-align: right;
-        }
-
-        .footer-badge {
-            display: inline-block;
-            background: #0f4c2a;
-            color: #dcfce7;
-            border-radius: 4px;
-            padding: 2px 7px;
-            font-size: 7.5px;
-            font-weight: bold;
-        }
+        .footer-left { font-size: 8.5px; color: #5a7265; }
+        .footer-right { font-size: 8px; color: #5a7265; text-align: right; }
+        .footer-badge { display: inline-block; background: #0f4c2a; color: #dcfce7; border-radius: 4px; padding: 2px 7px; font-size: 7.5px; font-weight: bold; }
     </style>
 </head>
 <body>
@@ -263,7 +117,7 @@
     {{-- ── Header ── --}}
     <div class="header">
         <div class="header-top">
-            <img src="{{ public_path('storage/images/lib.png') }}" class="logo" alt="Library Logo">
+            <img src="{{ public_path('storage/images/adaptive-icon.png') }}" class="logo" alt="Library Logo">
             <div class="lib-info">
                 <div class="lib-name">Misamis Oriental Provincial Library</div>
                 <div class="lib-sub">Cagayan de Oro City, Misamis Oriental</div>
@@ -281,19 +135,11 @@
         <span class="badge">OFFICIAL DOCUMENT</span>
     </div>
 
-    {{-- ── Active filters ── --}}
-    @if(request('day') || request('month') || request('year'))
-    <div class="filters">
-        <span style="font-size:8.5px;color:#5a7265;line-height:22px;font-weight:bold;">FILTERS:</span>
-        @if(request('day'))
-            <span class="filter-pill">Day: <span>{{ request('day') }}</span></span>
-        @endif
-        @if(request('month'))
-            <span class="filter-pill">Month: <span>{{ request('month') }}</span></span>
-        @endif
-        @if(request('year'))
-            <span class="filter-pill">Year: <span>{{ request('year') }}</span></span>
-        @endif
+    {{-- ── Filter Text ── --}}
+    @if(isset($filterText) && $filterText !== 'All Overdue Loans')
+    <div class="filters-row">
+        <span class="filter-label">FILTERS:</span>
+        <span class="filter-pill">{{ $filterText }}</span>
     </div>
     @endif
 
@@ -308,11 +154,12 @@
         <thead>
             <tr>
                 <th style="width:5%;">#</th>
-                <th style="width:24%;">Borrower</th>
-                <th style="width:26%;">Book Title</th>
-                <th class="text-center" style="width:14%;">Borrow Date</th>
-                <th class="text-center" style="width:14%;">Due Date</th>
-                <th class="text-center" style="width:17%;">Days Overdue</th>
+                <th style="width:22%;">Borrower</th>
+                <th style="width:22%;">Book Title</th>
+                <th style="width:12%;">Type</th> {{-- ✅ NEW COLUMN --}}
+                <th class="text-center" style="width:13%;">Borrow Date</th>
+                <th class="text-center" style="width:13%;">Due Date</th>
+                <th class="text-center" style="width:13%;">Days Overdue</th>
             </tr>
         </thead>
         <tbody>
@@ -321,6 +168,8 @@
                 <td class="text-center" style="color:#5a7265;">{{ $i + 1 }}</td>
                 <td class="borrower-name">{{ $loan->borrower->full_name ?? '—' }}</td>
                 <td class="book-title">{{ $loan->book->title ?? '—' }}</td>
+                {{-- ✅ TYPE CELL --}}
+                <td>{{ $loan->type === 'borrowed_out' ? 'Borrowed-Out' : 'Borrowed-In' }}</td>
                 <td class="text-center muted">{{ $loan->borrowed_at ? $loan->borrowed_at->format('M d, Y') : '—' }}</td>
                 <td class="text-center muted">{{ $loan->due_date ? $loan->due_date->format('M d, Y') : '—' }}</td>
                 <td class="text-center">
@@ -329,7 +178,7 @@
             </tr>
             @empty
             <tr class="empty-row">
-                <td colspan="6">No overdue loans found.</td>
+                <td colspan="7">No overdue loans found.</td> {{-- ✅ Gi-usab gikan 6 ngadto 7 --}}
             </tr>
             @endforelse
         </tbody>
@@ -341,6 +190,14 @@
         <div class="summary-item">
             <div class="s-label">Overdue Loans</div>
             <div class="s-val">{{ $loans->count() }}</div>
+        </div>
+        <div class="summary-item">
+            <div class="s-label">Borrowed-In</div>
+            <div class="s-val">{{ $totalBorrowedIn ?? 0 }}</div>
+        </div>
+        <div class="summary-item">
+            <div class="s-label">Borrowed-Out</div>
+            <div class="s-val">{{ $totalBorrowedOut ?? 0 }}</div>
         </div>
         <div class="summary-item">
             <div class="s-label">Borrowers Affected</div>

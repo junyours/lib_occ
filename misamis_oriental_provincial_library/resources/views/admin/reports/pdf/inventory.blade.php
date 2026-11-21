@@ -284,7 +284,7 @@
     {{-- ── Header ── --}}
     <div class="header">
         <div class="header-top">
-            <img src="{{ public_path('storage/images/lib.png') }}" class="logo" alt="Library Logo">
+            <img src="{{ public_path('storage/images/adaptive-icon.png') }}" class="logo" alt="Library Logo">
             <div class="lib-info">
                 <div class="lib-name">Misamis Oriental Provincial Library</div>
                 <div class="lib-sub">Cagayan de Oro City, Misamis Oriental</div>
@@ -302,19 +302,11 @@
         <span class="badge">OFFICIAL DOCUMENT</span>
     </div>
 
-    {{-- ── Active filters ── --}}
-    @php
-        $categoryName = request('category') ? (\App\Models\Category::find(request('category'))->name ?? 'N/A') : null;
-    @endphp
-    @if($categoryName || request('year'))
+    {{-- ✅ KINI ANG BAG-O NGA FILTER TEXT --}}
+    @if(isset($filterText) && $filterText !== 'All Inventory')
     <div class="filters">
         <span style="font-size:8.5px;color:#5a7265;line-height:22px;font-weight:bold;">FILTERS:</span>
-        @if($categoryName)
-            <span class="filter-pill">Category: <span>{{ $categoryName }}</span></span>
-        @endif
-        @if(request('year'))
-            <span class="filter-pill">Year: <span>{{ request('year') }}</span></span>
-        @endif
+        <span class="filter-pill">{{ $filterText }}</span>
     </div>
     @endif
 

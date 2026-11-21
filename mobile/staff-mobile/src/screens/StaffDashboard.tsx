@@ -11,8 +11,10 @@ import { RootStackParamList } from '../navigation/AppNavigator';
 import { Staff } from '../types';
 import api from '../api/client';
 import { Ionicons } from '@expo/vector-icons';
+import Logo from '../../assets/icon.png'
 
-const BASE_URL = 'http://192.168.43.159:8000/api';
+const BASE_URL = 'http://192.168.1.81:8000/api';
+const ASSET_URL = 'http://192.168.1.81:8000'; 
 
 type ActiveBook = {
   id: number; title: string; barcode: string;
@@ -239,9 +241,9 @@ function NotificationModal({
 }
 
 function ProfileModal({
-  visible, staff, onClose, onLogout,
+  visible, staff, onClose, onLogout, onChangePassword,
 }: {
-  visible: boolean; staff: Staff | null; onClose: () => void; onLogout: () => void;
+  visible: boolean; staff: Staff | null; onClose: () => void; onLogout: () => void; onChangePassword: () => void;
 }) {
   if (!staff) return null;
   const initial = staff.name?.charAt(0)?.toUpperCase() ?? 'S';
@@ -296,7 +298,7 @@ function ProfileModal({
                 <View style={s.profileDivider} />
                 <InfoRow icon="mail-outline"             label="Email"     value={(staff as any).email} />
                 <View style={s.profileDivider} />
-                <InfoRow icon="card-outline"             label="Staff ID"  value={(staff as any).staff_id || (staff as any).id} />
+                <InfoRow icon="card-outline" label="Staff ID" value={(staff as any).id_number || (staff as any).id} />
                 <View style={s.profileDivider} />
                 {/* <InfoRow icon="business-outline"         label="Branch"    value={(staff as any).branch || 'Main Library'} />
                 <View style={s.profileDivider} /> */}
@@ -307,11 +309,14 @@ function ProfileModal({
             <View style={s.profileSection}>
               <Text style={s.profileSectionLbl}>Account Actions</Text>
               <View style={s.profileCard}>
-                <TouchableOpacity style={s.profileAction}>
+                
+                {/* ✅ UPDATED BUTTON HERE */}
+                <TouchableOpacity style={s.profileAction} onPress={onChangePassword}>
                   <Ionicons name="key-outline" size={16} color={C.midGreen} />
                   <Text style={[s.profileActionTxt, { color: C.charcoal, flex: 1 }]}>Change Password</Text>
                   <Ionicons name="chevron-forward" size={14} color={C.muted} />
                 </TouchableOpacity>
+                
                 <View style={s.profileDivider} />
                 <TouchableOpacity style={s.profileAction}>
                   <Ionicons name="settings-outline" size={16} color={C.midGreen} />
@@ -335,6 +340,146 @@ function ProfileModal({
   );
 }
 
+// ── NEW: CHANGE PASSWORD MODAL ──
+function ChangePasswordModal({
+  visible, onClose, onSubmit, loading, error, success
+}: {
+  visible: boolean; onClose: () => void; onSubmit: (current: string, newPass: string) => void;
+  loading: boolean; error: string; success: boolean;
+}) {
+  const [current, setCurrent] = useState('');
+  const [newPass, setNewPass] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [localError, setLocalError] = useState('');
+
+  // States for Show/Hide Password
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+
+  const handleSubmit = () => {
+    setLocalError('');
+    if (!current || !newPass || !confirm) return setLocalError('Please fill in all fields.');
+    if (newPass !== confirm) return setLocalError('New passwords do not match.');
+    if (newPass.length < 6) return setLocalError('Password must be at least 6 characters.');
+    
+    onSubmit(current, newPass);
+  };
+
+  const clearAndClose = () => {
+    setCurrent('');
+    setNewPass('');
+    setConfirm('');
+    setLocalError('');
+    // Reset show/hide states on close
+    setShowCurrent(false);
+    setShowNew(false);
+    setShowConfirm(false);
+    onClose();
+  };
+
+  return (
+    <Modal visible={visible} animationType="fade" transparent onRequestClose={clearAndClose}>
+      <View style={[s.modalOverlay, { justifyContent: 'center' }]}>
+        <View style={[s.modalBox, { width: '90%', alignSelf: 'center', borderRadius: 24, maxHeight: '85%' }]}>
+          
+          <View style={s.modalHead}>
+            <View style={s.modalHeadLeft}>
+              <View style={[s.modalAvatarWrap, { backgroundColor: C.amberLight }]}>
+                <Ionicons name="key" size={22} color={C.amber} />
+              </View>
+              <View>
+                <Text style={s.modalName}>Change Password</Text>
+                <Text style={s.modalRole}>Update your login credentials</Text>
+              </View>
+            </View>
+            <TouchableOpacity onPress={clearAndClose} style={s.modalCloseBtn}>
+              <Ionicons name="close" size={20} color={C.muted} />
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView contentContainerStyle={{ padding: 20 }}>
+            {success ? (
+              <View style={{ backgroundColor: C.lightGreen, padding: 20, borderRadius: 12, alignItems: 'center' }}>
+                <Ionicons name="checkmark-circle" size={40} color={C.midGreen} />
+                <Text style={{ color: C.midGreen, fontSize: 15, fontWeight: '700', marginTop: 10, textAlign: 'center' }}>
+                  Password Changed Successfully!
+                </Text>
+              </View>
+            ) : (
+              <>
+                {(error || localError) ? (
+                  <View style={{ backgroundColor: C.redLight, padding: 12, borderRadius: 8, marginBottom: 16 }}>
+                    <Text style={{ color: C.red, fontSize: 12, fontWeight: '600', textAlign: 'center' }}>
+                      {localError || error}
+                    </Text>
+                  </View>
+                ) : null}
+
+                {/* CURRENT PASSWORD */}
+                <Text style={s.profileSectionLbl}>Current Password</Text>
+                <View style={[s.searchBar, { marginBottom: 16, paddingVertical: 0 }]}>
+                  <TextInput
+                    style={{ flex: 1, paddingVertical: 12, fontSize: 13, color: C.charcoal }}
+                    placeholder="Enter current password"
+                    placeholderTextColor={C.muted}
+                    secureTextEntry={!showCurrent}
+                    value={current}
+                    onChangeText={setCurrent}
+                  />
+                  <TouchableOpacity onPress={() => setShowCurrent(!showCurrent)} style={{ padding: 8 }}>
+                    <Ionicons name={showCurrent ? 'eye-off-outline' : 'eye-outline'} size={20} color={C.muted} />
+                  </TouchableOpacity>
+                </View>
+
+                {/* NEW PASSWORD */}
+                <Text style={s.profileSectionLbl}>New Password</Text>
+                <View style={[s.searchBar, { marginBottom: 16, paddingVertical: 0 }]}>
+                  <TextInput
+                    style={{ flex: 1, paddingVertical: 12, fontSize: 13, color: C.charcoal }}
+                    placeholder="Enter new password"
+                    placeholderTextColor={C.muted}
+                    secureTextEntry={!showNew}
+                    value={newPass}
+                    onChangeText={setNewPass}
+                  />
+                  <TouchableOpacity onPress={() => setShowNew(!showNew)} style={{ padding: 8 }}>
+                    <Ionicons name={showNew ? 'eye-off-outline' : 'eye-outline'} size={20} color={C.muted} />
+                  </TouchableOpacity>
+                </View>
+
+                {/* CONFIRM NEW PASSWORD */}
+                <Text style={s.profileSectionLbl}>Confirm New Password</Text>
+                <View style={[s.searchBar, { marginBottom: 24, paddingVertical: 0 }]}>
+                  <TextInput
+                    style={{ flex: 1, paddingVertical: 12, fontSize: 13, color: C.charcoal }}
+                    placeholder="Confirm new password"
+                    placeholderTextColor={C.muted}
+                    secureTextEntry={!showConfirm}
+                    value={confirm}
+                    onChangeText={setConfirm}
+                  />
+                  <TouchableOpacity onPress={() => setShowConfirm(!showConfirm)} style={{ padding: 8 }}>
+                    <Ionicons name={showConfirm ? 'eye-off-outline' : 'eye-outline'} size={20} color={C.muted} />
+                  </TouchableOpacity>
+                </View>
+
+                <TouchableOpacity 
+                  style={{ backgroundColor: C.midGreen, paddingVertical: 14, borderRadius: 12, alignItems: 'center' }} 
+                  onPress={handleSubmit}
+                  disabled={loading}
+                >
+                  {loading ? <ActivityIndicator color="#fff" /> : <Text style={{ color: '#fff', fontWeight: '800', fontSize: 14 }}>Update Password</Text>}
+                </TouchableOpacity>
+              </>
+            )}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 export default function StaffDashboard({ navigation }: Props) {
   const [staff,         setStaff]         = useState<Staff | null>(null);
   const [activeBooks,   setActiveBooks]   = useState<ActiveBook[]>([]);
@@ -347,6 +492,12 @@ export default function StaffDashboard({ navigation }: Props) {
 
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loadingNotifs, setLoadingNotifs] = useState(false);
+
+    // Password State
+  const [showChangePassword, setShowChangePassword] = useState(false);
+  const [passwordLoading, setPasswordLoading] = useState(false);
+  const [passwordError, setPasswordError] = useState('');
+  const [passwordSuccess, setPasswordSuccess] = useState(false);
 
   const unreadCount = notifications.filter(n => !n.read).length;
 
@@ -428,6 +579,33 @@ export default function StaffDashboard({ navigation }: Props) {
     await SecureStore.deleteItemAsync('auth_token');
     navigation.reset({ index: 0, routes: [{ name: 'Login' as any }] });
   };
+  const handlePasswordSubmit = async (currentPassword: string, newPassword: string) => {
+    setPasswordError('');
+    setPasswordSuccess(false);
+    setPasswordLoading(true);
+
+    try {
+      // ⚠️ CHANGE THIS URL to match your backend route!
+      await api.put('/staff/change-password', {
+        current_password: currentPassword,
+        new_password: newPassword,
+        new_password_confirmation: newPassword,
+      });
+
+      setPasswordSuccess(true);
+      
+      setTimeout(() => {
+        setShowChangePassword(false);
+        setPasswordSuccess(false);
+      }, 2000);
+
+    } catch (error: any) {
+      const message = error.response?.data?.message || error.response?.data?.errors?.current_password?.[0] || 'Failed to change password.';
+      setPasswordError(message);
+    } finally {
+      setPasswordLoading(false);
+    }
+  };
 
   if (!staff) {
     return (
@@ -450,7 +628,8 @@ export default function StaffDashboard({ navigation }: Props) {
       <SafeAreaView style={s.headerSafe} edges={['top']}>
         <View style={s.headerTop}>
           <View style={s.brandRow}>
-            <Image source={{ uri: `${BASE_URL}/storage/images/lib.png` }} style={s.logo} />
+            <Image source={Logo} style={s.logo} />
+            {/* <Image source={{ uri: `${BASE_URL}/storage/images/icon.png` }} style={s.logo} /> */}
             <View>
               <Text style={s.libName}>Misamis Oriental</Text>
               <Text style={s.libSub}>Provincial Library</Text>
@@ -612,6 +791,19 @@ export default function StaffDashboard({ navigation }: Props) {
         staff={staff}
         onClose={() => setShowProfile(false)}
         onLogout={handleLogout}
+        onChangePassword={() => {
+          setShowProfile(false);
+          setShowChangePassword(true);
+        }}        
+      />
+      {/* 👇 IDUGANG KINI NGA BAG-O NGA MODAL 👇 */}
+      <ChangePasswordModal
+        visible={showChangePassword}
+        onClose={() => setShowChangePassword(false)}
+        onSubmit={handlePasswordSubmit}
+        loading={passwordLoading}
+        error={passwordError}
+        success={passwordSuccess}
       />
     </View>
   );

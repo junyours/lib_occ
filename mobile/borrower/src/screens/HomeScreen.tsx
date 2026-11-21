@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
   ActivityIndicator, Image, FlatList, StatusBar, Alert,
@@ -11,14 +11,18 @@ import { RootStackParamList } from '../navigation/AppNavigator';
 import api from '../api/client';
 import { Ionicons } from '@expo/vector-icons';
 import BorrowOutModal from './BorrowOutModal';
+import Logo from '../../assets/icon.png';
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL;
+// const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
-if (!API_URL) {
-  throw new Error('EXPO_PUBLIC_API_URL is not defined. Check your .env file.');
-}
-// Server root without the trailing /api, used for /storage image URLs
-export const BASE_URL = API_URL.replace(/\/api\/?$/, '');
+// if (!API_URL) {
+//   throw new Error('EXPO_PUBLIC_API_URL is not defined. Check your .env file.');
+// }
+// // Server root without the trailing /api, used for /storage image URLs
+// export const BASE_URL = API_URL.replace(/\/api\/?$/, ''); kana mao na 
+
+export const API_URL = 'http://192.168.1.81:8000/api';
+export const BASE_URL = 'http://192.168.1.81:8000';
 
 const C = {
   deepGreen:   '#0f4c2a',
@@ -95,6 +99,8 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   const [selectedNotification, setSelectedNotification] = useState<Notification | null>(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [savedBooks, setSavedBooks]           = useState<Set<number>>(new Set());
+  const [visibleCount, setVisibleCount] = useState(20);
+  const flatListRef = useRef<FlatList>(null);
 
   // ── API ──────────────────────────────────────────────────────
   const fetchNotifications = async () => {
@@ -190,6 +196,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   const searchRef = useRef('');
   const fetchBooks = useCallback(async (query?: string) => {
     setLoading(true);
+    setVisibleCount(20); // ✅ I-RESET SA 20 MATAG FETCH
     try {
       const params: any = {};
       const q = query !== undefined ? query : searchRef.current;
@@ -271,6 +278,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
                         borrowingId: borrowing.id,
                         bookId: bookId,
                         location: borrowedBook?.location || 'Main Floor',
+                        type: 'borrowed_in',
                       });
                     },
                   },
@@ -406,7 +414,8 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
     <View style={[s.header, { paddingTop: insets.top + 12 }]}>
       <View style={s.headerTop}>
         <View style={s.brandRow}>
-          <Image source={{ uri: `${BASE_URL}/storage/images/lib.png` }} style={s.logo} />
+          <Image source={Logo} style={s.logo} />
+          {/* <Image source={{ uri: `${BASE_URL}/storage/images/icon.png` }} style={s.logo} /> */} 
           <View>
             <Text style={s.libName}>Misamis Oriental</Text>
             <Text style={s.libSub}>Provincial Library</Text>
@@ -436,7 +445,8 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
       <StatusBar barStyle="light-content" backgroundColor={C.deepGreen} />
 
       <FlatList
-        data={books}
+        ref={flatListRef}   // ✅ IBUTANG DIRI — first prop
+        data={books.slice(0, visibleCount)} // ✅ Limitahan ang display
         keyExtractor={item => item.id.toString()}
         renderItem={({ item }) => <BookCard item={item} />}
         showsVerticalScrollIndicator={false}
@@ -577,7 +587,38 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
           ) : null
         }
         ListFooterComponent={
-          loading ? <ActivityIndicator size="large" color={C.midGreen} style={{ paddingVertical: 40 }} /> : null
+          loading ? (
+            <ActivityIndicator size="large" color={C.midGreen} style={{ paddingVertical: 40 }} />
+          ) : (
+            <>
+              {/* ✅ SEE MORE BUTTON */}
+              {visibleCount < books.length && (
+                <TouchableOpacity
+                  style={s.seeMoreBtn}
+                  onPress={() => setVisibleCount(prev => prev + 20)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={s.seeMoreTxt}>See More</Text>
+                  <Ionicons name="chevron-down" size={16} color={C.midGreen} />
+                </TouchableOpacity>
+              )}
+
+              {/* ✅ SEE LESS BUTTON */}
+              {visibleCount > 20 && (
+                <TouchableOpacity
+                  style={s.seeLessBtn}
+                  onPress={() => {
+                    setVisibleCount(20);
+                    flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <Text style={s.seeLessTxt}>See Less</Text>
+                  <Ionicons name="chevron-up" size={16} color={C.muted} />
+                </TouchableOpacity>
+              )}
+            </>
+          )
         }
       />
 
@@ -707,6 +748,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
                         borrowingId: payload.borrowing_id,
                         bookId: payload.book_id,
                         location: payload.location || 'Main Floor',
+                        type: 'borrowed_out',
                       });
                     }}
                   >
@@ -913,6 +955,45 @@ const s = StyleSheet.create({
   },
   btnDis:  { opacity: 0.38 },
   btnTxt:  { color: '#fff', fontSize: 11, fontWeight: '700' },
+
+    seeMoreBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: C.white,
+    marginHorizontal: 16,
+    marginTop: 4,
+    marginBottom: 16,
+    paddingVertical: 14,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: C.border,
+    shadowColor: C.deepGreen,
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  seeMoreTxt: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: C.midGreen,
+  },
+  seeLessBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginHorizontal: 16,
+    marginBottom: 16,
+    paddingVertical: 14,
+  },
+  seeLessTxt: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: C.muted,
+  },
 
   empty:      { alignItems: 'center', paddingVertical: 60, paddingHorizontal: 16 },
   emptyTitle: { fontSize: 17, fontWeight: '700', color: C.charcoal, marginTop: 14 },

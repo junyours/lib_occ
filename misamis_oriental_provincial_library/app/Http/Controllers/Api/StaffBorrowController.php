@@ -95,13 +95,15 @@ class StaffBorrowController extends Controller
      */
     public function returnWithDamage(Request $request)
     {
+        // 👇 1. UPDATED VALIDATION (Gi-usab ngadto sa array) 👇
         $request->validate([
             'barcode'             => 'required|exists:book_copies,barcode',
             'damage_description'  => 'nullable|string|max:500',
             'description'         => 'nullable|string|max:500',
             'borrower_name'       => 'nullable|string|max:255',
-            'guarantor_name'      => 'nullable|string|max:255',   // ✅ NEW
-            'damage_image'        => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
+            'guarantor_name'      => 'nullable|string|max:255',
+            'damage_images'       => 'nullable|array', // ✅ ARRAY NA
+            'damage_images.*'     => 'image|mimes:jpeg,png,jpg,webp|max:5120', // ✅ VALIDATION SA MATAG PIC
         ]);
 
         $copy = BookCopy::where('barcode', $request->barcode)->first();
@@ -118,13 +120,21 @@ class StaffBorrowController extends Controller
                         ?? 'Damaged during return';
 
         $borrowerName  = $request->input('borrower_name');
-        $guarantorName = $request->input('guarantor_name');   // ✅ NEW
+        $guarantorName = $request->input('guarantor_name');
 
-        // Handle image upload
-        $imagePath = null;
-        if ($request->hasFile('damage_image')) {
-            $imagePath = $request->file('damage_image')->store('damage-reports', 'public');
+        // 👇 2. UPDATED IMAGE SAVING (Loop para sa tanan pictures) 👇
+        $imagePaths = [];
+        if ($request->hasFile('damage_images')) {
+            foreach ($request->file('damage_images') as $image) {
+                // I-save ang matag file sa folder nga 'damage-reports'
+                $path = $image->store('damage-reports', 'public');
+                $imagePaths[] = $path;
+            }
         }
+        
+        // I-join ang tanan paths into one string nga gibuwag og koma ( , )
+        // Example output: "damage-reports/pic1.jpg,damage-reports/pic2.jpg"
+        $finalImagePath = count($imagePaths) > 0 ? implode(',', $imagePaths) : null;
 
         $borrowing->returned_by = auth()->id();
         $copy->update(['status' => 'damaged']);
@@ -136,8 +146,8 @@ class StaffBorrowController extends Controller
             'reported_by'    => auth()->id(),
             'description'    => $damageDescription,
             'borrower_name'  => $borrowerName,
-            'guarantor_name' => $guarantorName,   // ✅ NEW
-            'image_path'     => $imagePath,
+            'guarantor_name' => $guarantorName,
+            'image_path'     => $finalImagePath, // ✅ I-save ang gi-join nga string dinhi
             'status'         => 'pending',
         ]);
 
@@ -200,26 +210,44 @@ class StaffBorrowController extends Controller
     public function issueBorrowOut(Request $request)
     {
         $request->validate([
-        'barcode' => 'required|exists:book_copies,barcode',
+            'barcode' => 'required|exists:book_copies,barcode',
         ]);
 
         $copy = BookCopy::where('barcode', $request->barcode)->firstOrFail();
 
-        // Find any approved, active borrowing for this book (both types)
+        // Find the active borrowing request for this book
         $borrowing = Borrowing::where('book_id', $copy->book_id)
-            ->where('status', Borrowing::STATUS_APPROVED)
             ->whereNull('returned_at')
+            ->where(function ($query) {
+                // Borrow-In: allow pending or approved requests
+                $query->where(function ($q) {
+                    $q->where('type', 'borrowed_in')
+                        ->whereIn('status', [
+                            Borrowing::STATUS_PENDING,
+                            Borrowing::STATUS_APPROVED,
+                        ]);
+                })
+
+                // Borrow-Out: approved requests only
+                ->orWhere(function ($q) {
+                    $q->where('type', 'borrowed_out')
+                        ->where('status', Borrowing::STATUS_APPROVED);
+                });
+            })
+            ->orderBy('created_at', 'asc')
             ->first();
 
         if (!$borrowing) {
             return response()->json([
-                'message' => 'No approved borrowing request found for this book.'
+                'message' => 'No active borrowing request found for this book.'
             ], 404);
         }
 
         // Validate copy availability
         if ($copy->status !== 'available') {
-            return response()->json(['message' => 'This copy is not available.'], 400);
+            return response()->json([
+                'message' => 'This copy is not available.'
+            ], 400);
         }
 
         // Ensure the copy belongs to the correct book
@@ -231,39 +259,50 @@ class StaffBorrowController extends Controller
 
         try {
             DB::transaction(function () use ($borrowing, $copy) {
+
                 // Mark copy as borrowed
-                $copy->update(['status' => 'borrowed']);
+                $copy->update([
+                    'status' => 'borrowed'
+                ]);
 
-                // Update borrowing record
+                // Update existing borrowing record
                 $borrowing->copy_id = $copy->id;
-
-                
-                // ✅ SET the staff who confirmed the borrowing
                 $borrowing->borrowed_by = auth()->id();
-                
-                $borrowing->markAsBorrowed(); // sets status, borrowed_at, due_date (based on type)
+
+                // Complete the borrowing request
+                $borrowing->markAsBorrowed();
                 $borrowing->save();
 
                 // Notify the borrower
-                $loanTypeLabel = $borrowing->type === 'borrowed_out' ? 'take-home' : 'in-library';
+                $loanTypeLabel = $borrowing->type === 'borrowed_out'
+                    ? 'take-home'
+                    : 'in-library';
+
                 Notification::create([
-                    'user_id'  => $borrowing->borrower->user_id,
-                    'type'     => 'borrow_success',
-                    'title'    => 'Book Borrowed Successfully',
-                    'message'  => 'You have successfully borrowed "' . $borrowing->book->title . '" for ' . $loanTypeLabel . ' use. Due date: ' . $borrowing->due_date->format('M d, Y h:i A'),
-                    'data'     => ['borrowing_id' => $borrowing->id],
+                    'user_id' => $borrowing->borrower->user_id,
+                    'type' => 'borrow_success',
+                    'title' => 'Book Borrowed Successfully',
+                    'message' => 'You have successfully borrowed "' .
+                        $borrowing->book->title .
+                        '" for ' . $loanTypeLabel .
+                        ' use. Due date: ' .
+                        $borrowing->due_date->format('M d, Y h:i A'),
+                    'data' => [
+                        'borrowing_id' => $borrowing->id
+                    ],
                 ]);
 
                 Log::info('Book issued by staff', [
                     'borrowing_id' => $borrowing->id,
-                    'copy_id'      => $copy->id,
-                    'type'         => $borrowing->type,
-                    'staff_id'     => auth()->id()
+                    'copy_id' => $copy->id,
+                    'type' => $borrowing->type,
+                    'staff_id' => auth()->id()
                 ]);
             });
 
             return response()->json([
-                'message' => 'Book issued successfully to ' . $borrowing->borrower->full_name,
+                'message' => 'Book issued successfully to ' .
+                    $borrowing->borrower->full_name,
                 'borrower' => $borrowing->borrower->full_name,
                 'book_title' => $borrowing->book->title,
                 'due_date' => $borrowing->due_date->format('Y-m-d H:i:s'),
@@ -271,7 +310,10 @@ class StaffBorrowController extends Controller
 
         } catch (\Throwable $e) {
             Log::error('Issuance failed: ' . $e->getMessage());
-            return response()->json(['message' => 'An error occurred while issuing the book.'], 500);
+
+            return response()->json([
+                'message' => 'An error occurred while issuing the book.'
+            ], 500);
         }
     }
 

@@ -23,7 +23,8 @@ class BookController extends Controller
             // ✅ NEW: Exclude books that have any damaged copies
             ->whereDoesntHave('copies', function ($q) {
                 $q->where('status', 'damaged');
-            });
+            })
+            ->orderBy('created_at', 'desc');
 
         if ($request->filled('search')) {
             $search = $request->search;
@@ -36,6 +37,11 @@ class BookController extends Controller
 
         if ($request->filled('category_id')) {
             $query->where('category_id', $request->category_id);
+        }
+
+            // ✅ NEW: Date Added Filter
+        if ($request->filled('date_added')) {
+            $query->whereDate('created_at', $request->date_added);
         }
 
         $books = $query->with('category')->paginate(10);
@@ -140,8 +146,14 @@ class BookController extends Controller
     /**
      * Get borrowing history for a specific book copy (AJAX).
      */
-    public function copyHistory(BookCopy $copy)
+    public function copyHistory($copyId)
     {
+        $copy = BookCopy::find($copyId);
+
+        if (!$copy) {
+            return response()->json(['error' => 'Copy not found'], 404);
+        }
+
         $history = $copy->borrowings()
             ->with('borrowerInfo', 'borrower')
             ->orderBy('borrowed_at', 'desc')
@@ -228,6 +240,54 @@ class BookController extends Controller
     {
         $copies = $book->copies()->where('status', 'available')->get(['id', 'barcode']);
         return response()->json($copies);
+    }
+
+
+    public function printBarcodes(Request $request)
+    {
+        $query = BookCopy::with('book');
+
+        // 1. Filter by Category IDs (Array gikan sa JavaScript)
+        if ($request->filled('category_ids')) {
+            $query->whereHas('book', function ($q) use ($request) {
+                $q->whereIn('category_id', $request->category_ids);
+            });
+        }
+
+        // 2. Filter by Date (Daily, Weekly, Monthly, Yearly)
+        if ($request->filled('period') && $request->filled('date')) {
+            $date = \Carbon\Carbon::parse($request->date)->startOfDay(); // Ensure start of day
+            $period = $request->period;
+
+            switch ($period) {
+                case 'daily':
+                    $query->whereDate('created_at', $date->toDateString());
+                    break;
+                case 'weekly':
+                    // Kuhaon ang Lunes (startOfWeek) ug Domingo (endOfWeek)
+                    $startOfWeek = $date->copy()->startOfWeek(\Carbon\Carbon::MONDAY)->startOfDay();
+                    $endOfWeek   = $date->copy()->endOfWeek(\Carbon\Carbon::SUNDAY)->endOfDay();
+                    
+                    $query->whereBetween('created_at', [$startOfWeek, $endOfWeek]);
+                    break;
+                case 'monthly':
+                    $query->whereMonth('created_at', $date->month)
+                          ->whereYear('created_at', $date->year);
+                    break;
+                case 'yearly':
+                    $query->whereYear('created_at', $date->year);
+                    break;
+            }
+        }
+
+        // 3. Filter for "Print All Copies" (scope=all)
+        if ($request->filled('scope') && $request->scope === 'all') {
+            // Optional: filter to available only
+        }
+
+        $copies = $query->get();
+
+        return view('admin.books.print-barcodes', compact('copies'));
     }
 
     /**
@@ -342,10 +402,37 @@ class BookController extends Controller
         $query = Book::where('is_active', true)
             ->whereNull('shelf_section_row_id');
 
+        // ✅ DATE FILTER
+        if ($request->filled('date_filter') && $request->filled('date_value')) {
+            $date = \Carbon\Carbon::parse($request->date_value);
+            $filter = $request->date_filter;
+
+            switch ($filter) {
+                case 'daily':
+                    $query->whereDate('created_at', $date);
+                    break;
+                case 'weekly':
+                    $query->whereBetween('created_at', [
+                        $date->copy()->startOfWeek(\Carbon\Carbon::MONDAY)->startOfDay(),
+                        $date->copy()->endOfWeek(\Carbon\Carbon::SUNDAY)->endOfDay()
+                    ]);
+                    break;
+                case 'monthly':
+                    $query->whereMonth('created_at', $date->month)
+                          ->whereYear('created_at', $date->year);
+                    break;
+                case 'yearly':
+                    $query->whereYear('created_at', $date->year);
+                    break;
+            }
+        }
+
+        // Category filter (existing)
         if ($request->filled('category_ids') && is_array($request->category_ids)) {
             $query->whereIn('category_id', $request->category_ids);
         }
 
+        // Search filter (existing)
         if ($request->filled('q')) {
             $search = $request->q;
             $query->where(function ($q) use ($search) {
@@ -355,6 +442,10 @@ class BookController extends Controller
             });
         }
 
+        // ✅ TOTAL COUNT (sa dili pa i-limit)
+        $totalCount = $query->count();
+
+        // ✅ FETCH BOOKS (limit 30)
         $books = $query->select('id', 'title', 'author', 'call_number', 'cover_image')
             ->limit(30)
             ->get()
@@ -368,7 +459,11 @@ class BookController extends Controller
                 ];
             });
 
-        return response()->json($books);
+        // ✅ BAG-ONG RESPONSE FORMAT (books + total)
+        return response()->json([
+            'books' => $books,
+            'total' => $totalCount,
+        ]);
     }
 
     /* ─── Private Helpers ─── */

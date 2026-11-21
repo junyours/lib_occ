@@ -43,29 +43,34 @@ export default function DamageScreen({ navigation, route }: Props) {
 
   const [borrowerName, setBorrowerName] = useState(route.params?.borrowerName ?? '');
   const [useCustomName, setUseCustomName] = useState(false);
-  const [guarantorName, setGuarantorName] = useState('');   // ✅ NEW: Guarantor
+  const [guarantorName, setGuarantorName] = useState('');
 
   const [description, setDescription] = useState('');
-  const [imageUri, setImageUri] = useState<string | null>(null);
+  
+  // ✅ GIKAN SA USA KA STRING, GINAHIMO NATO NGA ARRAY (List of images)
+  const [images, setImages] = useState<string[]>([]);
+  
   const [loading, setLoading] = useState(false);
 
-  // Pick image from gallery
+  // Pick MULTIPLE images from gallery
   const pickFromGallery = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
-      Alert.alert('Permission Required', 'Please allow gallery access to attach a photo.');
+      Alert.alert('Permission Required', 'Please allow gallery access to attach photos.');
       return;
     }
 
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      aspect: [4, 3],
+      allowsMultipleSelection: true, // ✅ ALLOW MULTIPLE
+      selectionLimit: 5, // ✅ MAXIMUM 5 PICTURES (pwede nimo usbon)
       quality: 0.7,
     });
 
     if (!result.canceled && result.assets?.length > 0) {
-      setImageUri(result.assets[0].uri);
+      // Kuhaon tanan nga URI ug idugang sa daan nga listahan
+      const newUris = result.assets.map(asset => asset.uri);
+      setImages(prev => [...prev, ...newUris]);
     }
   };
 
@@ -84,7 +89,8 @@ export default function DamageScreen({ navigation, route }: Props) {
     });
 
     if (!result.canceled && result.assets?.length > 0) {
-      setImageUri(result.assets[0].uri);
+      // Idugang ang bag-ong picture sa listahan
+      setImages(prev => [...prev, result.assets[0].uri]);
     }
   };
 
@@ -100,6 +106,11 @@ export default function DamageScreen({ navigation, route }: Props) {
       ],
       { cancelable: true }
     );
+  };
+
+  // Function para tangtangon ang specific nga picture
+  const removeImage = (indexToRemove: number) => {
+    setImages(prev => prev.filter((_, index) => index !== indexToRemove));
   };
 
   const handleSubmit = async () => {
@@ -118,24 +129,25 @@ export default function DamageScreen({ navigation, route }: Props) {
 
     setLoading(true);
     try {
-      // Build FormData to support file upload
       const formData = new FormData();
       formData.append('barcode', barcode.trim());
       formData.append('damage_description', description.trim());
       formData.append('borrower_name', useCustomName ? borrowerName.trim() : (borrowerName.trim() || ''));
-      formData.append('guarantor_name', guarantorName.trim());   // ✅ NEW: Guarantor
+      formData.append('guarantor_name', guarantorName.trim());
 
-      if (imageUri) {
-        const filename = imageUri.split('/').pop() || 'damage.jpg';
+      // ✅ LOOP PARA SA TANAN NGA PICTURES
+      images.forEach((uri, index) => {
+        const filename = uri.split('/').pop() || `damage_${index}.jpg`;
         const ext = filename.split('.').pop()?.toLowerCase() || 'jpg';
         const mimeType = ext === 'png' ? 'image/png' : 'image/jpeg';
 
-        formData.append('damage_image', {
-          uri: imageUri,
+        // Gi-append nato nga array (e.g., damage_images[0], damage_images[1])
+        formData.append(`damage_images[${index}]`, {
+          uri: uri,
           name: filename,
           type: mimeType,
         } as any);
-      }
+      });
 
       const response = await api.post('/staff/return-with-damage', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
@@ -251,10 +263,10 @@ export default function DamageScreen({ navigation, route }: Props) {
           </TouchableOpacity>
         </View>
 
-        {/* ✅ NEW: Guarantor Field */}
+        {/* Guarantor Field */}
         <Text style={styles.label}>
           Guarantor Name{' '}
-          <Text style={{ color: C.muted, fontWeight: '500' }}>(optional)</Text>
+          <Text style={{ color: C.muted, fontWeight: '500' }}></Text>
         </Text>
         <View style={styles.inputWrap}>
           <Ionicons name="shield-checkmark-outline" size={18} color={C.muted} />
@@ -301,56 +313,54 @@ export default function DamageScreen({ navigation, route }: Props) {
         </View>
 
         {/* Damage Photo Section */}
-        <Text style={styles.label}>Damage Photo <Text style={{ color: C.muted, fontWeight: '500' }}>(optional)</Text></Text>
+        <Text style={styles.label}>Damage Photos <Text style={{ color: C.muted, fontWeight: '500' }}></Text></Text>
 
-        {imageUri ? (
-          <View style={styles.imagePreviewWrap}>
-            <Image source={{ uri: imageUri }} style={styles.imagePreview} resizeMode="cover" />
-            <TouchableOpacity
-              style={styles.removeImageBtn}
-              onPress={() => setImageUri(null)}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="close" size={16} color="#fff" />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.retakeBtn}
-              onPress={showImageOptions}
-              activeOpacity={0.85}
-            >
-              <Ionicons name="camera-reverse-outline" size={14} color={C.white} />
-              <Text style={styles.retakeBtnText}>Retake</Text>
-            </TouchableOpacity>
-          </View>
-        ) : (
-          <View style={styles.imageActionRow}>
-            <TouchableOpacity
-              style={styles.imageActionBtn}
-              onPress={captureFromCamera}
-              activeOpacity={0.85}
-              disabled={loading}
-            >
-              <View style={styles.imageActionIcon}>
-                <Ionicons name="camera" size={22} color={C.midGreen} />
+        {/* ✅ GALLERY PREVIEW (Multiple Images) */}
+        {images.length > 0 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }}>
+            {images.map((uri, index) => (
+              <View key={index} style={styles.imagePreviewWrap}>
+                <Image source={{ uri }} style={styles.imagePreview} resizeMode="cover" />
+                <TouchableOpacity
+                  style={styles.removeImageBtn}
+                  onPress={() => removeImage(index)}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons name="close" size={16} color="#fff" />
+                </TouchableOpacity>
               </View>
-              <Text style={styles.imageActionLabel}>Take Photo</Text>
-              <Text style={styles.imageActionSub}>Use camera</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.imageActionBtn}
-              onPress={pickFromGallery}
-              activeOpacity={0.85}
-              disabled={loading}
-            >
-              <View style={styles.imageActionIcon}>
-                <Ionicons name="images" size={22} color={C.blue} />
-              </View>
-              <Text style={styles.imageActionLabel}>Gallery</Text>
-              <Text style={styles.imageActionSub}>Choose existing</Text>
-            </TouchableOpacity>
-          </View>
+            ))}
+          </ScrollView>
         )}
+
+        {/* Image Action Buttons */}
+        <View style={styles.imageActionRow}>
+          <TouchableOpacity
+            style={styles.imageActionBtn}
+            onPress={captureFromCamera}
+            activeOpacity={0.85}
+            disabled={loading || images.length >= 5} // Limitahan kung 5 na
+          >
+            <View style={styles.imageActionIcon}>
+              <Ionicons name="camera" size={22} color={C.midGreen} />
+            </View>
+            <Text style={styles.imageActionLabel}>Take Photo</Text>
+            <Text style={styles.imageActionSub}>Use camera</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.imageActionBtn}
+            onPress={pickFromGallery}
+            activeOpacity={0.85}
+            disabled={loading || images.length >= 5}
+          >
+            <View style={styles.imageActionIcon}>
+              <Ionicons name="images" size={22} color={C.blue} />
+            </View>
+            <Text style={styles.imageActionLabel}>Gallery</Text>
+            <Text style={styles.imageActionSub}>Choose existing</Text>
+          </TouchableOpacity>
+        </View>
 
         {/* Submit Button */}
         <TouchableOpacity
@@ -575,26 +585,30 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: C.muted,
   },
+  
+  // ✅ GIBAG-O ANG STYLE PARA SA PREVIEW (Horizontal Scroll)
   imagePreviewWrap: {
     position: 'relative',
-    borderRadius: 14,
+    width: 120,     // Ipadako gamay para klaro
+    height: 120,
+    borderRadius: 12,
     overflow: 'hidden',
-    marginBottom: 20,
+    marginRight: 12, // Distansya sa tupad
     borderWidth: 1.5,
     borderColor: C.border,
     backgroundColor: '#000',
   },
   imagePreview: {
     width: '100%',
-    height: 220,
+    height: '100%',
   },
   removeImageBtn: {
     position: 'absolute',
-    top: 10,
-    right: 10,
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    top: 6,
+    right: 6,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     backgroundColor: 'rgba(0,0,0,0.7)',
     alignItems: 'center',
     justifyContent: 'center',

@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, ActivityIndicator,
-  Modal, ScrollView, Alert, StyleSheet, Dimensions,
+  Modal, ScrollView, Alert, StyleSheet, Dimensions, Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import api from '../api/client';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -92,6 +93,37 @@ function computeDueDate(loanType: LoanType): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${due.getFullYear()}-${p(due.getMonth()+1)}-${p(due.getDate())} ${p(due.getHours())}:${p(due.getMinutes())}`;
 }
+
+/* ─── Date of Birth helpers ─── */
+const MONTH_NAMES = [
+  'January','February','March','April','May','June',
+  'July','August','September','October','November','December',
+];
+
+// Display format, e.g. "March 5, 2000"
+function formatDob(d: Date): string {
+  return `${MONTH_NAMES[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+}
+
+// API format "YYYY-MM-DD" (uses local date parts, so no timezone shift)
+function toApiDate(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+// Current age based on today's date (birthday-aware)
+function computeAge(dob: Date): number {
+  const today = new Date();
+  let years = today.getFullYear() - dob.getFullYear();
+  const monthDiff = today.getMonth() - dob.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
+    years--;
+  }
+  return years;
+}
+
+const DOB_MIN_DATE = new Date(1900, 0, 1);
+const DOB_DEFAULT  = new Date(2000, 0, 1);
 
 /* ─── Sub-components ─── */
 function SectionHeader({ icon, title }: { icon: any; title: string }) {
@@ -187,6 +219,89 @@ function PickerSheet({ label, value, options, onSelect, placeholder }: {
   );
 }
 
+/* ✅ NEW: Date picker field (Android = native dialog, iOS = bottom sheet spinner) */
+function DatePickerField({ label, value, onChange, placeholder, displayText, minimumDate, maximumDate }: {
+  label: string;
+  value: Date | null;
+  onChange: (d: Date) => void;
+  placeholder: string;
+  displayText?: string;   // text shown in the field after a date is picked (e.g. "21 years old")
+  minimumDate?: Date;
+  maximumDate?: Date;
+}) {
+  const [open, setOpen] = useState(false);
+  const [temp, setTemp] = useState<Date>(value ?? DOB_DEFAULT);
+
+  const openPicker = () => {
+    setTemp(value ?? DOB_DEFAULT);
+    setOpen(true);
+  };
+
+  const handleChange = (event: DateTimePickerEvent, selected?: Date) => {
+    if (Platform.OS === 'android') {
+      setOpen(false);
+      if (event.type === 'set' && selected) onChange(selected);
+    } else if (selected) {
+      setTemp(selected);
+    }
+  };
+
+  return (
+    <>
+      <TouchableOpacity style={s.pickerBtn} onPress={openPicker} activeOpacity={0.75}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+          <Ionicons name="calendar-outline" size={15} color={C.muted} />
+          <Text style={[s.pickerTxt, !value && { color: C.muted }]} numberOfLines={1}>
+            {value ? (displayText ?? formatDob(value)) : placeholder}
+          </Text>
+        </View>
+        <Ionicons name="chevron-down" size={14} color={C.muted} />
+      </TouchableOpacity>
+
+      {/* Android: native dialog */}
+      {open && Platform.OS === 'android' && (
+        <DateTimePicker
+          value={temp}
+          mode="date"
+          display="default"
+          minimumDate={minimumDate}
+          maximumDate={maximumDate}
+          onChange={handleChange}
+        />
+      )}
+
+      {/* iOS: bottom sheet with spinner */}
+      {Platform.OS === 'ios' && (
+        <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
+          <TouchableOpacity style={s.pickerOverlay} activeOpacity={1} onPress={() => setOpen(false)} />
+          <View style={s.pickerSheet}>
+            <View style={s.pickerHandle} />
+            <View style={s.pickerHead}>
+              <TouchableOpacity onPress={() => setOpen(false)}>
+                <Text style={s.dateCancelTxt}>Cancel</Text>
+              </TouchableOpacity>
+              <Text style={s.pickerHeadTxt}>{label}</Text>
+              <TouchableOpacity onPress={() => { onChange(temp); setOpen(false); }}>
+                <Text style={s.dateDoneTxt}>Done</Text>
+              </TouchableOpacity>
+            </View>
+            <DateTimePicker
+              value={temp}
+              mode="date"
+              display="spinner"
+              minimumDate={minimumDate}
+              maximumDate={maximumDate}
+              onChange={handleChange}
+              style={{ height: 190 }}
+            />
+            <View style={{ height: 20 }} />
+          </View>
+        </Modal>
+      )}
+    </>
+  );
+}
+
 function StepBar({ step, totalSteps, labels }: { step: number; totalSteps: number; labels: string[] }) {
   return (
     <View style={s.stepBar}>
@@ -227,7 +342,11 @@ export default function ManualTransactionModal({ visible, onClose, navigation }:
   const [phone,      setPhone]      = useState('');
   const [gender,     setGender]     = useState('');
   const [civilStatus,setCivilStatus]= useState('');
-  const [age,        setAge]        = useState('');
+
+  // ✅ CHANGED: Date of Birth replaces manual Age input
+  const [dob, setDob] = useState<Date | null>(null);
+  // Age is always derived from DOB (never typed)
+  const age: number | null = dob ? computeAge(dob) : null;
 
   // ID
   const [idType,   setIdType]   = useState('');
@@ -366,7 +485,7 @@ export default function ManualTransactionModal({ visible, onClose, navigation }:
     setStep(0);
     setFirstName(''); setLastName(''); setMiddleName('');
     setEmail(''); setPhone('');
-    setGender(''); setCivilStatus(''); setAge('');
+    setGender(''); setCivilStatus(''); setDob(null);
     setIdType(''); setIdNumber('');
     setCity(''); setBarangay(''); setStreet(''); setPostalCode('');
     setCountry(''); setProvince('');
@@ -412,9 +531,11 @@ export default function ManualTransactionModal({ visible, onClose, navigation }:
       else if (!/^\d{11}$/.test(phone))     e.phone = 'Phone must be exactly 11 digits';
       if (!gender)            e.gender     = 'Please select a gender';
       if (!civilStatus)       e.civilStatus = 'Please select a civil status';
-      if (!age.trim())        e.age        = 'Age is required';
-      else if (!/^\d+$/.test(age)) e.age   = 'Age must be a number';
-      else if (parseInt(age) < 1 || parseInt(age) > 120) e.age = 'Age must be between 1 and 120';
+
+      // ✅ CHANGED: validate Date of Birth instead of typed age
+      if (!dob)                         e.dob = 'Age is required — tap to select your birthday';
+      else if (dob.getTime() > Date.now()) e.dob = 'Birthday cannot be in the future';
+      else if (age === null || age < 1 || age > 120) e.dob = 'Age must be between 1 and 120';
     } else if (currentLabel === 'Valid ID') {
       if (!idType)            e.idType     = 'Please select an ID type';
       if (!idNumber.trim())   e.idNumber   = 'ID number is required';
@@ -487,6 +608,7 @@ export default function ManualTransactionModal({ visible, onClose, navigation }:
       phone,
       gender,
       civil_status: civilStatus,
+      // ✅ CHANGED: age is auto-computed from the picked Date of Birth (DOB itself is not sent)
       age,
       id_type: idType,
       id_number: idNumber,
@@ -617,32 +739,38 @@ export default function ManualTransactionModal({ visible, onClose, navigation }:
               </Field>
             </View>
           </View>
-          <View style={s.row2}>
-            <View style={{ flex: 1 }}>
-              <Field label="Phone" required error={errors.phone}>
-                <TInput
-                  value={phone}
-                  onChangeText={(t: string) => setPhone(sanitizePhone(t))}
-                  placeholder="09XXXXXXXXX"
-                  icon="call-outline"
-                  keyboardType="numeric"
-                  maxLength={11}
-                />
-              </Field>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Field label="Age" required error={errors.age}>
-                <TInput
-                  value={age}
-                  onChangeText={setAge}
-                  placeholder="e.g. 25"
-                  keyboardType="numeric"
-                  maxLength={3}
-                  icon="calendar-outline"
-                />
-              </Field>
-            </View>
-          </View>
+
+          <Field label="Phone" required error={errors.phone}>
+            <TInput
+              value={phone}
+              onChangeText={(t: string) => setPhone(sanitizePhone(t))}
+              placeholder="09XXXXXXXXX"
+              icon="call-outline"
+              keyboardType="numeric"
+              maxLength={11}
+            />
+          </Field>
+
+          {/* ✅ CHANGED: Date of Birth (picker) + Age (auto, read-only) */}
+          {/* ✅ Single AGE field: tap → pick birthday → shows "21 years old" */}
+          <Field label="Age" required error={errors.dob}>
+            <DatePickerField
+              label="Select Birthday"
+              value={dob}
+              onChange={(d) => {
+                setDob(d);
+                setErrors(prev => { const { dob: _omit, ...rest } = prev; return rest; });
+              }}
+              placeholder="Tap to select your birthday"
+              displayText={
+                age !== null && age >= 0
+                  ? `${age} year${age === 1 ? '' : 's'} old`
+                  : undefined
+              }
+              minimumDate={DOB_MIN_DATE}
+              maximumDate={new Date()}
+            />
+          </Field>
         </>
       );
     }
@@ -1013,7 +1141,7 @@ export default function ManualTransactionModal({ visible, onClose, navigation }:
               <Text style={[s.input, { color: C.charcoal }]}>
                 {formatDueDateDisplay(dueDate)}
               </Text>
-              <Text style={{ fontSize: 10, color: C.muted, backgroundColor: C.lightGreen, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5 }}>auto</Text>
+              <Text style={s.autoBadge}>auto</Text>
             </View>
             <Text style={s.hint}>Calculated automatically. Adjust at the counter if needed.</Text>
           </Field>
@@ -1159,6 +1287,10 @@ const s = StyleSheet.create({
   input:     { flex: 1, fontSize: 13, color: C.charcoal },
   row2:      { flexDirection: 'row', gap: 10 },
 
+  // ✅ NEW: read-only auto Age box + shared "auto" badge
+  ageBox:    { backgroundColor: C.lightGreen, paddingVertical: 11 },
+  autoBadge: { fontSize: 10, color: C.muted, backgroundColor: C.lightGreen, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5, overflow: 'hidden' },
+
   dropdown:          { borderWidth: 1.5, borderColor: C.border, borderRadius: 12, backgroundColor: C.white, marginTop: 4, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 4 },
   dropdownItem:      { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12 },
   dropdownItemBorder:{ borderBottomWidth: 1, borderBottomColor: C.border },
@@ -1231,6 +1363,10 @@ const s = StyleSheet.create({
   pickerItemActive:{ backgroundColor: C.paleGreen, paddingHorizontal: 8, borderRadius: 8 },
   pickerItemTxt:   { fontSize: 13, color: C.charcoal },
 
+  // ✅ NEW: iOS date picker sheet buttons
+  dateCancelTxt: { fontSize: 14, fontWeight: '600', color: C.muted },
+  dateDoneTxt:   { fontSize: 14, fontWeight: '800', color: C.midGreen },
+
   navBar:   { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 14, borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.white, gap: 10 },
   backBtn:  { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1.5, borderColor: C.border, backgroundColor: C.paleGreen },
   backTxt:  { fontSize: 13, fontWeight: '700', color: C.midGreen },
@@ -1238,4 +1374,4 @@ const s = StyleSheet.create({
   nextTxt:  { fontSize: 13, fontWeight: '700', color: C.white },
   submitBtn:{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 13, borderRadius: 12, backgroundColor: C.deepGreen },
   submitTxt:{ fontSize: 13, fontWeight: '800', color: C.white },
-});
+}); 

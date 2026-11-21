@@ -22,7 +22,7 @@ import { useRoute, RouteProp } from '@react-navigation/native';
 import type { TabParamList } from '../navigation/AppNavigator';
 import api from '../api/client';
 
-const BASE_URL = 'http://192.168.43.159:8000';
+const BASE_URL = 'http://192.168.1.81:8000';
 
 const C = {
   deepGreen:   '#0f4c2a',
