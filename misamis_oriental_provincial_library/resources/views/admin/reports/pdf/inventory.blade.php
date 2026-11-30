@@ -1,6 +1,13 @@
 <!DOCTYPE html>
 <html>
 <head>
+    @php
+    $adminSetting = \App\Models\AdminSetting::getGlobalSettings();
+
+    $logoPath = $adminSetting->logo_path
+        ? storage_path('app/public/' . $adminSetting->logo_path)
+        : public_path('storage/images/adaptive-icon.png');
+    @endphp
     <meta charset="utf-8">
     <title>Inventory Report</title>
     <style>
@@ -284,7 +291,7 @@
     {{-- ── Header ── --}}
     <div class="header">
         <div class="header-top">
-            <img src="{{ public_path('storage/images/adaptive-icon.png') }}" class="logo" alt="Library Logo">
+            <img src="{{ $logoPath }}" class="logo" alt="Library Logo">
             <div class="lib-info">
                 <div class="lib-name">Misamis Oriental Provincial Library</div>
                 <div class="lib-sub">Cagayan de Oro City, Misamis Oriental</div>

@@ -62,7 +62,12 @@ class DashboardController extends Controller
         $totalCategories = Category::count();
 
         // === Pending Verifications ===
-        $pendingVerifications = Borrower::where('verification_status', 'pending')->count();
+        $pendingVerifications = Borrower::whereNotNull('user_id')
+            ->where('verification_status', 'pending')
+            ->whereDoesntHave('borrowings', function ($q) {
+                $q->where('is_manual', true);
+            })
+            ->count();
 
         // ========= NEW FOR UPDATED DASHBOARD =========
 
@@ -95,18 +100,11 @@ class DashboardController extends Controller
             ];
         }
 
-        // 4. Weekly Registrations (last 8 weeks) – for the registration chart
-        $weeklyRegistrations = [];
-        for ($i = 7; $i >= 0; $i--) {
-            $weekStart = Carbon::now('Asia/Manila')->subWeeks($i)->startOfWeek();
-            $weekEnd = $weekStart->copy()->endOfWeek();
-            $weekLabel = $weekStart->format('M d') . ' - ' . $weekEnd->format('M d');
-            $count = Borrower::whereBetween('created_at', [$weekStart, $weekEnd])->count();
-            $weeklyRegistrations[] = (object) [
-                'week' => $weekLabel,
-                'count' => $count,
-            ];
-        }
+        // 4. Recently Added Books (latest 8 books)
+        $recentlyAddedBooks = Book::with('category')
+            ->latest('created_at')
+            ->take(8)
+            ->get();
 
         // 5. Most Borrowed Books (borrow_count >= 5, top 10)
         $mostBorrowed = Borrowing::select('book_id', DB::raw('COUNT(*) as borrow_count'))
@@ -135,6 +133,131 @@ class DashboardController extends Controller
                 $item->borrower_name = $item->borrower->full_name ?? 'N/A';
                 return $item;
             });
+        
+        
+        // ========= NEEDS ATTENTION MONITORING =========
+
+        $now = Carbon::now('Asia/Manila');
+        $nearDueLimit = $now->copy()->addDays(2);
+
+        // 1. Transactions: overdue and near-due active transactions
+        $transactionAttentionCount = Borrowing::where('status', 'borrowed')
+            ->whereNull('returned_at')
+            ->where('due_date', '<=', $nearDueLimit)
+            ->count();
+
+        // 2. Borrow Requests: pending Borrow-Out requests
+        $borrowRequestCount = Borrowing::where('type', 'borrowed_out')
+            ->where('is_manual', 0)
+            ->where('status', 'pending')
+            ->count();
+
+        // 3. Borrower Verification: pending app registrations only
+        $borrowerVerificationCount = Borrower::whereNotNull('user_id')
+            ->where('verification_status', 'pending')
+            ->whereDoesntHave('borrowings', function ($q) {
+                $q->where('is_manual', true);
+            })
+            ->count();
+
+        // 4. Book Damage Reports
+        $damageReportCount = DamageReport::where('status', 'pending')
+            ->count();
+
+        // 5. Floor Layout: books not yet assigned to a shelf section row
+        $floorLayoutCount = Book::whereNull('shelf_section_row_id')->count();
+
+        // 6. Collection Management: all books
+        $collectionCount = Book::count();
+
+        // 7. Manual Transactions: active manual transactions
+        $manualTransactionCount = Borrowing::where('is_manual', 1)
+            ->whereIn('status', ['pending', 'borrowed'])
+            ->count();
+
+        // 8. Returns Monitoring: completed returned transactions
+        $returnsMonitoringCount = Borrowing::where('status', 'returned')
+            ->whereNotNull('returned_at')
+            ->count();
+
+        // 9. Staff Monitoring: inactive staff accounts
+        $staffMonitoringCount = DB::table('staff')
+            ->where('is_active', 0)
+            ->count();
+
+        // Build all nine categories
+        $needsAttention = collect([
+            [
+                'name' => 'Transactions',
+                'count' => $transactionAttentionCount,
+                'priority' => 'Urgent',
+                'priority_order' => 1,
+            ],
+            [
+                'name' => 'Borrow Requests',
+                'count' => $borrowRequestCount,
+                'priority' => 'High',
+                'priority_order' => 2,
+            ],
+            [
+                'name' => 'Borrower Verification',
+                'count' => $borrowerVerificationCount,
+                'priority' => 'High',
+                'priority_order' => 2,
+            ],
+            [
+                'name' => 'Book Damage Reports',
+                'count' => $damageReportCount,
+                'priority' => 'High',
+                'priority_order' => 2,
+            ],
+            [
+                'name' => 'Floor Layout',
+                'count' => $floorLayoutCount,
+                'priority' => 'Medium',
+                'priority_order' => 3,
+            ],
+            [
+                'name' => 'Collection Management',
+                'count' => $collectionCount,
+                'priority' => 'Medium',
+                'priority_order' => 3,
+            ],
+            [
+                'name' => 'Manual Transactions',
+                'count' => $manualTransactionCount,
+                'priority' => 'Monitor',
+                'priority_order' => 4,
+            ],
+            [
+                'name' => 'Returns Monitoring',
+                'count' => $returnsMonitoringCount,
+                'priority' => 'Medium',
+                'priority_order' => 3,
+            ],
+            [
+                'name' => 'Staff Monitoring',
+                'count' => $staffMonitoringCount,
+                'priority' => 'Monitor',
+                'priority_order' => 4,
+            ],
+        ]);
+
+        // Highest count first; priority order breaks ties
+
+        // Priority first: Urgent → High → Medium → Monitor
+        // Within the same priority, highest count appears first.
+        $needsAttention = $needsAttention
+            ->sort(function ($a, $b) {
+                $priorityComparison = $a['priority_order'] <=> $b['priority_order'];
+
+                if ($priorityComparison !== 0) {
+                    return $priorityComparison;
+                }
+
+                return $b['count'] <=> $a['count'];
+            })
+            ->values();
 
         return view('admin.dashboard', compact(
             'totalBooks',
@@ -157,9 +280,10 @@ class DashboardController extends Controller
             'categories',
             'monthlyBorrowings',
             'monthlyRegistrations',
-            'weeklyRegistrations',
+            'recentlyAddedBooks',
             'mostBorrowed',
-            'mostActiveBorrowers'
+            'mostActiveBorrowers',
+            'needsAttention'
         ));
     }
 }

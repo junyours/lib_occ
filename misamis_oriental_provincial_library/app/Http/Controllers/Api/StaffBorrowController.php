@@ -185,11 +185,17 @@ class StaffBorrowController extends Controller
     {
         $today = now()->toDateString();
 
-        $borrowed = Borrowing::whereNull('returned_at')->count();
+        $borrowed = Borrowing::whereNull('returned_at')
+            ->whereNotNull('borrowed_by')
+            ->count();
+
         $returnedToday = Borrowing::whereDate('returned_at', $today)->count();
+
         $overdue = Borrowing::whereNull('returned_at')
+            ->whereNotNull('borrowed_by')
             ->where('due_date', '<', now())
             ->count();
+
         $damage = DamageReport::where('status', 'pending')->count();
 
         return response()->json([

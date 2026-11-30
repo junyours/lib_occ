@@ -8,8 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';   // ✅ NEW
 import api from '../api/client';  
-
-const BASE_URL = 'http://192.168.1.81:8000';
+import { BASE_URL } from '../api/config';
 
 const C = {
   deepGreen:   '#0f4c2a',

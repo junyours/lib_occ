@@ -101,63 +101,184 @@ function activeFilterCount(f: Filters): number {
 }
 
 /* ─── Filter & Sort logic (client-side) ─── */
-function applyFilters(data: any[], filters: Filters, reportType: string): any[] {
-  let result = [...data];
 
-  // Search
-  if (filters.search.trim()) {
-    const q = filters.search.toLowerCase();
-    result = result.filter(item =>
-      (item.title        || '').toLowerCase().includes(q) ||
-      (item.borrower_name|| '').toLowerCase().includes(q) ||
-      (item.author       || '').toLowerCase().includes(q)
-    );
+function getText(value: any): string {
+  if (value == null) return '';
+  if (typeof value === 'object') {
+    return String(value.name ?? value.title ?? value.category_name ?? '');
   }
+  return String(value);
+}
 
-  // Date range
-  if (filters.dateFrom) {
-    const from = new Date(filters.dateFrom);
+function getDateValue(item: any, reportType: string): any {
+  switch (reportType) {
+    case 'unreturned':
+    case 'overdueList':
+      return item.due_date;
+
+    case 'borrowedList':
+      return item.borrowed_at ?? item.borrow_date ?? item.created_at;
+
+    case 'lostDamage':
+      return item.reported_at ?? item.created_at ?? item.updated_at;
+
+    default:
+      return item.created_at ?? item.added_at;
+  }
+}
+
+function getBorrowCount(item: any): number {
+  return Number(
+    item.borrow_count ??
+    item.total_borrowed ??
+    item.times_borrowed ??
+    item.borrowings_count ??
+    0
+  );
+}
+
+function getStatus(item: any): string {
+  return String(item.status ?? item.report_type ?? '').toLowerCase().trim();
+}
+
+function isOverdue(item: any): boolean {
+  const status = getStatus(item);
+  return Boolean(item.overdue) || status === 'overdue';
+}
+
+function applyFilters(
+  data: any[],
+  filters: Filters,
+  reportType: string
+): any[] {
+  let result = Array.isArray(data) ? [...data] : [];
+
+  // SEARCH
+  const query = filters.search.trim().toLowerCase();
+
+  if (query) {
     result = result.filter(item => {
-      const d = new Date(item.due_date || item.borrowed_at || item.created_at || 0);
-      return d >= from;
+      const searchableValues = [
+        item.title,
+        item.book_title,
+        item.author,
+        item.borrower_name,
+        item.name,
+        item.category,
+        item.isbn,
+        item.call_number,
+        item.barcode,
+        item.copy_barcode,
+        item.status,
+        item.report_type,
+        item.notes,
+      ];
+
+      return searchableValues.some(value =>
+        getText(value).toLowerCase().includes(query)
+      );
     });
   }
-  if (filters.dateTo) {
-    const to = new Date(filters.dateTo);
-    to.setHours(23, 59, 59, 999);
-    result = result.filter(item => {
-      const d = new Date(item.due_date || item.borrowed_at || item.created_at || 0);
-      return d <= to;
-    });
-  }
 
-  // Status
-  if (filters.status !== 'all') {
+  // DATE RANGE — report-specific date field
+  if (filters.dateFrom || filters.dateTo) {
     result = result.filter(item => {
-      if (filters.status === 'overdue')  return item.overdue || item.status === 'overdue';
-      if (filters.status === 'borrowed') return !item.overdue && (item.status === 'borrowed' || item.status === 'borrowed_out');
-      if (filters.status === 'returned') return item.status === 'returned';
-      if (filters.status === 'lost')     return item.report_type === 'lost' || item.status === 'lost';
-      if (filters.status === 'damaged')  return item.report_type === 'damaged' || item.status === 'damaged';
+      const rawDate = getDateValue(item, reportType);
+      if (!rawDate) return false;
+
+      const date = new Date(rawDate);
+      if (Number.isNaN(date.getTime())) return false;
+
+      const dateOnly = new Date(
+        date.getFullYear(),
+        date.getMonth(),
+        date.getDate()
+      ).getTime();
+
+      if (filters.dateFrom) {
+        const from = new Date(`${filters.dateFrom}T00:00:00`).getTime();
+        if (Number.isNaN(from) || dateOnly < from) return false;
+      }
+
+      if (filters.dateTo) {
+        const to = new Date(`${filters.dateTo}T00:00:00`).getTime();
+        if (Number.isNaN(to) || dateOnly > to) return false;
+      }
+
       return true;
     });
   }
 
-  // Category
-  if (filters.category && filters.category !== 'All') {
-    result = result.filter(item =>
-      (item.category || '').toLowerCase() === filters.category.toLowerCase()
-    );
+  // STATUS
+  if (filters.status !== 'all') {
+    result = result.filter(item => {
+      const status = getStatus(item);
+
+      switch (filters.status) {
+        case 'overdue':
+          return isOverdue(item);
+
+        case 'borrowed':
+          return (
+            !isOverdue(item) &&
+            ['borrowed', 'borrowed_out', 'active'].includes(status)
+          );
+
+        case 'returned':
+          return status === 'returned';
+
+        case 'lost':
+          return status === 'lost' || status === 'lost_book';
+
+        case 'damaged':
+          return status === 'damaged' || status === 'damage';
+
+        default:
+          return true;
+      }
+    });
   }
 
-  // Sort
-  switch (filters.sort) {
-    case 'az': result.sort((a, b) => (a.title || '').localeCompare(b.title || '')); break;
-    case 'za': result.sort((a, b) => (b.title || '').localeCompare(a.title || '')); break;
-    case 'newest': result.sort((a, b) => new Date(b.due_date || b.borrowed_at || b.created_at || 0).getTime() - new Date(a.due_date || a.borrowed_at || a.created_at || 0).getTime()); break;
-    case 'oldest': result.sort((a, b) => new Date(a.due_date || a.borrowed_at || a.created_at || 0).getTime() - new Date(b.due_date || b.borrowed_at || b.created_at || 0).getTime()); break;
-    case 'most_borrowed': result.sort((a, b) => (b.borrow_count || 0) - (a.borrow_count || 0)); break;
+  // CATEGORY
+  if (filters.category && filters.category !== 'All') {
+    result = result.filter(item => {
+      const category = getText(
+        item.category ?? item.category_name
+      ).trim().toLowerCase();
+
+      return category === filters.category.trim().toLowerCase();
+    });
   }
+
+  // SORT
+  result.sort((a, b) => {
+    const titleA = getText(a.title ?? a.book_title);
+    const titleB = getText(b.title ?? b.book_title);
+
+    switch (filters.sort) {
+      case 'az':
+        return titleA.localeCompare(titleB);
+
+      case 'za':
+        return titleB.localeCompare(titleA);
+
+      case 'most_borrowed':
+        return getBorrowCount(b) - getBorrowCount(a);
+
+      case 'oldest': {
+        const dateA = new Date(getDateValue(a, reportType) ?? 0).getTime();
+        const dateB = new Date(getDateValue(b, reportType) ?? 0).getTime();
+        return dateA - dateB;
+      }
+
+      case 'newest':
+      default: {
+        const dateA = new Date(getDateValue(a, reportType) ?? 0).getTime();
+        const dateB = new Date(getDateValue(b, reportType) ?? 0).getTime();
+        return dateB - dateA;
+      }
+    }
+  });
 
   return result;
 }
@@ -560,7 +681,13 @@ export default function ReportListScreen({ navigation, route }: ReportListScreen
       const endpoint = reportEndpoints[reportType];
       if (!endpoint) throw new Error('Invalid report type');
       const res = await api.get(endpoint);
-      setRawData(res.data ?? []);
+      const rows = Array.isArray(res.data)
+        ? res.data
+        : Array.isArray(res.data?.data)
+          ? res.data.data
+          : [];
+
+      setRawData(rows);
     } catch (err: any) {
       setError(err.message || 'Failed to load report');
     } finally {

@@ -11,18 +11,8 @@ import { RootStackParamList } from '../navigation/AppNavigator';
 import api from '../api/client';
 import { Ionicons } from '@expo/vector-icons';
 import BorrowOutModal from './BorrowOutModal';
-import Logo from '../../assets/icon.png';
-
-// const API_URL = process.env.EXPO_PUBLIC_API_URL;
-
-// if (!API_URL) {
-//   throw new Error('EXPO_PUBLIC_API_URL is not defined. Check your .env file.');
-// }
-// // Server root without the trailing /api, used for /storage image URLs
-// export const BASE_URL = API_URL.replace(/\/api\/?$/, ''); kana mao na 
-
-export const API_URL = 'http://192.168.1.81:8000/api';
-export const BASE_URL = 'http://192.168.1.81:8000';
+// import Logo from '../../assets/icon.png';
+import { BASE_URL } from '../api/config';
 
 const C = {
   deepGreen:   '#0f4c2a',
@@ -81,9 +71,10 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   const [userName, setUserName]               = useState('User');
   const [verificationStatus, setVerificationStatus] = useState<VerificationStatus>('verified');
   const [rejectionReason, setRejectionReason] = useState<string | null>(null);
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
 
   const [statsLoading, setStatsLoading] = useState(false);
-  const [topBorrower, setTopBorrower] = useState<{ name: string; count: number } | null>(null);
+  const [topBorrowers, setTopBorrowers] = useState<{ name: string; count: number }[]>([]);
   const [topBooks, setTopBooks] = useState<any[]>([]);
 
   const isVerified = verificationStatus === 'verified';
@@ -133,12 +124,25 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
     setStatsLoading(true);
     try {
       const res = await api.get('/borrower/stats');
-      setTopBorrower(res.data.top_borrower);
+      setTopBorrowers(res.data.top_borrowers || []);
       setTopBooks(res.data.top_books || []);
     } catch (err) {
       console.log('fetchStats error:', err);
+      setTopBorrowers([]);
+      setTopBooks([]);
     } finally {
       setStatsLoading(false);
+    }
+  };
+
+
+  const fetchAppSettings = async () => {
+    try {
+      const res = await api.get('/app-settings');
+      setLogoUrl(res.data.logo_url || null);
+    } catch (err) {
+      console.log('fetchAppSettings error:', err);
+      setLogoUrl(null);
     }
   };
 
@@ -147,6 +151,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
       fetchNotifications();
       fetchUser();
       fetchStats();
+      fetchAppSettings(); //
     });
     return unsub;
   }, [navigation]);
@@ -157,6 +162,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
     fetchUser();
     fetchNotifications();
     fetchStats();
+    fetchAppSettings(); //
   }, []);
 
   useEffect(() => { fetchBooks(); }, [selectedCategoryId]);
@@ -414,7 +420,11 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
     <View style={[s.header, { paddingTop: insets.top + 12 }]}>
       <View style={s.headerTop}>
         <View style={s.brandRow}>
-          <Image source={Logo} style={s.logo} />
+          <Image
+            source={logoUrl ? { uri: logoUrl } : require('../../assets/icon.png')}
+            style={s.logo}
+            resizeMode="contain"
+          />
           {/* <Image source={{ uri: `${BASE_URL}/storage/images/icon.png` }} style={s.logo} /> */} 
           <View>
             <Text style={s.libName}>Misamis Oriental</Text>
@@ -527,26 +537,56 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
               </ScrollView>
 
               {/* Stats */}
-              {!loading && (
+              {!loading && !statsLoading && (
                 <View style={s.statsContainer}>
-                  {topBorrower && (
-                    <View style={s.topBorrowerCard}>
-                      <View style={s.topBorrowerHeader}>
-                        <Ionicons name="trophy" size={16} color={C.amber} />
-                        <Text style={s.topBorrowerTitle}>🏆 Most Active Borrower</Text>
-                      </View>
-                      <Text style={s.topBorrowerName}>{topBorrower.name}</Text>
-                      <Text style={s.topBorrowerCount}>{topBorrower.count} books borrowed</Text>
-                    </View>
-                  )}
 
+                  {/* TOP 5 MOST ACTIVE BORROWERS */}
+                  <View style={s.topBooksContainer}>
+                    <View style={s.topBooksHeader}>
+                      <Ionicons name="trophy" size={16} color={C.amber} />
+                      <Text style={s.topBooksTitle}>🏆 Top 5 Most Active Borrowers</Text>
+                    </View>
+
+                    {topBorrowers.length > 0 ? (
+                      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                        {topBorrowers.map((borrower, index) => (
+                          <View key={`${borrower.name}-${index}`} style={s.topBorrowerItem}>
+                            <View style={s.topBookRank}>
+                              <Text style={s.topBookRankTxt}>#{index + 1}</Text>
+                            </View>
+
+                            <View style={s.borrowerAvatar}>
+                              <Ionicons name="person" size={22} color={C.midGreen} />
+                            </View>
+
+                            <Text style={s.topBookTitle} numberOfLines={2}>
+                              {borrower.name}
+                            </Text>
+
+                            <Text style={s.topBookBorrowCount}>
+                              {borrower.count} books borrowed
+                            </Text>
+                          </View>
+                        ))}
+                      </ScrollView>
+                    ) : (
+                      <Text style={s.topBookBorrowCount}>No borrower records yet.</Text>
+                    )}
+                  </View>
+
+                  {/* TOP 5 MOST BORROWED BOOKS */}
                   {topBooks.length > 0 && (
                     <View style={s.topBooksContainer}>
                       <View style={s.topBooksHeader}>
                         <Ionicons name="trending-up" size={16} color={C.midGreen} />
                         <Text style={s.topBooksTitle}>📚 Most Borrowed Books</Text>
                       </View>
-                      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.topBooksScroll}>
+
+                      <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        style={s.topBooksScroll}
+                      >
                         {topBooks.map((book, index) => (
                           <TouchableOpacity
                             key={book.id}
@@ -556,6 +596,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
                             <View style={s.topBookRank}>
                               <Text style={s.topBookRankTxt}>#{index + 1}</Text>
                             </View>
+
                             <Image
                               source={{
                                 uri: book.cover_image
@@ -565,8 +606,14 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
                               style={s.topBookCover}
                               resizeMode="cover"
                             />
-                            <Text style={s.topBookTitle} numberOfLines={2}>{book.title}</Text>
-                            <Text style={s.topBookBorrowCount}>{book.borrow_count} borrows</Text>
+
+                            <Text style={s.topBookTitle} numberOfLines={2}>
+                              {book.title}
+                            </Text>
+
+                            <Text style={s.topBookBorrowCount}>
+                              {book.borrow_count} borrows
+                            </Text>
                           </TouchableOpacity>
                         ))}
                       </ScrollView>
@@ -1120,4 +1167,35 @@ const s = StyleSheet.create({
   topBookCover: { width: 60, height: 80, borderRadius: 8, backgroundColor: C.lightGreen, marginBottom: 4 },
   topBookTitle: { fontSize: 10, fontWeight: '600', color: C.charcoal, textAlign: 'center', marginBottom: 2 },
   topBookBorrowCount: { fontSize: 9, color: C.muted, textAlign: 'center' },
+
+  topBorrowerRow: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  paddingVertical: 10,
+  borderBottomWidth: 1,
+  borderBottomColor: C.border,
+  },
+
+  topBorrowerRank: {
+  width: 35,
+  fontSize: 15,
+  fontWeight: 'bold',
+  color: C.amber,
+  },
+
+  topBorrowerItem: {
+  width: 65,
+  marginRight: 8,
+  alignItems: 'center',
+  },
+
+  borrowerAvatar: {
+    width: 40,
+    height: 45,
+    borderRadius: 8,
+    backgroundColor: C.lightGreen,
+    marginBottom: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

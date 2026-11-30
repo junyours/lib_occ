@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -16,19 +16,19 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import api from '../api/client';
+import { BASE_URL } from '../api/config';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { AlertModal, useAlert } from '../components/AlertModal';
-import Logo from '../../assets/icon.png'
+// import Logo from '../../assets/icon.png'
 
 type LoginScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'Login'>;
 };
 
-const BASE_URL = 'http://192.168.1.81:8000';
-
 export default function LoginScreen({ navigation }: LoginScreenProps) {
   const [step, setStep] = useState<'welcome' | 'login'>('welcome');
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');       // ✅ GIBALIK
   const [showPassword, setShowPassword] = useState(false);    // ✅ NEW
@@ -45,6 +45,23 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
   const [resetOtp, setResetOtp] = useState<string>('');
   const [newPassword, setNewPassword] = useState<string>('');
   const [confirmNewPassword, setConfirmNewPassword] = useState<string>('');
+
+  // ================= FETCH APP SETTINGS =================
+  const fetchAppSettings = async () => {
+    try {
+      const res = await api.get('/app-settings');
+
+      // If backend returns logo_url
+      setLogoUrl(res.data.logo_url || null);
+    } catch (error) {
+      console.log('Failed to fetch app logo:', error);
+      setLogoUrl(null);
+    }
+  };
+  // ================= LOAD APP SETTINGS =================
+  useEffect(() => {
+    fetchAppSettings();
+  }, []);
 
   // ================= LOGIN =================
   const handleLogin = async () => {
@@ -155,8 +172,13 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
         <View style={styles.circleBottom} />
 
         <Image
-          source={Logo}
+          source={
+            logoUrl
+              ? { uri: logoUrl }
+              : require('../../assets/icon.png')
+          }
           style={styles.welcomeLogo}
+          resizeMode="contain"
         />
 
         <Text style={styles.brand}>Provincial Library</Text>
@@ -183,8 +205,13 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
 
         <View style={styles.innerContainer}>
           <Image
-            source={Logo}
+            source={
+              logoUrl
+                ? { uri: logoUrl }
+                : require('../../assets/icon.png')
+            }
             style={styles.loginLogo}
+            resizeMode="contain"
           />
 
           <Text style={styles.brand}>Borrower Login</Text>

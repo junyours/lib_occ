@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -14,9 +14,8 @@ import { RouteProp } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { RootStackParamList } from '../navigation/types';
 import api from '../api/client';
+import { BASE_URL } from '../api/config';
 import { AlertModal, useAlert } from '../components/AlertModal';
-
-const BASE_URL = 'http://192.168.1.81:8000';
 
 type OtpVerificationProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'OtpVerification'>;
@@ -27,6 +26,21 @@ export default function OtpVerificationScreen({ navigation, route }: OtpVerifica
   const { email } = route.params;
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchAppSettings();
+  }, []);
+
+  const fetchAppSettings = async () => {
+    try {
+      const res = await api.get('/app-settings');
+      setLogoUrl(res.data.logo_url || null);
+    } catch (error) {
+      console.log('fetchAppSettings error:', error);
+      setLogoUrl(null);
+    }
+  };
   const { alertConfig, showAlert, hideAlert } = useAlert();
 
   const handleVerifyOTP = async () => {
@@ -93,8 +107,9 @@ export default function OtpVerificationScreen({ navigation, route }: OtpVerifica
         <View style={styles.innerContainer}>
 
           <Image
-            source={{ uri: `${BASE_URL}/storage/images/lib.png` }}
+            source={logoUrl ? { uri: logoUrl } : require('../../assets/icon.png')}
             style={styles.logo}
+            resizeMode="contain"
           />
 
           <Text style={styles.title}>Verify OTP</Text>

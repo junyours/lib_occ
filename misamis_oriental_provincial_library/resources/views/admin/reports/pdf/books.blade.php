@@ -1,6 +1,13 @@
 <!DOCTYPE html>
 <html>
 <head>
+    @php
+    $adminSetting = \App\Models\AdminSetting::getGlobalSettings();
+
+    $logoPath = $adminSetting->logo_path
+        ? storage_path('app/public/' . $adminSetting->logo_path)
+        : public_path('storage/images/adaptive-icon.png');
+    @endphp
     <title>Books Report</title>
     <style>
         body { font-family: Arial, sans-serif; }
@@ -13,6 +20,8 @@
 </head>
 <body>
     <div class="header">
+        <img src="{{ $logoPath }}" alt="Library Logo"
+            style="height: 60px; width: 60px; object-fit: contain;">
         <h1>Library Books Report</h1>
         <p>Generated on: {{ now()->format('F d, Y') }}</p>
         @if(isset($filter))

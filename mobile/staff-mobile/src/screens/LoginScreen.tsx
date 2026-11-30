@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -24,8 +24,6 @@ type LoginScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'Login'>;
 };
 
-const BASE_URL = 'http://192.168.1.81:8000/api';
-//https://lawngreen-chicken-893713.hostingersite.com
 export default function LoginScreen({ navigation }: LoginScreenProps) {
   // Main steps
   const [step, setStep] = useState<'welcome' | 'codeEntry' | 'emailLogin' | 'createPassword'>('welcome');
@@ -34,6 +32,7 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [showLoginPassword, setShowLoginPassword] = useState(false);
@@ -46,6 +45,21 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
   const [resetPassword, setResetPassword] = useState('');
   const [resetConfirm, setResetConfirm] = useState('');
 
+
+  // ================= FETCH APP SETTINGS =================
+  const fetchAppSettings = async () => {
+    try {
+      const res = await api.get('/app-settings');
+      setLogoUrl(res.data.logo_url || null);
+    } catch (error) {
+      console.log('Failed to fetch app logo:', error);
+      setLogoUrl(null);
+    }
+  };
+
+  useEffect(() => {
+    fetchAppSettings();
+  }, []);
   // ========== First-Time Setup Flow (uses reference code) ==========
   const handleCodeSubmit = async () => {
     if (!code.trim()) {
@@ -204,7 +218,15 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
           <LinearGradient colors={['#085d42', '#0d805a']} style={styles.welcomeContainer}>
             <View style={styles.circleTop} />
             <View style={styles.circleBottom} />
-            <Image source={Logo} style={styles.welcomeLogo} resizeMode="contain" />
+            <Image
+              source={
+                logoUrl
+                  ? { uri: logoUrl }
+                  : require('../../assets/icon.png')
+              }
+              style={styles.welcomeLogo}
+              resizeMode="contain"
+            />
             <Text style={styles.brand}>Provincial Library</Text>
             <Text style={styles.welcome}>Welcome, Staff</Text>
             <Text style={styles.subtitle}>Your gateway to a world of knowledge</Text>
@@ -234,7 +256,15 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.flex}>
             <LinearGradient colors={['#085d42', '#0d805a']} style={styles.gradientBackground}>
               <View style={styles.innerContainer}>
-                <Image source={Logo} style={styles.loginLogo} resizeMode="contain" />
+                <Image
+                  source={
+                    logoUrl
+                      ? { uri: logoUrl }
+                      : require('../../assets/icon.png')
+                  }
+                  style={styles.loginLogo}
+                  resizeMode="contain"
+                />
                 <Text style={styles.brand}>Provincial Library</Text>
                 <Text style={styles.welcome}>First-Time Setup</Text>
                 <View style={styles.card}>
@@ -333,7 +363,15 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
           <KeyboardAvoidingView behavior="padding" style={styles.flex}>
             <LinearGradient colors={['#085d42', '#0d805a']} style={styles.gradientBackground}>
               <View style={styles.innerContainer}>
-                <Image source={Logo} style={styles.loginLogo} resizeMode="contain" />
+                <Image
+                  source={
+                    logoUrl
+                      ? { uri: logoUrl }
+                      : require('../../assets/icon.png')
+                  }
+                  style={styles.loginLogo}
+                  resizeMode="contain"
+                />
                 <Text style={styles.brand}>Provincial Library</Text>
                 <Text style={styles.welcome}>Staff Login</Text>
                 <View style={styles.card}>

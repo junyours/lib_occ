@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -6,6 +7,8 @@ import {
   StyleSheet,
   ScrollView,
   ActivityIndicator,
+  SafeAreaView,
+  StatusBar,
 } from 'react-native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/AppNavigator';
@@ -49,7 +52,6 @@ export default function ReportsScreen({ navigation }: ReportsScreenProps) {
       setStats(res.data);
     } catch (error) {
       console.error('Failed to fetch summary stats:', error);
-      // Fallback to zeros
       setStats({
         total_books: 0,
         total_borrowers: 0,
@@ -65,7 +67,15 @@ export default function ReportsScreen({ navigation }: ReportsScreenProps) {
     }
   };
 
-  const StatCard = ({ label, value, subtext }: { label: string; value: number | string; subtext: string }) => (
+  const StatCard = ({
+    label,
+    value,
+    subtext,
+  }: {
+    label: string;
+    value: number | string;
+    subtext: string;
+  }) => (
     <View style={styles.statCard}>
       <Text style={styles.statValue}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
@@ -75,126 +85,197 @@ export default function ReportsScreen({ navigation }: ReportsScreenProps) {
 
   if (loading) {
     return (
-      <View style={styles.center}>
+      <SafeAreaView style={styles.loadingContainer}>
+        <StatusBar barStyle="dark-content" backgroundColor="#f8fafc" />
         <ActivityIndicator size="large" color="#1a7a42" />
-        <Text style={{ marginTop: 10 }}>Loading library stats...</Text>
-      </View>
+        <Text style={styles.loadingText}>Loading library stats...</Text>
+      </SafeAreaView>
     );
   }
 
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-      <Text style={styles.title}>Library Reports</Text>
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar barStyle="dark-content" backgroundColor="#f8fafc" />
 
-      {/* 8‑stat grid */}
-      <View style={styles.statsGrid}>
-        <StatCard label="Total Books" value={stats?.total_books ?? 0} subtext="In the collection" />
-        <StatCard label="Total Borrowers" value={stats?.total_borrowers ?? 0} subtext="Registered members" />
-        <StatCard label="Active Circulation" value={stats?.active_circulation ?? 0} subtext="Currently borrowed" />
-        <StatCard label="Overdue" value={stats?.overdue ?? 0} subtext="Need attention" />
-        <StatCard label="Categories" value={stats?.categories_count ?? 0} subtext="Book categories" />
-        <StatCard label="Damage Reports" value={stats?.damage_reports ?? 0} subtext="Pending review" />
-        <StatCard label="Lost Reports" value={stats?.lost_reports ?? 0} subtext="Under investigation" />
-        <StatCard label="Return Rate" value={`${stats?.return_rate ?? 0}%`} subtext="Books returned on time" />
-      </View>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.contentContainer}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Page Header */}
+        <View style={styles.header}>
+          <Text style={styles.title}>Library Reports</Text>
+          <Text style={styles.subtitle}>
+            Overview of library activities and statistics
+          </Text>
+        </View>
 
-      {/* Detailed reports list */}
-      <Text style={styles.sectionTitle}>Detailed Reports</Text>
-      {reports.map((report) => (
-        <TouchableOpacity
-          key={report.key}
-          style={styles.reportItem}
-          onPress={() => navigation.navigate('ReportList', { reportType: report.key, title: report.title })}
-        >
-          <Text style={styles.reportText}>{report.label}</Text>
-          <Text style={styles.chevron}>→</Text>
-        </TouchableOpacity>
-      ))}
-    </ScrollView>
+        {/* Statistics */}
+        <Text style={styles.sectionTitle}>Library Overview</Text>
+
+        <View style={styles.statsGrid}>
+          <StatCard label="Total Books" value={stats?.total_books ?? 0} subtext="In the collection" />
+          <StatCard label="Total Borrowers" value={stats?.total_borrowers ?? 0} subtext="Registered members" />
+          <StatCard label="Active Transaction" value={stats?.active_circulation ?? 0} subtext="Currently borrowed" />
+          <StatCard label="Overdue" value={stats?.overdue ?? 0} subtext="Need attention" />
+          <StatCard label="Categories" value={stats?.categories_count ?? 0} subtext="Book categories" />
+          <StatCard label="Damage Reports" value={stats?.damage_reports ?? 0} subtext="Pending review" />
+          <StatCard label="Lost Reports" value={stats?.lost_reports ?? 0} subtext="Under investigation" />
+          <StatCard label="Return Rate" value={`${stats?.return_rate ?? 0}%`} subtext="Books returned on time" />
+        </View>
+
+        {/* Detailed Reports */}
+        <View style={styles.sectionHeader}>
+          <View>
+            <Text style={styles.sectionTitle}>Detailed Reports</Text>
+            <Text style={styles.sectionSubtitle}>
+              Select a report to view more details
+            </Text>
+          </View>
+        </View>
+
+        {reports.map((report) => (
+          <TouchableOpacity
+            key={report.key}
+            style={styles.reportItem}
+            activeOpacity={0.75}
+            onPress={() =>
+              navigation.navigate('ReportList', {
+                reportType: report.key,
+                title: report.title,
+              })
+            }
+          >
+            <View style={styles.reportLeft}>
+              <Text style={styles.reportText}>{report.label}</Text>
+            </View>
+            <Text style={styles.chevron}>›</Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#f8fafc',
+  },
   container: {
     flex: 1,
-    padding: 20,
-    backgroundColor: '#f8fafc',
+  },
+  contentContainer: {
+    paddingHorizontal: 18,
+    paddingTop: 20,
+    paddingBottom: 35,
+  },
+  header: {
+    marginBottom: 26,
+    paddingTop: 8,
   },
   title: {
     fontSize: 28,
-    fontWeight: 'bold',
-    marginBottom: 20,
-    textAlign: 'center',
+    fontWeight: '800',
     color: '#1c2b22',
+    textAlign: 'left',
+  },
+  subtitle: {
+    fontSize: 13,
+    color: '#64748b',
+    marginTop: 6,
+  },
+  sectionHeader: {
+    marginTop: 8,
+    marginBottom: 14,
+  },
+  sectionTitle: {
+    fontSize: 19,
+    fontWeight: '800',
+    color: '#1c2b22',
+    marginBottom: 5,
+  },
+  sectionSubtitle: {
+    fontSize: 12,
+    color: '#64748b',
   },
   statsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    marginBottom: 24,
+    marginBottom: 25,
   },
   statCard: {
-    width: '48%',
+    width: '48.5%',
     backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 16,
+    borderRadius: 15,
+    padding: 15,
     marginBottom: 12,
+    minHeight: 120,
+    justifyContent: 'center',
     shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
+    shadowOpacity: 0.04,
+    shadowRadius: 5,
     elevation: 2,
     borderWidth: 1,
     borderColor: '#e2e8f0',
   },
   statValue: {
-    fontSize: 28,
+    fontSize: 27,
     fontWeight: '800',
     color: '#1a7a42',
   },
   statLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#1c2b22',
-    marginTop: 4,
-  },
-  statSubtext: {
-    fontSize: 11,
-    color: '#5a7265',
-    marginTop: 2,
-  },
-  sectionTitle: {
-    fontSize: 20,
+    fontSize: 13,
     fontWeight: '700',
     color: '#1c2b22',
-    marginTop: 8,
-    marginBottom: 16,
+    marginTop: 5,
+  },
+  statSubtext: {
+    fontSize: 10,
+    color: '#64748b',
+    marginTop: 3,
   },
   reportItem: {
     backgroundColor: '#fff',
-    paddingVertical: 16,
+    paddingVertical: 17,
     paddingHorizontal: 16,
-    borderRadius: 12,
-    marginBottom: 12,
+    borderRadius: 13,
+    marginBottom: 11,
+    minHeight: 58,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
     shadowColor: '#000',
-    shadowOpacity: 0.05,
+    shadowOpacity: 0.03,
     shadowRadius: 4,
-    elevation: 2,
+    elevation: 1,
+  },
+  reportLeft: {
+    flex: 1,
+    paddingRight: 10,
   },
   reportText: {
-    fontSize: 16,
-    color: '#0f172a',
-    fontWeight: '500',
+    fontSize: 14,
+    color: '#1c2b22',
+    fontWeight: '600',
   },
   chevron: {
-    fontSize: 18,
+    fontSize: 25,
     color: '#94a3b8',
+    fontWeight: '500',
   },
-  center: {
+  loadingContainer: {
     flex: 1,
+    backgroundColor: '#f8fafc',
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: 10,
+    color: '#64748b',
+    fontSize: 13,
   },
 });

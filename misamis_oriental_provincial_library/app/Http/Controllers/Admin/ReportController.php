@@ -31,7 +31,10 @@ class ReportController extends Controller
     {
         // Basic counts
         $totalBooks = Book::count();
-        $totalBorrowers = User::where('role', 'borrower')->count();
+        $totalBorrowers = Borrower::whereNotNull('user_id')
+            ->where('verification_status', Borrower::VERIFICATION_VERIFIED)
+            ->where('is_active', true)
+            ->count();
         $activeLoans = Borrowing::where('status', 'borrowed')->count();
         $overdueLoans = Borrowing::where('status', 'borrowed')
             ->where('due_date', '<', now())
@@ -2066,7 +2069,10 @@ class ReportController extends Controller
 
         $borrowers = $query->orderBy('created_at', 'desc')->get();
 
-        $totalBorrowers = $borrowers->count();
+        $totalBorrowers = Borrower::whereNotNull('user_id')
+            ->where('verification_status', Borrower::VERIFICATION_VERIFIED)
+            ->where('is_active', true)
+            ->count();
 
         $export = new class($borrowers, $filterText, $totalBorrowers) implements \Maatwebsite\Excel\Concerns\FromCollection, \Maatwebsite\Excel\Concerns\WithHeadings, \Maatwebsite\Excel\Concerns\WithEvents {
             private $data;
@@ -2211,7 +2217,10 @@ class ReportController extends Controller
         $borrowers = $query->orderBy('created_at', 'desc')->get();
 
         // ✅ Kalkulahon ang Total
-        $totalBorrowers = $borrowers->count();
+        $totalBorrowers = Borrower::whereNotNull('user_id')
+            ->where('verification_status', Borrower::VERIFICATION_VERIFIED)
+            ->where('is_active', true)
+            ->count();
 
         // ✅ I-pasa ang $filterText ug $totalBorrowers ngadto sa view
         $pdf = Pdf::loadView('admin.reports.pdf.borrowers', compact('borrowers', 'filterText', 'totalBorrowers'));

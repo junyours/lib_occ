@@ -8,6 +8,8 @@ use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\BorrowerVerificationController;
+use App\Http\Controllers\Admin\AppearanceController;
+use App\Http\Controllers\Admin\MonitoringController;
 /*
 |--------------------------------------------------------------------------
 | Web Routes
@@ -54,6 +56,46 @@ Route::post('/reset-password', [App\Http\Controllers\Auth\PasswordResetControlle
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
 
     Route::get('/dashboard', [App\Http\Controllers\Admin\DashboardController::class, 'index'])->name('admin.dashboard');
+
+        // Global Appearance Settings
+    Route::post('/appearance', [AppearanceController::class, 'update'])
+        ->name('admin.appearance.update');
+
+    Route::post('/appearance/reset', [AppearanceController::class, 'reset'])
+        ->name('admin.appearance.reset');
+    // =========================
+    // MONITORING PAGES
+    // =========================
+    Route::prefix('monitoring')->name('admin.monitoring.')->group(function () {
+
+        Route::get('/damage-reports', [MonitoringController::class, 'damageReports'])
+            ->name('damage-reports');
+
+        Route::get('/floor-layout', [MonitoringController::class, 'floorLayout'])
+            ->name('floor-layout');
+
+        Route::get('/transactions', [MonitoringController::class, 'transactions'])
+            ->name('transactions');
+
+        Route::get('/borrower-verification', [MonitoringController::class, 'borrowerVerification'])
+            ->name('borrower-verification');
+
+        Route::get('/borrow-requests', [MonitoringController::class, 'borrowRequests'])
+            ->name('borrow-requests');
+
+        Route::get('/collection-management', [MonitoringController::class, 'collectionManagement'])
+            ->name('collection-management');
+
+        Route::get('/returned-monitoring', [MonitoringController::class, 'returnedMonitoring'])
+            ->name('returned-monitoring');
+
+        Route::get('/manual-transactions', [MonitoringController::class, 'manualTransactions'])
+            ->name('manual-transactions');
+
+        Route::get('/staff-monitoring', [MonitoringController::class, 'staffMonitoring'])
+            ->name('staff-monitoring');
+
+    });
 
     // Books — specific routes BEFORE resource to avoid wildcard conflicts
     Route::get('/books/unassigned', [App\Http\Controllers\Admin\BookController::class, 'searchUnassigned'])

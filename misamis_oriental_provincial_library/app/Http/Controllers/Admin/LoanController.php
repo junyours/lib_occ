@@ -21,103 +21,100 @@ class LoanController extends Controller
     // ================= INDEX (grouped by borrower) =================
 public function index(Request $request)
 {
-        $query = Borrower::with('user');
+    $activeStatuses = ['borrowed', 'overdue'];
 
-        // 1. Base logic / Date Filter
-        if ($request->filled('borrowed_date')) {
-            $date = $request->borrowed_date;
-            
-            // ✅ Kuhaon ang mga borrower nga naay active (wala pa nauli) niadtong petsaha
-            // APAN dili apilon ang mga rejected
-            $query->whereHas('borrowings', function ($q) use ($date) {
-                $q->whereDate('created_at', $date)
-                  ->whereNull('returned_at')
-                  ->where('status', '!=', Borrowing::STATUS_REJECTED); 
-            });
-            
-            $query->withMax(['borrowings' => function ($q) use ($date) {
-                $q->whereDate('created_at', $date)
-                  ->whereNull('returned_at')
-                  ->where('status', '!=', Borrowing::STATUS_REJECTED);
-            }], 'created_at');
-            
-        } else {
-            // Kung wala'y filter, ipakita kadtong naay active loans karon
-            // APAN dili apilon ang mga rejected
-            $query->whereHas('borrowings', function ($q) {
+    $query = Borrower::with('user');
+
+    // 1. Base logic / Date Filter
+    if ($request->filled('borrowed_date')) {
+        $date = $request->borrowed_date;
+        
+        $query->whereHas('borrowings', function ($q) use ($date, $activeStatuses) {
+            $q->whereDate('borrowed_at', $date) // Gigamit ang borrowed_at imbes created_at
+              ->whereNull('returned_at')
+              ->whereIn('status', $activeStatuses); 
+        });
+        
+        $query->withMax(['borrowings' => function ($q) use ($date, $activeStatuses) {
+            $q->whereDate('borrowed_at', $date)
+              ->whereNull('returned_at')
+              ->whereIn('status', $activeStatuses);
+        }], 'borrowed_at');
+        
+    } else {
+        $query->whereHas('borrowings', function ($q) use ($activeStatuses) {
+            $q->whereNull('returned_at')
+              ->whereIn('status', $activeStatuses);
+        });
+        
+        $query->withMax('borrowings', 'borrowed_at');
+    }
+
+    // 2. Search
+    if ($request->filled('search')) {
+        $search = $request->search;
+        $query->where(function ($q) use ($search) {
+            $q->where('first_name', 'like', "%{$search}%")
+              ->orWhere('last_name', 'like', "%{$search}%")
+              ->orWhere('middle_name', 'like', "%{$search}%")
+              ->orWhereRaw("CONCAT(first_name, ' ', last_name) LIKE ?", ["%{$search}%"]);
+        });
+    }
+
+    // 3. Status Filter
+    if ($request->filled('status')) {
+        $status = $request->status;
+        if ($status === 'overdue') {
+            $query->whereHas('borrowings', function ($q) use ($activeStatuses) {
                 $q->whereNull('returned_at')
-                  ->where('status', '!=', Borrowing::STATUS_REJECTED);
+                  ->whereIn('status', $activeStatuses)
+                  ->where('due_date', '<', now());
             });
-            
-            $query->withMax('borrowings', 'created_at');
-        }
-
-        // 2. Search
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('first_name', 'like', "%{$search}%")
-                  ->orWhere('last_name', 'like', "%{$search}%")
-                  ->orWhere('middle_name', 'like', "%{$search}%")
-                  ->orWhereRaw("CONCAT(first_name, ' ', last_name) LIKE ?", ["%{$search}%"]);
+        } elseif ($status === 'returned') {
+            $query->whereHas('borrowings', function ($q) {
+                $q->whereNotNull('returned_at');
             });
         }
+    }
 
-        // 3. Status
-        if ($request->filled('status')) {
-            $status = $request->status;
-            if ($status === 'overdue') {
-                $query->whereHas('borrowings', function ($q) {
-                    $q->whereNull('returned_at')
-                      ->where('status', '!=', Borrowing::STATUS_REJECTED) // ✅ DILI APILON ANG REJECTED
-                      ->where('due_date', '<', now());
-                });
-            } elseif ($status === 'returned') {
-                $query->whereHas('borrowings', function ($q) {
-                    $q->whereNotNull('returned_at');
-                });
-            }
-        }
-
-        // 4. Fetch and Sort
-        $borrowers = $query
-            ->with([
-                'borrowings' => function ($q) use ($request) {
-                    if ($request->filled('borrowed_date')) {
-                        $q->whereDate('created_at', $request->borrowed_date)
-                          ->whereNull('returned_at')
-                          ->where('status', '!=', Borrowing::STATUS_REJECTED);
-                    }
-                    $q->orderBy('borrowed_at', 'desc')->with(['book', 'copy', 'processedBy', 'returnedBy']);
+    // 4. Fetch and Sort
+    $borrowers = $query
+        ->with([
+            'borrowings' => function ($q) use ($request, $activeStatuses) {
+                if ($request->filled('borrowed_date')) {
+                    $q->whereDate('borrowed_at', $request->borrowed_date)
+                      ->whereNull('returned_at')
+                      ->whereIn('status', $activeStatuses);
                 }
-            ])
-            ->orderByDesc('borrowings_max_created_at') 
-            ->paginate(15);
-
-        // 5. Count (Para sigurado nga sakto ang numero sa "Currently Borrowed")
-        foreach ($borrowers as $borrower) {
-            if ($request->filled('borrowed_date')) {
-                $borrower->currently_borrowed = $borrower->borrowings()
-                    ->whereDate('created_at', $request->borrowed_date)
-                    ->whereNull('returned_at')
-                    ->where('status', '!=', Borrowing::STATUS_REJECTED) // ✅ DILI APILON
-                    ->count();
-            } else {
-                $borrower->currently_borrowed = $borrower->borrowings()
-                    ->whereNull('returned_at')
-                    ->where('status', '!=', Borrowing::STATUS_REJECTED) // ✅ DILI APILON
-                    ->count();
+                $q->orderBy('borrowed_at', 'desc')->with(['book', 'copy', 'processedBy', 'returnedBy']);
             }
-        }
+        ])
+        ->orderByDesc('borrowings_max_borrowed_at') 
+        ->paginate(15);
 
-        // 6. Stats (Top Cards)
-        $stats = [
-            'total'    => Borrowing::count(),
-            // ✅ Dili apilon ang rejected sa active count
-            'active'   => Borrowing::whereNull('returned_at')->where('status', '!=', Borrowing::STATUS_REJECTED)->count(),
-            'overdue'  => Borrowing::whereNull('returned_at')->where('status', '!=', Borrowing::STATUS_REJECTED)->where('due_date', '<', now())->count(),
-            'returned' => Borrowing::whereNotNull('returned_at')->count(),
-        ];
+    // 5. Count (Para sigurado nga sakto ang numero sa "Currently Borrowed")
+    foreach ($borrowers as $borrower) {
+        if ($request->filled('borrowed_date')) {
+            $borrower->currently_borrowed = $borrower->borrowings()
+                ->whereDate('borrowed_at', $request->borrowed_date)
+                ->whereNull('returned_at')
+                ->whereIn('status', $activeStatuses) // ✅ Husto na
+                ->count();
+        } else {
+            $borrower->currently_borrowed = $borrower->borrowings()
+                ->whereNull('returned_at')
+                ->whereIn('status', $activeStatuses) // ✅ Husto na
+                ->count();
+        }
+    }
+
+    // 6. Stats (Top Cards)
+    $stats = [
+        'total'    => Borrowing::count(),
+        'active'   => Borrowing::whereNull('returned_at')->whereIn('status', $activeStatuses)->count(),
+        'overdue'  => Borrowing::whereNull('returned_at')->whereIn('status', $activeStatuses)->where('due_date', '<', now())->count(),
+        'returned' => Borrowing::whereNotNull('returned_at')->count(),
+    ];
 
     return view('admin.loans.index', compact('borrowers', 'stats'));
 }

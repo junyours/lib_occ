@@ -17,8 +17,7 @@ import { RootStackParamList } from '../navigation/AppNavigator';
 import api from '../api/client';
 import { Ionicons } from '@expo/vector-icons';
 import BorrowOutModal from './BorrowOutModal';
-
-const BASE_URL = 'http://192.168.1.81:8000';
+import { BASE_URL } from '../api/config';
 
 // ── Same palette as the rest of the app (HomeScreen etc.) ─────────
 const C = {

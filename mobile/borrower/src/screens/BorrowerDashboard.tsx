@@ -5,16 +5,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as SecureStore from 'expo-secure-store';
 import { RootStackParamList } from '../navigation/types';
 import { Borrower } from '../types';
-import Logo from '../../assets/icon.png'
-
-// export const BASE_URL = process.env.EXPO_PUBLIC_API_URL;
-
-// if (!BASE_URL) {
-//   throw new Error('EXPO_PUBLIC_API_URL is not defined. Check your .env file.');
-// } kana silaa duha 
-
-export const BASE_URL = 'http://192.168.1.81:8000/api';
-export const ASSET_URL = 'http://192.168.1.81:8000';   // ✅ BAG-O — walay /api
+import Logo from '../../assets/icon.png';
 
 type DashboardProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'Main'>;
@@ -63,7 +54,6 @@ export default function BorrowerDashboard({ navigation }: DashboardProps) {
     <LinearGradient colors={['#1e3a8a', '#6d28d9']} style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <Image source={Logo} style={styles.logo} />
-        {/* <Image source={{ uri: `${BASE_URL}/storage/images/lib.png` }} style={styles.logo} resizeMode="contain" /> */}
         <Text style={styles.welcome}>Welcome, {borrower.name}!</Text>
         <Text style={styles.roleText}>Borrower</Text>
 

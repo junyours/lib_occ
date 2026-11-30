@@ -1,6 +1,13 @@
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
+    @php
+    $adminSetting = \App\Models\AdminSetting::getGlobalSettings();
+
+    $globalLogo = $adminSetting->logo_path
+        ? asset('storage/' . $adminSetting->logo_path)
+        : asset('storage/images/adaptive-icon.png');
+    @endphp
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Verify OTP | Provincial Library</title>
@@ -176,7 +183,7 @@
 
         <div class="logo-wrap">
             <div class="logo-ring">
-                <img src="{{ asset('storage/images/lib.png') }}" alt="Library Logo">
+                <img src="{{ $globalLogo }}" alt="Library Logo">
             </div>
             <h1 class="logo-title">Verify OTP</h1>
             <p class="logo-sub">Misamis Oriental Provincial Library</p>

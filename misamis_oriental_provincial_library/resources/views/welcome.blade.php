@@ -1,6 +1,13 @@
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
+    @php
+    $adminSetting = \App\Models\AdminSetting::getGlobalSettings();
+
+    $globalLogo = $adminSetting->logo_path
+        ? asset('storage/' . $adminSetting->logo_path)
+        : asset('storage/images/adaptive-icon.png');
+    @endphp
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Library System | Misamis Oriental Provincial Library</title>
@@ -273,7 +280,7 @@
         <div class="nav-inner">
             <a href="#" class="brand">
                 <div class="brand-logo">
-                    <img src="{{ asset('storage/images/adaptive-icon.png') }}" alt="Library Logo">
+                    <img src="{{ $globalLogo }}" alt="Library Logo">
                 </div>
                 <div class="brand-text">
                     <strong>Misamis Oriental</strong>
@@ -362,7 +369,7 @@
             </div>
 
             <div class="seal">
-                <img src="{{ asset('storage/images/adaptive-icon.png') }}" alt="Official Seal">
+                <img src="{{ $globalLogo }}" alt="Official Seal">
             </div>
 
         </div>

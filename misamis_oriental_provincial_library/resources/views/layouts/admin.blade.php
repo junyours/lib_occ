@@ -1,6 +1,16 @@
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
+    {{-- GLOBAL APPEARANCE SETTINGS --}}
+    @php
+        $adminSetting = \App\Models\AdminSetting::getGlobalSettings();
+
+        $globalThemeColor = $adminSetting->theme_color;
+
+        $globalLogo = $adminSetting->logo_path
+            ? asset('storage/' . $adminSetting->logo_path)
+            : asset('storage/images/adaptive-icon.png');
+    @endphp
     <meta charset="utf-8">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
@@ -35,15 +45,18 @@
         *, *::before, *::after { box-sizing: border-box; }
 
         :root {
-            --green-deep:   #0f4c2a;
-            --green-mid:    #1a7a42;
+            --green-deep: {{ $globalThemeColor }};
+            --green-mid: {{ $globalThemeColor }};
             --green-bright: #22c55e;
-            --green-light:  #dcfce7;
-            --green-pale:   #f0fdf4;
-            --cream:        #fffdf7;
-            --charcoal:     #1c2b22;
-            --muted:        #5a7265;
-            --border:       #c6e8d4;
+            --green-light: #dcfce7;
+            --green-pale: #f0fdf4;
+
+            --theme-primary: {{ $globalThemeColor }};
+
+            --cream: #fffdf7;
+            --charcoal: #1c2b22;
+            --muted: #5a7265;
+            --border: #c6e8d4;
         }
 
         body {
@@ -209,7 +222,179 @@
     </style>
 </head>
 
-<body x-data="{ sidebarOpen: true }">
+<!-- ✅ GI-AYO ANG DOBLE NGA <body> TAG DINHI -->
+<body
+    x-data="{
+        sidebarOpen: true,
+        showAppearance: false,
+
+        themeColor: @js($globalThemeColor),
+        logoPreview: @js($globalLogo),
+        savedThemeColor: @js($globalThemeColor),
+        savedLogoPreview: @js($globalLogo),
+
+        isSaving: false,
+        isUploading: false,
+
+        cancelAppearance() {
+            this.themeColor = this.savedThemeColor;
+            this.logoPreview = this.savedLogoPreview;
+            window.applyPreviewTheme(this.savedThemeColor);
+
+            const fileInput = document.getElementById('appearance-logo-input');
+            if (fileInput) fileInput.value = '';
+
+            this.showAppearance = false;
+        },
+
+        async saveAppearance(event) {
+            if (!/^#[0-9A-Fa-f]{6}$/.test(this.themeColor)) {
+                Swal.fire('Invalid Color', 'Please enter a valid HEX color.', 'warning');
+                return;
+            }
+
+            this.isSaving = true;
+
+            try {
+                const formData = new FormData(event.target);
+                formData.set('theme_color', this.themeColor);
+
+                const response = await fetch(@js(route('admin.appearance.update')), {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
+                        'Accept': 'application/json'
+                    },
+                    body: formData
+                });
+
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || 'Failed to save appearance settings.');
+
+                this.savedThemeColor = data.theme_color;
+                this.themeColor = data.theme_color;
+                this.savedLogoPreview = data.logo_url;
+                this.logoPreview = data.logo_url;
+
+                window.applyPreviewTheme(data.theme_color);
+
+                document.querySelectorAll('img[alt^=Library]').forEach(img => {
+                    img.src = data.logo_url;
+                });
+
+                document.getElementById('appearance-logo-input').value = '';
+                this.showAppearance = false;
+                Swal.fire('Saved!', data.message, 'success');
+
+            } catch (error) {
+                Swal.fire('Error', error.message, 'error');
+            } finally {
+                this.isSaving = false;
+            }
+        },
+
+        async resetAppearance() {
+            const confirmation = await Swal.fire({
+                title: 'Reset Appearance?',
+                text: 'Your theme color and uploaded logo will return to default.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Yes, Reset',
+                cancelButtonText: 'Cancel',
+                confirmButtonColor: '#0f4c2a'
+            });
+
+            if (!confirmation.isConfirmed) return;
+
+            this.isSaving = true;
+
+            try {
+                const response = await fetch(@js(route('admin.appearance.reset')), {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
+                        'Accept': 'application/json'
+                    }
+                });
+
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.message || 'Failed to reset appearance settings.');
+
+                this.themeColor = data.theme_color;
+                this.savedThemeColor = data.theme_color;
+                this.logoPreview = data.logo_url;
+                this.savedLogoPreview = data.logo_url;
+
+                window.applyPreviewTheme(data.theme_color);
+
+                document.querySelectorAll('img[alt^=Library]').forEach(img => {
+                    img.src = data.logo_url;
+                });
+
+                document.getElementById('appearance-logo-input').value = '';
+                this.showAppearance = false;
+                Swal.fire('Reset Complete', data.message, 'success');
+
+            } catch (error) {
+                Swal.fire('Error', error.message, 'error');
+            } finally {
+                this.isSaving = false;
+            }
+        }
+    }"
+
+    @open-appearance.window="
+        showAppearance = true;
+        themeColor = savedThemeColor;
+        logoPreview = savedLogoPreview;
+        applyPreviewTheme(themeColor);
+    "
+
+    x-init="
+        window.applyPreviewTheme = (color) => {
+            if (!/^#[0-9A-F]{6}$/i.test(color)) return;
+
+            const r = parseInt(color.slice(1, 3), 16);
+            const g = parseInt(color.slice(3, 5), 16);
+            const b = parseInt(color.slice(5, 7), 16);
+
+            const shade = (value, amount) =>
+                Math.min(255, Math.max(0, value + amount));
+
+            const toHex = value =>
+                value.toString(16).padStart(2, '0');
+
+            const midHex =
+                '#' + toHex(shade(r, 30)) +
+                toHex(shade(g, 30)) +
+                toHex(shade(b, 30));
+
+            const lightHex =
+                '#' + toHex(shade(r, 150)) +
+                toHex(shade(g, 150)) +
+                toHex(shade(b, 150));
+
+            const paleHex =
+                '#' + toHex(shade(r, 200)) +
+                toHex(shade(g, 200)) +
+                toHex(shade(b, 200));
+
+            const brightHex =
+                '#' + toHex(shade(r, 80)) +
+                toHex(shade(g, 80)) +
+                toHex(shade(b, 80));
+
+            document.documentElement.style.setProperty('--green-deep', color);
+            document.documentElement.style.setProperty('--green-mid', midHex);
+            document.documentElement.style.setProperty('--theme-primary', color);
+            document.documentElement.style.setProperty('--green-light', lightHex);
+            document.documentElement.style.setProperty('--green-pale', paleHex);
+            document.documentElement.style.setProperty('--green-bright', brightHex);
+        };
+
+        applyPreviewTheme(themeColor);
+    "
+>
 <div class="flex h-screen overflow-hidden">
 
     <!-- ── SIDEBAR ── -->
@@ -380,13 +565,14 @@
 
                 <!-- Left: logo + name -->
                 <div class="flex items-center gap-3">
-                    <img src="{{ asset('storage/images/adaptive-icon.png') }}"
+                    <img
+                        src="{{ $globalLogo }}"
                         class="h-14 w-auto object-contain"
-                        alt="Library Logo">
-                    <div>
-                        <div style="font-family:'DM Serif Display',serif;font-size:1.3rem;color:var(--green-deep);line-height:1.1;">Misamis Oriental Provincial Library</div>
-                    </div>
+                        alt="Library Logo"
+                    >
+                    <div style="font-family:'DM Serif Display',serif;font-size:1.3rem;color:var(--green-deep);line-height:1.1;">Misamis Oriental Provincial Library</div>
                 </div>
+                <!-- ✅ GITANGGAL ANG EXTRA </div> DINHI -->
 
                 <!-- Right -->
                 <div class="flex items-center gap-4">
@@ -412,6 +598,18 @@
                                style="color:var(--charcoal);text-decoration:none;transition:background .12s;">
                                 <i class="fas fa-user w-4 mr-2" style="opacity:.5;"></i>Your Profile
                             </a>
+                            <button
+                                type="button"
+                                @click="
+                                    open = false;
+                                    window.dispatchEvent(new CustomEvent('open-appearance'));
+                                "
+                                class="w-full text-left px-4 py-2.5 text-sm"
+                                style="background:none;border:none;cursor:pointer;color:var(--charcoal);font-family:'DM Sans',sans-serif;transition:background .12s;"
+                            >
+                                <i class="fas fa-palette w-4 mr-2" style="opacity:.5;"></i>
+                                Appearance
+                            </button>
                             <div style="height:1px;background:var(--border);margin:2px 0;"></div>
                             <form method="POST" action="{{ route('logout') }}">
                                 @csrf
@@ -434,6 +632,182 @@
 
     </main>
 
+</div>
+
+<!-- APPEARANCE SETTINGS MODAL -->
+<div
+    x-show="showAppearance"
+    x-cloak
+    x-transition.opacity
+    class="fixed inset-0 z-50 flex items-center justify-center p-4"
+    style="background:rgba(0,0,0,.55);"
+    @keydown.escape.window="cancelAppearance()"
+>
+    <div
+        @click.away="cancelAppearance()"
+        class="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden"
+        style="max-height:90vh; overflow-y:auto;"
+    >
+        <!-- Header -->
+        <div class="flex items-center justify-between px-6 py-5"
+             style="background:var(--green-deep);">
+            <div class="flex items-center gap-3 text-white">
+                <i class="fas fa-palette text-xl"></i>
+                <div>
+                    <h2 class="font-bold text-lg">Appearance Settings</h2>
+                    <p class="text-xs opacity-75">Customize your Admin Panel</p>
+                </div>
+            </div>
+
+            <button type="button"
+                    @click="cancelAppearance()"
+                    class="text-white text-xl">
+                &times;
+            </button>
+        </div>
+
+        <form id="appearance-form"
+              @submit.prevent="saveAppearance($event)"
+              enctype="multipart/form-data"
+              class="p-6 space-y-6">
+
+            <!-- Theme Color -->
+            <div>
+                <label class="block text-sm font-semibold mb-3">
+                    Theme Color
+                </label>
+
+                <div class="grid grid-cols-4 gap-3">
+                    <template x-for="color in [
+                        '#0f4c2a',
+                        '#1d4ed8',
+                        '#7c3aed',
+                        '#be123c',
+                        '#c2410c',
+                        '#0f766e',
+                        '#334155',
+                        '#ca8a04'
+                    ]" :key="color">
+                        <button type="button"
+                                @click="
+                                    themeColor = color;
+                                    applyPreviewTheme(color);
+                                "
+                                class="h-10 rounded-lg border-2"
+                                :style="{
+                                    backgroundColor: color,
+                                    borderColor: themeColor === color ? '#111827' : 'transparent'
+                                }">
+                        </button>
+                    </template>
+                </div>
+
+                <div class="flex items-center gap-3 mt-4">
+                    <input type="color"
+                           :value="themeColor"
+                           @input="
+                               themeColor = $event.target.value;
+                               applyPreviewTheme(themeColor);
+                           "
+                           class="w-12 h-10 cursor-pointer">
+
+                    <input type="text"
+                           :value="themeColor"
+                           @input="
+                               themeColor = $event.target.value;
+                               applyPreviewTheme(themeColor);
+                           "
+                           placeholder="#0f4c2a"
+                           maxlength="7"
+                           class="border rounded-lg px-3 py-2 text-sm w-full"
+                           style="border-color:var(--border);">
+                </div>
+            </div>
+
+            <!-- Logo Upload -->
+            <div>
+                <label class="block text-sm font-semibold mb-3">
+                    Library Logo
+                </label>
+
+                <div class="border rounded-xl p-4 text-center"
+                     style="border-color:var(--border);">
+                    <img :src="logoPreview"
+                         alt="Library Logo Preview"
+                         class="h-20 max-w-full object-contain mx-auto mb-3">
+
+                    <input type="file"
+                           id="appearance-logo-input"
+                           name="logo"
+                           accept="image/png,image/jpeg"
+                           @change="
+                               const file = $event.target.files[0];
+
+                               if (file) {
+                                   if (file.size > 2 * 1024 * 1024) {
+                                       alert('Maximum logo size is 2 MB.');
+                                       $event.target.value = '';
+                                   } else {
+                                       logoPreview = URL.createObjectURL(file);
+                                   }
+                               }
+                           "
+                           class="block w-full text-sm">
+                    <p class="text-xs mt-2" style="color:var(--muted);">
+                        PNG or JPG · Maximum 2 MB
+                    </p>
+                </div>
+            </div>
+
+            <!-- Preview -->
+            <div class="rounded-xl p-4"
+                 style="background:var(--green-pale);">
+                <p class="text-xs font-semibold mb-3"
+                   style="color:var(--muted);">
+                    LIVE PREVIEW
+                </p>
+
+                <div class="flex items-center gap-3">
+                    <div class="rounded-lg px-4 py-3 text-white"
+                         style="background:var(--green-deep);">
+                        <i class="fas fa-home"></i>
+                    </div>
+
+                    <button type="button"
+                            class="px-4 py-2 rounded-lg text-white text-sm"
+                            style="background:var(--green-deep);">
+                        Sample Button
+                    </button>
+                </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="flex flex-wrap justify-end gap-2 pt-3 border-t"
+                 style="border-color:var(--border);">
+
+                <button type="button"
+                        @click="resetAppearance()"
+                        class="px-4 py-2 rounded-lg text-sm border"
+                        style="border-color:var(--border);">
+                    Reset Default
+                </button>
+
+                <button type="button"
+                        @click="cancelAppearance()"
+                        class="px-4 py-2 rounded-lg text-sm border"
+                        style="border-color:var(--border);">
+                    Cancel
+                </button>
+
+                <button type="submit"
+                        :disabled="isSaving"
+                        class="px-5 py-2 rounded-lg text-sm text-white"
+                        style="background:var(--green-deep);">
+                    <span x-text="isSaving ? 'Saving...' : 'Save Changes'"></span>
+                </button>
+            </div>
+        </form>
+    </div>
 </div>
 
 <script>

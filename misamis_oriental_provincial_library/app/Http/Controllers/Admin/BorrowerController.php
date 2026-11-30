@@ -21,7 +21,8 @@ class BorrowerController extends Controller
         // Apply type-based filters
         // ─────────────────────────────────────────────────────────────
         if ($type === Borrower::VERIFICATION_VERIFIED) {
-            $query->where('verification_status', Borrower::VERIFICATION_VERIFIED)
+            $query->whereNotNull('user_id')
+                ->where('verification_status', Borrower::VERIFICATION_VERIFIED)
                 ->where('is_active', true);
 
             // ✅ DYNAMIC DATE FILTER PARA SA VERIFIED BORROWERS
@@ -60,10 +61,11 @@ class BorrowerController extends Controller
                 }
             }
         } elseif ($type === Borrower::VERIFICATION_PENDING) {
-            $query->where('verification_status', Borrower::VERIFICATION_PENDING)
+            $query->whereNotNull('user_id')
+                ->where('verification_status', Borrower::VERIFICATION_PENDING)
                 ->where('is_active', true)
-                ->whereHas('borrowings', function ($q) {
-                    $q->whereNull('returned_at');
+                ->whereDoesntHave('borrowings', function ($q) {
+                    $q->where('is_manual', true);
                 });
         } elseif ($type === Borrower::VERIFICATION_REJECTED) {
             $query->where('verification_status', Borrower::VERIFICATION_REJECTED);
@@ -104,15 +106,31 @@ class BorrowerController extends Controller
                 }
             }
         } else {
-            // DEFAULT: Verified ug Pending ra, basta naay active borrowing
+            // MAIN BORROWERS PAGE:
+            // Registered verified/pending borrowers AND active manual walk-ins.
             if (!$typeFilter) {
-                $query->whereIn('verification_status', [
-                        Borrower::VERIFICATION_VERIFIED,
-                        Borrower::VERIFICATION_PENDING,
-                    ])
-                    ->where('is_active', true)
+                $query->where('is_active', true)
                     ->whereHas('borrowings', function ($q) {
                         $q->whereNull('returned_at');
+                    })
+                    ->where(function ($q) {
+                        // Registered borrowers
+                        $q->where(function ($registered) {
+                            $registered->whereNotNull('user_id')
+                                ->whereIn('verification_status', [
+                                    Borrower::VERIFICATION_VERIFIED,
+                                    Borrower::VERIFICATION_PENDING,
+                                ]);
+                        })
+
+                        // Manual walk-in borrowers
+                        ->orWhere(function ($walkIn) {
+                            $walkIn->whereNull('user_id')
+                                ->whereHas('borrowings', function ($borrowing) {
+                                    $borrowing->whereNull('returned_at')
+                                        ->where('is_manual', true);
+                                });
+                        });
                     });
             }
         }
@@ -122,7 +140,8 @@ class BorrowerController extends Controller
         // ─────────────────────────────────────────────────────────────
         if ($typeFilter && !$type) {
             if ($typeFilter === 'verified') {
-                $query->where('verification_status', Borrower::VERIFICATION_VERIFIED)
+                $query->whereNotNull('user_id')
+                    ->where('verification_status', Borrower::VERIFICATION_VERIFIED)
                     ->where('is_active', true)
                     ->whereHas('borrowings', function ($q) {
                         $q->whereNull('returned_at');

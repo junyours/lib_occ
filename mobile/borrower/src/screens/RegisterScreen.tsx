@@ -22,6 +22,8 @@ import { Picker } from '@react-native-picker/picker';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import api from '../api/client';
+import { BASE_URL } from '../api/config';
+// import Logo from '../../assets/icon.png';
 
 type Country = { iso2: string; name: string };
 type State   = { name: string };
@@ -31,7 +33,6 @@ type RegisterScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'Register'>;
 };
 
-const BASE_URL  = 'http://192.168.1.81:8000';
 const PH_ISO2   = 'PH';
 const PSGC_BASE = 'https://psgc.gitlab.io/api';
 
@@ -173,6 +174,8 @@ export default function RegisterScreen({ navigation }: RegisterScreenProps) {
   const [password, setPassword]                 = useState('');
   const [confirmPassword, setConfirmPassword]   = useState('');
   const [loading, setLoading]                   = useState(false);
+  ///logo global
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
 
   // ── Password visibility toggles ──
   const [showPassword, setShowPassword]         = useState(false);
@@ -217,6 +220,21 @@ export default function RegisterScreen({ navigation }: RegisterScreenProps) {
   const isPhilippines = selectedCountry === PH_ISO2;
 
   useEffect(() => { fetchCountries(); }, []);
+
+  // ================= FETCH APP SETTINGS =================
+  const fetchAppSettings = async () => {
+    try {
+      const res = await api.get('/app-settings');
+      setLogoUrl(res.data.logo_url || null);
+    } catch (error) {
+      console.log('Failed to fetch app logo:', error);
+      setLogoUrl(null);
+    }
+  };
+
+  useEffect(() => {
+    fetchAppSettings();
+  }, []);
 
   const fetchCountries = async () => {
     setLoadingCountries(true);
@@ -506,7 +524,15 @@ export default function RegisterScreen({ navigation }: RegisterScreenProps) {
           <View style={styles.circleTop} pointerEvents="none" />
           <View style={styles.circleBottom} pointerEvents="none" />
 
-          <Image source={{ uri: `${BASE_URL}/storage/images/lib.png` }} style={styles.logo} />
+          <Image
+            source={
+              logoUrl
+                ? { uri: logoUrl }
+                : require('../../assets/icon.png')
+            }
+            style={styles.logo}
+            resizeMode="contain"
+          />
           <Text style={styles.brand}>Create Account</Text>
 
           <View style={styles.card}>

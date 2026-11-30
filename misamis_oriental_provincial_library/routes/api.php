@@ -48,6 +48,18 @@ Route::get('/test', function () {
     return response()->json(['message' => 'API is working']);
 });
 
+// GLOBAL APP SETTINGS (Library Logo)
+Route::get('/app-settings', function () {
+    $settings = \App\Models\AdminSetting::getGlobalSettings();
+
+    return response()->json([
+        'logo_url' => $settings->logo_path
+            ? asset('storage/' . $settings->logo_path)
+            : asset('storage/images/adaptive-icon.png'),
+    ]);
+});
+
+
 //FLOOR LAYOUT API — moved to protected borrower routes below
 
 //  PROTECTED ROUTES (Require Sanctum Token)
@@ -149,7 +161,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Change Password
     Route::put('/borrower/change-password', [BorrowerProfileController::class, 'changePassword']);
-    
+
     // NOTIFICATIONS
     Route::get('/borrower/notifications', [BorrowerNotificationController::class, 'index']);
     Route::put('/borrower/notifications/{id}/read', [BorrowerNotificationController::class, 'markAsRead']);

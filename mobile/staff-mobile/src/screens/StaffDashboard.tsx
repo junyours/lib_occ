@@ -11,10 +11,7 @@ import { RootStackParamList } from '../navigation/AppNavigator';
 import { Staff } from '../types';
 import api from '../api/client';
 import { Ionicons } from '@expo/vector-icons';
-import Logo from '../../assets/icon.png'
-
-const BASE_URL = 'http://192.168.1.81:8000/api';
-const ASSET_URL = 'http://192.168.1.81:8000'; 
+// import Logo from '../../assets/icon.png'
 
 type ActiveBook = {
   id: number; title: string; barcode: string;
@@ -482,6 +479,7 @@ function ChangePasswordModal({
 
 export default function StaffDashboard({ navigation }: Props) {
   const [staff,         setStaff]         = useState<Staff | null>(null);
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [activeBooks,   setActiveBooks]   = useState<ActiveBook[]>([]);
   const [loadingBooks,  setLoadingBooks]  = useState(false);
   const [stats,         setStats]         = useState<DashboardStats>({ borrowed: 0, returned_today: 0, overdue: 0, damage: 0 });
@@ -543,6 +541,17 @@ export default function StaffDashboard({ navigation }: Props) {
     if (d) setStaff(JSON.parse(d));
   };
 
+  // ================= FETCH APP SETTINGS =================
+  const fetchAppSettings = async () => {
+    try {
+      const res = await api.get('/app-settings');
+      setLogoUrl(res.data.logo_url || null);
+    } catch (error) {
+      console.log('Failed to fetch app logo:', error);
+      setLogoUrl(null);
+    }
+  };
+
   const fetchBooks = async () => {
     setLoadingBooks(true);
     try { const r = await api.get('/staff/active-borrowings'); setActiveBooks(r.data ?? []); }
@@ -561,6 +570,7 @@ export default function StaffDashboard({ navigation }: Props) {
     fetchBooks();
     fetchStats();
     fetchNotifications(false);
+    fetchAppSettings();
   };
 
   useEffect(() => {
@@ -572,13 +582,15 @@ export default function StaffDashboard({ navigation }: Props) {
     loadStaff();
     refreshAll();
     fetchNotifications(true);
+    fetchAppSettings();
   }, []);
 
-  const handleLogout = async () => {
-    await SecureStore.deleteItemAsync('staff_data');
-    await SecureStore.deleteItemAsync('auth_token');
-    navigation.reset({ index: 0, routes: [{ name: 'Login' as any }] });
-  };
+const handleLogout = async () => {
+  await SecureStore.deleteItemAsync('staff_data');
+  await SecureStore.deleteItemAsync('staff_token');
+  navigation.reset({ index: 0, routes: [{ name: 'Login' as any }] });
+};
+
   const handlePasswordSubmit = async (currentPassword: string, newPassword: string) => {
     setPasswordError('');
     setPasswordSuccess(false);
@@ -628,7 +640,15 @@ export default function StaffDashboard({ navigation }: Props) {
       <SafeAreaView style={s.headerSafe} edges={['top']}>
         <View style={s.headerTop}>
           <View style={s.brandRow}>
-            <Image source={Logo} style={s.logo} />
+            <Image
+              source={
+                logoUrl
+                  ? { uri: logoUrl }
+                  : require('../../assets/icon.png')
+              }
+              style={s.logo}
+              resizeMode="contain"
+            />
             {/* <Image source={{ uri: `${BASE_URL}/storage/images/icon.png` }} style={s.logo} /> */}
             <View>
               <Text style={s.libName}>Misamis Oriental</Text>
