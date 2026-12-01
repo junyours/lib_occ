@@ -1,2 +1,11 @@
 *
 !.gitignore
+
+!images/
+!images/**
+
+!floor_images/
+!floor_images/**
+
+!book_covers/
+!book_covers/**
