@@ -11,20 +11,248 @@ import {
   ActivityIndicator,
   Image,
   Modal,
+  ScrollView,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/AppNavigator';
 import api from '../api/client';
 import * as SecureStore from 'expo-secure-store';
-import Logo from '../../assets/icon.png'
 
 type LoginScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'Login'>;
 };
 
+/* ─── Design tokens (sky blue / navy / white — OCC Library look) ─── */
+const C = {
+  navy:     '#0f2f66',
+  blue:     '#2563eb',
+  blueDark: '#1d4ed8',
+  sky:      '#38bdf8',
+  pale:     '#eaf1ff',
+  soft:     '#f5f9ff',
+  line:     '#d7e3f8',
+  muted:    '#64748b',
+  ink:      '#0f172a',
+  bg:       '#fbfdff',
+  white:    '#ffffff',
+  ok:       '#16a34a',
+  err:      '#ef4444',
+};
+
+// System serif for now. To use DM Serif Display, load it with
+// @expo-google-fonts/dm-serif-display and set FONT_SERIF = 'DMSerifDisplay_400Regular'.
+const FONT_SERIF = Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' });
+
+// Branding text — change these lines to rebrand the screen
+const BRAND_TITLE = {
+  first: 'Opol',
+  second: 'Community',
+  third: 'College',
+};
+const BRAND_PILL = 'Staff Portal';
+
+// Logo sizes
+const LOGO_WELCOME = 120;
+const LOGO_FORM = 92;
+
+/* ═══════════════ Reusable pieces (outside the screen so inputs keep focus) ═══════════════ */
+
+function DotGrid({ style, rows = 5, cols = 6 }: { style?: any; rows?: number; cols?: number }) {
+  return (
+    <View style={[{ position: 'absolute' }, style]} pointerEvents="none">
+      {Array.from({ length: rows }).map((_, r) => (
+        <View key={r} style={{ flexDirection: 'row' }}>
+          {Array.from({ length: cols }).map((__, c) => (
+            <View key={c} style={styles.dot} />
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function Backdrop({ children }: { children: React.ReactNode }) {
+  return (
+    <LinearGradient
+      colors={[C.bg, '#eaf1ff']}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={styles.flex}
+    >
+      <View style={styles.shapeTop} pointerEvents="none" />
+      <View style={styles.shapeBottom} pointerEvents="none" />
+      <DotGrid style={{ top: 90, right: 14 }} />
+      <DotGrid style={{ bottom: 170, left: 8 }} rows={4} cols={5} />
+      {children}
+    </LinearGradient>
+  );
+}
+
+function BrandMark({ logoUrl, size = 120 }: { logoUrl: string | null; size?: number }) {
+  return (
+    <View style={[styles.logoCard, { width: size, height: size, borderRadius: size * 0.28 }]}>
+      <Image
+        source={logoUrl ? { uri: logoUrl } : require('../../assets/icon.png')}
+        style={{ width: size * 0.74, height: size * 0.74 }}
+        resizeMode="contain"
+      />
+    </View>
+  );
+}
+
+function BrandTitle({ size = 30 }: { size?: number }) {
+  return (
+    <View style={styles.brandTitleContainer}>
+      <Text style={[styles.brandTitle, { fontSize: size, lineHeight: size * 1.15 }]}>
+        {BRAND_TITLE.first}
+      </Text>
+
+      <Text style={[styles.brandTitle, { fontSize: size, lineHeight: size * 1.15 }]}>
+        {BRAND_TITLE.second}
+      </Text>
+
+      <Text style={[styles.brandTitle, { fontSize: size, lineHeight: size * 1.15 }]}>
+        {BRAND_TITLE.third}
+      </Text>
+    </View>
+  );
+}
+
+function Pill({ text }: { text: string }) {
+  return (
+    <View style={styles.pill}>
+      <View style={styles.pillDot} />
+      <Text style={styles.pillTxt}>{text}</Text>
+    </View>
+  );
+}
+
+function Heading({ lines, size = 28 }: { lines: { t: string; accent?: boolean }[]; size?: number }) {
+  return (
+    <View style={{ alignItems: 'center' }}>
+      {lines.map((l) => (
+        <Text
+          key={l.t}
+          style={[
+            styles.h1,
+            { fontSize: size, lineHeight: size * 1.15 },
+            l.accent && { color: C.blue, fontStyle: 'italic' },
+          ]}
+        >
+          {l.t}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
+function AccentRule() {
+  return (
+    <View style={styles.rule}>
+      <View style={styles.ruleLine} />
+      <View style={styles.ruleDot} />
+      <View style={styles.ruleLine} />
+    </View>
+  );
+}
+
+function PrimaryButton({ label, onPress, loading, icon = 'arrow-forward' }: any) {
+  return (
+    <TouchableOpacity
+      style={[styles.primaryBtn, loading && { opacity: 0.8 }]}
+      onPress={onPress}
+      disabled={loading}
+      activeOpacity={0.85}
+    >
+      {loading ? (
+        <ActivityIndicator color="#fff" />
+      ) : (
+        <>
+          <Text style={styles.primaryTxt}>{label}</Text>
+          {!!icon && <Ionicons name={icon} size={17} color="#fff" />}
+        </>
+      )}
+    </TouchableOpacity>
+  );
+}
+
+function SecondaryButton({ label, onPress, icon }: any) {
+  return (
+    <TouchableOpacity style={styles.secondaryBtn} onPress={onPress} activeOpacity={0.85}>
+      {!!icon && <Ionicons name={icon} size={17} color={C.navy} />}
+      <Text style={styles.secondaryTxt}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
+function Field({ icon, secure, shown, onToggle, ...rest }: any) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <View style={[styles.field, focused && styles.fieldFocus]}>
+      <Ionicons name={icon} size={18} color={focused ? C.blue : C.muted} />
+      <TextInput
+        {...rest}
+        style={styles.fieldInput}
+        placeholderTextColor="#94a3b8"
+        secureTextEntry={secure && !shown}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+      />
+      {secure && (
+        <TouchableOpacity onPress={onToggle} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <Ionicons name={shown ? 'eye-off' : 'eye'} size={19} color={C.muted} />
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+}
+
+/**
+ * Shared layout for the form screens.
+ * Order: centered logo → "Provincial Library" → step pill → card (with step heading inside).
+ */
+function FormShell({
+  logoUrl, pill, lines, children,
+}: { logoUrl: string | null; pill: string; lines: { t: string; accent?: boolean }[]; children: React.ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <Backdrop>
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.formScroll,
+            { paddingTop: insets.top + 36, paddingBottom: insets.bottom + 28 },
+          ]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <BrandMark logoUrl={logoUrl} size={LOGO_FORM} />
+          <View style={{ height: 20 }} />
+          <BrandTitle size={27} />
+          <View style={{ height: 14 }} />
+          <Pill text={pill} />
+
+          <View style={styles.card}>
+            <Heading lines={lines} size={26} />
+            <View style={{ height: 12 }} />
+            <AccentRule />
+            <View style={{ height: 20 }} />
+            {children}
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </Backdrop>
+  );
+}
+
+/* ═══════════════ Screen ═══════════════ */
+
 export default function LoginScreen({ navigation }: LoginScreenProps) {
+  const insets = useSafeAreaInsets();
+
   // Main steps
   const [step, setStep] = useState<'welcome' | 'codeEntry' | 'emailLogin' | 'createPassword'>('welcome');
   const [code, setCode] = useState('');
@@ -45,7 +273,6 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
   const [resetPassword, setResetPassword] = useState('');
   const [resetConfirm, setResetConfirm] = useState('');
 
-
   // ================= FETCH APP SETTINGS =================
   const fetchAppSettings = async () => {
     try {
@@ -60,6 +287,7 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
   useEffect(() => {
     fetchAppSettings();
   }, []);
+
   // ========== First-Time Setup Flow (uses reference code) ==========
   const handleCodeSubmit = async () => {
     if (!code.trim()) {
@@ -116,7 +344,7 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
     }
   };
 
-  // ========== Email Login Flow (NEW) ==========
+  // ========== Email Login Flow ==========
   const handleLogin = async () => {
     const trimmedEmail = email.trim().toLowerCase();
     const trimmedPassword = password.trim();
@@ -152,6 +380,15 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
   };
 
   // ========== Forgot Password Flow (still uses reference code) ==========
+  const closeForgot = () => {
+    setForgotVisible(false);
+    setResetStep('request');
+    setResetReference('');
+    setResetOtp('');
+    setResetPassword('');
+    setResetConfirm('');
+  };
+
   const handleForgotRequest = async () => {
     if (!resetReference.trim()) {
       Alert.alert('Error', 'Please enter your reference code');
@@ -197,12 +434,7 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
         password_confirmation: newConfirm,
       });
       Alert.alert('Success', 'Password reset successfully. Please login.');
-      setForgotVisible(false);
-      setResetStep('request');
-      setResetReference('');
-      setResetOtp('');
-      setResetPassword('');
-      setResetConfirm('');
+      closeForgot();
     } catch (error: any) {
       Alert.alert('Error', error.response?.data?.message || 'Failed to reset password');
     } finally {
@@ -215,81 +447,80 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
     switch (step) {
       case 'welcome':
         return (
-          <LinearGradient colors={['#085d42', '#0d805a']} style={styles.welcomeContainer}>
-            <View style={styles.circleTop} />
-            <View style={styles.circleBottom} />
-            <Image
-              source={
-                logoUrl
-                  ? { uri: logoUrl }
-                  : require('../../assets/icon.png')
-              }
-              style={styles.welcomeLogo}
-              resizeMode="contain"
-            />
-            <Text style={styles.brand}>Provincial Library</Text>
-            <Text style={styles.welcome}>Welcome, Staff</Text>
-            <Text style={styles.subtitle}>Your gateway to a world of knowledge</Text>
-
-            {/* Single primary action: Login */}
-            <TouchableOpacity style={styles.tapButton} onPress={() => setStep('emailLogin')}>
-              <LinearGradient colors={['#7c3aed', '#2563eb']} style={styles.tapButtonInner}>
-                <Text style={styles.tapButtonText}>Login</Text>
-              </LinearGradient>
-            </TouchableOpacity>
-
-            {/* Secondary option for first-time users to set up their password */}
-            <TouchableOpacity
-              style={styles.createAccountLink}
-              onPress={() => setStep('codeEntry')}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          <Backdrop>
+            <View
+              style={[
+                styles.welcomeWrap,
+                { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 22 },
+              ]}
             >
-              <Text style={styles.createAccountText}>
-                First time here? <Text style={styles.createAccountTextBold}>Create your account</Text>
-              </Text>
-            </TouchableOpacity>
-          </LinearGradient>
+              {/* Centered hero block — sits slightly below the top edge */}
+              <View style={styles.welcomeCenter}>
+                {/* 1. Centered logo */}
+                <BrandMark logoUrl={logoUrl} size={LOGO_WELCOME} />
+                <View style={{ height: 28 }} />
+
+                {/* 2. Provincial Library */}
+                <BrandTitle size={30} />
+                <View style={{ height: 14 }} />
+
+                {/* 3. Staff Portal */}
+                <Pill text={BRAND_PILL} />
+                <View style={{ height: 18 }} />
+                <AccentRule />
+
+                {/* 4. Tagline */}
+                <Text style={styles.lead}>Your gateway to a world of knowledge</Text>
+
+                {/* 5 & 6. Buttons */}
+                <View style={styles.btnCol}>
+                  <PrimaryButton label="Login" onPress={() => setStep('emailLogin')} />
+                  <SecondaryButton
+                    label="First time here? Create your account"
+                    icon="person-add-outline"
+                    onPress={() => setStep('codeEntry')}
+                  />
+                </View>
+              </View>
+
+              {/* Feature strip */}
+              <View style={styles.statsRow}>
+                {[
+                  { t: 'Borrow', s: 'Check out books' },
+                  { t: 'Return', s: 'Check in books' },
+                  { t: 'Locate', s: 'Find on shelf' },
+                ].map((f, i) => (
+                  <View key={f.t} style={[styles.statItem, i > 0 && styles.statDivider]}>
+                    <Text style={styles.statTitle}>{f.t}</Text>
+                    <Text style={styles.statSub}>{f.s}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          </Backdrop>
         );
 
       case 'codeEntry':
         return (
-          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.flex}>
-            <LinearGradient colors={['#085d42', '#0d805a']} style={styles.gradientBackground}>
-              <View style={styles.innerContainer}>
-                <Image
-                  source={
-                    logoUrl
-                      ? { uri: logoUrl }
-                      : require('../../assets/icon.png')
-                  }
-                  style={styles.loginLogo}
-                  resizeMode="contain"
-                />
-                <Text style={styles.brand}>Provincial Library</Text>
-                <Text style={styles.welcome}>First-Time Setup</Text>
-                <View style={styles.card}>
-                  <Text style={styles.cardSubtitle}>Enter your reference code</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="e.g., STAFF-ABC123"
-                    placeholderTextColor="#94a3b8"
-                    value={code}
-                    onChangeText={setCode}
-                    autoCapitalize="characters"
-                    autoCorrect={false}
-                  />
-                  <TouchableOpacity style={styles.loginButton} onPress={handleCodeSubmit} disabled={loading}>
-                    <LinearGradient colors={['#085d42', '#0d805a']} style={styles.loginButtonInner}>
-                      {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.loginButtonText}>Next</Text>}
-                    </LinearGradient>
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => setStep('welcome')}>
-                    <Text style={styles.backButtonText}>← Back</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </LinearGradient>
-          </KeyboardAvoidingView>
+          <FormShell
+            logoUrl={logoUrl}
+            pill="First-Time Setup"
+            lines={[{ t: 'Enter your' }, { t: 'reference code', accent: true }]}
+          >
+            <Text style={styles.cardSubtitle}>Use the code given to you by the library admin.</Text>
+            <Field
+              icon="key-outline"
+              placeholder="e.g., STAFF-ABC123"
+              value={code}
+              onChangeText={setCode}
+              autoCapitalize="characters"
+              autoCorrect={false}
+            />
+            <PrimaryButton label="Next" onPress={handleCodeSubmit} loading={loading} />
+            <TouchableOpacity onPress={() => setStep('welcome')}>
+              <Text style={styles.backText}>← Back</Text>
+            </TouchableOpacity>
+          </FormShell>
         );
 
       case 'createPassword': {
@@ -297,128 +528,79 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
         const cleanConfirm = confirmPassword.replace(/[\u200B-\u200D\uFEFF\u200E\u200F]/g, '').trim();
         const match = cleanPwd && cleanConfirm && cleanPwd === cleanConfirm;
         return (
-          <KeyboardAvoidingView behavior="padding" style={styles.flex}>
-            <LinearGradient colors={['#085d42', '#0d805a']} style={styles.gradientBackground}>
-              <View style={styles.innerContainer}>
-                <Text style={styles.brand}>Set Your Password</Text>
-                <View style={styles.card}>
-                  <View style={styles.inputWrapper}>
-                    <TextInput
-                      style={styles.inputWithIcon}
-                      placeholder="New Password"
-                      placeholderTextColor="#94a3b8"
-                      secureTextEntry={!showPassword}
-                      autoCapitalize="none"
-                      value={password}
-                      onChangeText={setPassword}
-                    />
-                    <TouchableOpacity
-                      style={styles.eyeButton}
-                      onPress={() => setShowPassword((prev) => !prev)}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    >
-                      <Ionicons name={showPassword ? 'eye-off' : 'eye'} size={20} color="#64748b" />
-                    </TouchableOpacity>
-                  </View>
-                  <View style={styles.inputWrapper}>
-                    <TextInput
-                      style={styles.inputWithIcon}
-                      placeholder="Confirm Password"
-                      placeholderTextColor="#94a3b8"
-                      secureTextEntry={!showConfirmPassword}
-                      autoCapitalize="none"
-                      value={confirmPassword}
-                      onChangeText={setConfirmPassword}
-                    />
-                    <TouchableOpacity
-                      style={styles.eyeButton}
-                      onPress={() => setShowConfirmPassword((prev) => !prev)}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    >
-                      <Ionicons name={showConfirmPassword ? 'eye-off' : 'eye'} size={20} color="#64748b" />
-                    </TouchableOpacity>
-                  </View>
-                  {password !== '' && confirmPassword !== '' && (
-                    <Text style={[styles.matchText, match ? styles.matchSuccess : styles.matchError]}>
-                      {match ? '✓ Passwords match' : '✗ Passwords do not match'}
-                    </Text>
-                  )}
-                  <TouchableOpacity style={styles.loginButton} onPress={handleCreatePassword} disabled={loading}>
-                    <LinearGradient colors={['#085d42', '#0d805a']} style={styles.loginButtonInner}>
-                      {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.loginButtonText}>Create & Login</Text>}
-                    </LinearGradient>
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => setStep('welcome')}>
-                    <Text style={styles.backButtonText}>Cancel</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </LinearGradient>
-          </KeyboardAvoidingView>
+          <FormShell
+            logoUrl={logoUrl}
+            pill="Almost there"
+            lines={[{ t: 'Set your' }, { t: 'password', accent: true }]}
+          >
+            <Field
+              icon="lock-closed-outline"
+              placeholder="New Password"
+              secure
+              shown={showPassword}
+              onToggle={() => setShowPassword((prev) => !prev)}
+              autoCapitalize="none"
+              value={password}
+              onChangeText={setPassword}
+            />
+            <Field
+              icon="lock-closed-outline"
+              placeholder="Confirm Password"
+              secure
+              shown={showConfirmPassword}
+              onToggle={() => setShowConfirmPassword((prev) => !prev)}
+              autoCapitalize="none"
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+            />
+            {password !== '' && confirmPassword !== '' && (
+              <Text style={[styles.matchText, match ? styles.matchSuccess : styles.matchError]}>
+                {match ? '✓ Passwords match' : '✗ Passwords do not match'}
+              </Text>
+            )}
+            <PrimaryButton label="Create & Login" onPress={handleCreatePassword} loading={loading} />
+            <TouchableOpacity onPress={() => setStep('welcome')}>
+              <Text style={styles.backText}>Cancel</Text>
+            </TouchableOpacity>
+          </FormShell>
         );
       }
 
       case 'emailLogin':
         return (
-          <KeyboardAvoidingView behavior="padding" style={styles.flex}>
-            <LinearGradient colors={['#085d42', '#0d805a']} style={styles.gradientBackground}>
-              <View style={styles.innerContainer}>
-                <Image
-                  source={
-                    logoUrl
-                      ? { uri: logoUrl }
-                      : require('../../assets/icon.png')
-                  }
-                  style={styles.loginLogo}
-                  resizeMode="contain"
-                />
-                <Text style={styles.brand}>Provincial Library</Text>
-                <Text style={styles.welcome}>Staff Login</Text>
-                <View style={styles.card}>
-                  <Text style={styles.cardSubtitle}>Login with your email</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Email address"
-                    placeholderTextColor="#94a3b8"
-                    value={email}
-                    onChangeText={setEmail}
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                  />
-                  <View style={styles.inputWrapper}>
-                    <TextInput
-                      style={styles.inputWithIcon}
-                      placeholder="Password"
-                      placeholderTextColor="#94a3b8"
-                      secureTextEntry={!showLoginPassword}
-                      autoCapitalize="none"
-                      value={password}
-                      onChangeText={setPassword}
-                    />
-                    <TouchableOpacity
-                      style={styles.eyeButton}
-                      onPress={() => setShowLoginPassword((prev) => !prev)}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    >
-                      <Ionicons name={showLoginPassword ? 'eye-off' : 'eye'} size={20} color="#64748b" />
-                    </TouchableOpacity>
-                  </View>
-                  <TouchableOpacity style={styles.loginButton} onPress={handleLogin} disabled={loading}>
-                    <LinearGradient colors={['#085d42', '#0d805a']} style={styles.loginButtonInner}>
-                      {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.loginButtonText}>Login</Text>}
-                    </LinearGradient>
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => setForgotVisible(true)}>
-                    <Text style={styles.forgotText}>Forgot Password?</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => setStep('welcome')}>
-                    <Text style={styles.backButtonText}>← Back</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </LinearGradient>
-          </KeyboardAvoidingView>
+          <FormShell
+            logoUrl={logoUrl}
+            pill="Staff Portal"
+            lines={[{ t: 'Welcome' }, { t: 'back', accent: true }]}
+          >
+            <Text style={styles.cardSubtitle}>Login with your email</Text>
+            <Field
+              icon="mail-outline"
+              placeholder="Email address"
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            <Field
+              icon="lock-closed-outline"
+              placeholder="Password"
+              secure
+              shown={showLoginPassword}
+              onToggle={() => setShowLoginPassword((prev) => !prev)}
+              autoCapitalize="none"
+              value={password}
+              onChangeText={setPassword}
+            />
+            <PrimaryButton label="Login" onPress={handleLogin} loading={loading} />
+            <TouchableOpacity onPress={() => setForgotVisible(true)}>
+              <Text style={styles.forgotText}>Forgot Password?</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setStep('welcome')}>
+              <Text style={styles.backText}>← Back</Text>
+            </TouchableOpacity>
+          </FormShell>
         );
 
       default:
@@ -431,113 +613,61 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
     <>
       {renderCurrentScreen()}
 
-      <Modal
-        visible={forgotVisible}
-        animationType="slide"
-        transparent={true}
-        onRequestClose={() => {
-          setForgotVisible(false);
-          setResetStep('request');
-          setResetReference('');
-          setResetOtp('');
-          setResetPassword('');
-          setResetConfirm('');
-        }}
-      >
+      <Modal visible={forgotVisible} animationType="slide" transparent onRequestClose={closeForgot}>
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Reset Password</Text>
+            <Text style={styles.modalTitle}>
+              Reset <Text style={{ color: C.blue, fontStyle: 'italic' }}>Password</Text>
+            </Text>
+            <Text style={styles.modalSub}>
+              {resetStep === 'request'
+                ? 'Enter your reference code and we’ll send an OTP to your email.'
+                : 'Enter the OTP we sent and choose a new password.'}
+            </Text>
 
             {resetStep === 'request' ? (
               <>
-                <TextInput
-                  style={styles.input}
+                <Field
+                  icon="key-outline"
                   placeholder="Reference Code"
-                  placeholderTextColor="#94a3b8"
                   value={resetReference}
                   onChangeText={setResetReference}
                   autoCapitalize="characters"
                   autoCorrect={false}
                 />
-
-                <TouchableOpacity
-                  style={styles.loginButton}
-                  onPress={handleForgotRequest}
-                  disabled={loading}
-                >
-                  <LinearGradient
-                    colors={['#085d42', '#0d805a']}
-                    style={styles.loginButtonInner}
-                  >
-                    {loading ? (
-                      <ActivityIndicator color="#fff" />
-                    ) : (
-                      <Text style={styles.loginButtonText}>Send OTP</Text>
-                    )}
-                  </LinearGradient>
-                </TouchableOpacity>
+                <PrimaryButton label="Send OTP" onPress={handleForgotRequest} loading={loading} />
               </>
             ) : (
               <>
-                <TextInput
-                  style={styles.input}
+                <Field
+                  icon="keypad-outline"
                   placeholder="OTP Code"
-                  placeholderTextColor="#94a3b8"
                   value={resetOtp}
                   onChangeText={setResetOtp}
                   keyboardType="number-pad"
                   autoCapitalize="none"
                 />
-
-                <TextInput
-                  style={styles.input}
+                <Field
+                  icon="lock-closed-outline"
                   placeholder="New Password"
-                  placeholderTextColor="#94a3b8"
-                  secureTextEntry
+                  secure
                   autoCapitalize="none"
                   value={resetPassword}
                   onChangeText={setResetPassword}
                 />
-
-                <TextInput
-                  style={styles.input}
+                <Field
+                  icon="lock-closed-outline"
                   placeholder="Confirm New Password"
-                  placeholderTextColor="#94a3b8"
-                  secureTextEntry
+                  secure
                   autoCapitalize="none"
                   value={resetConfirm}
                   onChangeText={setResetConfirm}
                 />
-
-                <TouchableOpacity
-                  style={styles.loginButton}
-                  onPress={handleResetPassword}
-                  disabled={loading}
-                >
-                  <LinearGradient
-                    colors={['#085d42', '#0d805a']}
-                    style={styles.loginButtonInner}
-                  >
-                    {loading ? (
-                      <ActivityIndicator color="#fff" />
-                    ) : (
-                      <Text style={styles.loginButtonText}>Reset Password</Text>
-                    )}
-                  </LinearGradient>
-                </TouchableOpacity>
+                <PrimaryButton label="Reset Password" onPress={handleResetPassword} loading={loading} />
               </>
             )}
 
-            <TouchableOpacity
-              onPress={() => {
-                setForgotVisible(false);
-                setResetStep('request');
-                setResetReference('');
-                setResetOtp('');
-                setResetPassword('');
-                setResetConfirm('');
-              }}
-            >
+            <TouchableOpacity onPress={closeForgot}>
               <Text style={styles.cancelText}>Cancel</Text>
             </TouchableOpacity>
           </View>
@@ -547,40 +677,132 @@ export default function LoginScreen({ navigation }: LoginScreenProps) {
   );
 }
 
+/* ═══════════════ Styles ═══════════════ */
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  gradientBackground: { flex: 1 },
-  welcomeContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32 },
-  welcomeLogo: { width: 150, height: 150, marginBottom: 20, borderRadius: 75, backgroundColor: '#fff' },
-  loginLogo: { width: 90, height: 90, marginBottom: 16, borderRadius: 50, backgroundColor: '#fff' },
-  circleTop: { position: 'absolute', width: 250, height: 250, backgroundColor: '#0e9434', borderRadius: 200, top: -80, right: -80, opacity: 0.3 },
-  circleBottom: { position: 'absolute', width: 300, height: 300, backgroundColor: '#0d9533', borderRadius: 200, bottom: -100, left: -100, opacity: 0.3 },
-  brand: { fontSize: 26, fontWeight: 'bold', color: '#fff', marginBottom: 6, textAlign: 'center' },
-  welcome: { fontSize: 18, color: '#e0e7ff', marginBottom: 8, textAlign: 'center' },
-  subtitle: { fontSize: 14, color: '#c7d2fe', marginBottom: 40, textAlign: 'center' },
-  innerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24 },
-  card: { width: '100%', backgroundColor: 'rgba(255,255,255,0.95)', borderRadius: 28, padding: 28, marginTop: 16, elevation: 10 },
-  cardSubtitle: { fontSize: 15, color: '#64748b', textAlign: 'center', marginBottom: 24 },
-  input: { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 16, padding: 16, fontSize: 16, backgroundColor: '#f8fafc', color: '#0f172a', marginBottom: 20 },
-  inputWrapper: { position: 'relative', justifyContent: 'center', marginBottom: 20 },
-  inputWithIcon: { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 16, padding: 16, paddingRight: 48, fontSize: 16, backgroundColor: '#f8fafc',color: '#0f172a' },
-  eyeButton: { position: 'absolute', right: 14, paddingVertical: 6, paddingHorizontal: 6, justifyContent: 'center', alignItems: 'center' },
-  loginButton: { borderRadius: 40, overflow: 'hidden' },
-  loginButtonInner: { paddingVertical: 16, alignItems: 'center' },
-  loginButtonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  tapButton: { borderRadius: 40, overflow: 'hidden', width: 220 },
-  tapButtonInner: { paddingVertical: 14, paddingHorizontal: 40, alignItems: 'center' },
-  tapButtonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  backButtonText: { color: '#64748b', fontSize: 14, marginTop: 20, textAlign: 'center' },
-  forgotText: { color: '#1e3a8a', fontSize: 14, marginTop: 12, textAlign: 'center', fontWeight: '500' },
-  matchText: { textAlign: 'center', marginBottom: 12, fontSize: 12 },
-  matchSuccess: { color: '#10b981' },
-  matchError: { color: '#ef4444' },
-  createAccountLink: { marginTop: 24, paddingVertical: 8, paddingHorizontal: 12 },
-  createAccountText: { color: '#e0e7ff', fontSize: 14, textAlign: 'center' },
-  createAccountTextBold: { color: '#fff', fontWeight: '700', textDecorationLine: 'underline' },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
-  modalCard: { width: '85%', backgroundColor: '#fff', borderRadius: 24, padding: 24, elevation: 10 },
-  modalTitle: { fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#1e3a8a' },
-  cancelText: { color: '#64748b', fontSize: 14, textAlign: 'center', marginTop: 16 },
+
+  // Background decoration
+  shapeTop: {
+    position: 'absolute', width: 380, height: 380, borderRadius: 190,
+    backgroundColor: '#dbe8fd', opacity: 0.75, top: -150, right: -130,
+  },
+  shapeBottom: {
+    position: 'absolute', width: 320, height: 320, borderRadius: 160,
+    backgroundColor: '#e3edff', opacity: 0.9, bottom: -140, left: -110,
+  },
+  dot: { width: 3, height: 3, borderRadius: 2, backgroundColor: '#bcd0f5', margin: 6 },
+
+  // Brand
+  logoCard: {
+    backgroundColor: C.white,
+    alignItems: 'center', justifyContent: 'center',
+    alignSelf: 'center',
+    borderWidth: 1, borderColor: C.line,
+    shadowColor: C.blue, shadowOpacity: 0.14, shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 }, elevation: 6,
+  },
+  brandTitleContainer: {
+  alignItems: 'center',
+  justifyContent: 'center',
+  alignSelf: 'center',
+  },
+
+  brandTitle: {
+    fontFamily: FONT_SERIF,
+    color: C.navy,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  pill: {
+    alignSelf: 'center',
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    backgroundColor: C.pale, borderRadius: 99,
+    borderWidth: 1, borderColor: C.line,
+    paddingHorizontal: 16, paddingVertical: 7,
+  },
+  pillDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.sky },
+  pillTxt: { fontSize: 11, fontWeight: '800', letterSpacing: 1.1, color: C.blue, textTransform: 'uppercase' },
+
+  h1: { fontFamily: FONT_SERIF, color: C.navy, fontWeight: '700', textAlign: 'center' },
+  rule: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  ruleLine: { width: 28, height: 3, borderRadius: 2, backgroundColor: C.blue },
+  ruleDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.navy },
+  lead: {
+    fontSize: 15, color: C.muted, lineHeight: 23,
+    marginTop: 16, maxWidth: 300, textAlign: 'center',
+  },
+
+  // Welcome
+  welcomeWrap: { flex: 1, paddingHorizontal: 26 },
+  welcomeCenter: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop: 24, // nudges the block lower so it never hugs the top edge
+  },
+  btnCol: { marginTop: 32, gap: 12, alignSelf: 'stretch' },
+
+  statsRow: {
+    flexDirection: 'row',
+    borderTopWidth: 1, borderTopColor: C.line,
+    paddingTop: 16,
+  },
+  statItem: { flex: 1, paddingHorizontal: 12, alignItems: 'center' },
+  statDivider: { borderLeftWidth: 1, borderLeftColor: C.line },
+  statTitle: { fontFamily: FONT_SERIF, fontSize: 20, fontWeight: '700', color: C.navy },
+  statSub: { fontSize: 11, color: C.muted, marginTop: 2, textAlign: 'center' },
+
+  // Forms
+  formScroll: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24 },
+  card: {
+    alignSelf: 'stretch',
+    marginTop: 26,
+    backgroundColor: C.white,
+    borderRadius: 24,
+    padding: 22,
+    borderWidth: 1, borderColor: C.line,
+    shadowColor: C.blue, shadowOpacity: 0.1, shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 }, elevation: 6,
+  },
+  cardSubtitle: { fontSize: 14, color: C.muted, marginBottom: 18, lineHeight: 20, textAlign: 'center' },
+
+  field: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    backgroundColor: C.soft,
+    borderWidth: 1.5, borderColor: C.line,
+    borderRadius: 14, paddingHorizontal: 14, height: 54,
+    marginBottom: 14,
+  },
+  fieldFocus: { borderColor: C.blue, backgroundColor: C.white },
+  fieldInput: { flex: 1, fontSize: 15, color: C.ink, paddingVertical: 0 },
+
+  primaryBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    backgroundColor: C.blue, borderRadius: 14, height: 54,
+    shadowColor: C.blue, shadowOpacity: 0.3, shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 }, elevation: 5,
+  },
+  primaryTxt: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  secondaryBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    backgroundColor: C.white, borderRadius: 14, height: 54,
+    borderWidth: 1.5, borderColor: C.line,
+  },
+  secondaryTxt: { color: C.navy, fontSize: 15, fontWeight: '700' },
+
+  backText: { color: C.muted, fontSize: 14, marginTop: 18, textAlign: 'center', fontWeight: '500' },
+  forgotText: { color: C.blue, fontSize: 14, marginTop: 16, textAlign: 'center', fontWeight: '700' },
+  matchText: { textAlign: 'center', marginBottom: 14, fontSize: 12.5, fontWeight: '600' },
+  matchSuccess: { color: C.ok },
+  matchError: { color: C.err },
+
+  // Forgot-password modal
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(15,47,102,0.45)', justifyContent: 'center', alignItems: 'center' },
+  modalCard: {
+    width: '88%', backgroundColor: C.white, borderRadius: 24, padding: 24,
+    borderWidth: 1, borderColor: C.line, elevation: 10,
+  },
+  modalTitle: { fontFamily: FONT_SERIF, fontSize: 26, fontWeight: '700', color: C.navy, marginBottom: 6 },
+  modalSub: { fontSize: 13, color: C.muted, lineHeight: 19, marginBottom: 18 },
+  cancelText: { color: C.muted, fontSize: 14, textAlign: 'center', marginTop: 16, fontWeight: '500' },
 });

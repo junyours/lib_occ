@@ -5,6 +5,7 @@ import {
   Modal, ScrollView, Platform,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { RootStackParamList } from '../navigation/AppNavigator';
@@ -14,20 +15,26 @@ import BorrowOutModal from './BorrowOutModal';
 // import Logo from '../../assets/icon.png';
 import { BASE_URL } from '../api/config';
 
+/* ─── Design tokens (sky blue / navy / white — same as Borrower LoginScreen) ─── */
 const C = {
-  deepGreen:   '#0f4c2a',
-  midGreen:    '#1a7a42',
-  brightGreen: '#22c55e',
-  lightGreen:  '#dcfce7',
-  paleGreen:   '#f0fdf4',
-  charcoal:    '#1c2b22',
-  muted:       '#5a7265',
-  border:      '#c6e8d4',
-  white:       '#ffffff',
-  bg:          '#f6fdf8',
-  red:         '#ef4444',
-  amber:       '#f59e0b',
+  navy:     '#0f2f66',
+  blue:     '#2563eb',
+  blueDark: '#1d4ed8',
+  sky:      '#38bdf8',
+  pale:     '#eaf1ff',
+  soft:     '#f5f9ff',
+  line:     '#d7e3f8',
+  muted:    '#64748b',
+  ink:      '#0f172a',
+  bg:       '#fbfdff',
+  white:    '#ffffff',
+  ok:       '#16a34a',
+  red:      '#ef4444',
+  amber:    '#f59e0b',
 };
+
+// System serif — same as LoginScreen
+const FONT_SERIF = Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' });
 
 type Book = {
   id: number;
@@ -339,7 +346,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
           source={{
             uri: item.cover_image
               ? `${BASE_URL}/storage/${item.cover_image}`
-              : `https://placehold.co/100x150/dcfce7/0f4c2a?text=${encodeURIComponent(item.title[0])}`,
+              : `https://placehold.co/100x150/eaf1ff/0f2f66?text=${encodeURIComponent(item.title[0])}`,
           }}
           style={s.cover}
           resizeMode="cover"
@@ -349,7 +356,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
           <View style={s.titleRow}>
             <Text style={s.title} numberOfLines={2}>{item.title}</Text>
             <TouchableOpacity onPress={() => toggleSave(item.id)} style={s.bookmarkBtn}>
-              <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={18} color={saved ? C.midGreen : C.muted} />
+              <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={18} color={saved ? C.blue : C.muted} />
             </TouchableOpacity>
           </View>
           <Text style={s.author}>by {item.author}</Text>
@@ -371,8 +378,8 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
             {item.description || 'No description available.'}
           </Text>
           <View style={s.availRow}>
-            <Ionicons name={avail ? 'checkmark-circle' : 'close-circle'} size={13} color={avail ? C.brightGreen : C.red} />
-            <Text style={[s.availTxt, { color: avail ? C.brightGreen : C.red }]}>
+            <Ionicons name={avail ? 'checkmark-circle' : 'close-circle'} size={13} color={avail ? C.ok : C.red} />
+            <Text style={[s.availTxt, { color: avail ? C.ok : C.red }]}>
               {avail ? `${item.available_copies} Available` : 'Unavailable'}
             </Text>
             {!isVerified && (
@@ -420,19 +427,21 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
     <View style={[s.header, { paddingTop: insets.top + 12 }]}>
       <View style={s.headerTop}>
         <View style={s.brandRow}>
-          <Image
-            source={logoUrl ? { uri: logoUrl } : require('../../assets/icon.png')}
-            style={s.logo}
-            resizeMode="contain"
-          />
-          {/* <Image source={{ uri: `${BASE_URL}/storage/images/icon.png` }} style={s.logo} /> */} 
+          <View style={s.logoCard}>
+            <Image
+              source={logoUrl ? { uri: logoUrl } : require('../../assets/icon.png')}
+              style={s.logo}
+              resizeMode="contain"
+            />
+          </View>
+          {/* <Image source={{ uri: `${BASE_URL}/storage/images/icon.png` }} style={s.logo} /> */}
           <View>
-            <Text style={s.libName}>Misamis Oriental</Text>
-            <Text style={s.libSub}>Provincial Library</Text>
+            <Text style={s.libName}>Opol Community College</Text>
+            <Text style={s.libSub}>Library</Text>
           </View>
         </View>
         <TouchableOpacity style={s.bellBtn} onPress={() => setShowNotifications(true)}>
-          <Ionicons name="notifications-outline" size={22} color="#fff" />
+          <Ionicons name="notifications-outline" size={21} color={C.navy} />
           {unreadCount > 0 && (
             <View style={s.bellBadge}>
               <Text style={s.bellBadgeTxt}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
@@ -441,18 +450,24 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
         </TouchableOpacity>
       </View>
       <Text style={s.welcomeTxt}>Welcome back, {userName}! 👋</Text>
-      <Text style={s.headerHeadline}>Browse Library Books</Text>
+      <Text style={s.headerHeadline}>
+        Browse <Text style={{ color: C.blue, fontStyle: 'italic' }}>Library Books</Text>
+      </Text>
       <Text style={s.headerSub}>Discover your next favourite read</Text>
-      <View style={s.headerDecor} pointerEvents="none">
-        <Ionicons name="leaf-outline" size={80} color="rgba(255,255,255,0.06)" />
-      </View>
     </View>
   );
 
   // ── Main render ───────────────────────────────────────────────
   return (
-    <View style={s.safe}>
-      <StatusBar barStyle="light-content" backgroundColor={C.deepGreen} />
+    <LinearGradient
+      colors={[C.bg, '#eaf1ff']}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={s.safe}
+    >
+      <StatusBar barStyle="dark-content" backgroundColor={C.bg} />
+      <View style={s.shapeTop} pointerEvents="none" />
+      <View style={s.shapeBottom} pointerEvents="none" />
 
       <FlatList
         ref={flatListRef}   // ✅ IBUTANG DIRI — first prop
@@ -494,7 +509,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
                 <TextInput
                   style={s.searchInput}
                   placeholder="Search books by title, author, or keyword..."
-                  placeholderTextColor={C.muted}
+                  placeholderTextColor="#94a3b8"
                   value={search}
                   onChangeText={handleSearchChange}
                   onSubmitEditing={handleSearch}
@@ -506,7 +521,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
                   </TouchableOpacity>
                 )}
                 <TouchableOpacity style={s.filterBtn} onPress={handleSearch}>
-                  <Ionicons name="options-outline" size={18} color={C.deepGreen} />
+                  <Ionicons name="options-outline" size={18} color={C.blue} />
                 </TouchableOpacity>
               </View>
 
@@ -556,7 +571,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
                             </View>
 
                             <View style={s.borrowerAvatar}>
-                              <Ionicons name="person" size={22} color={C.midGreen} />
+                              <Ionicons name="person" size={22} color={C.blue} />
                             </View>
 
                             <Text style={s.topBookTitle} numberOfLines={2}>
@@ -576,9 +591,9 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
 
                   {/* TOP 5 MOST BORROWED BOOKS */}
                   {topBooks.length > 0 && (
-                    <View style={s.topBooksContainer}>
+                    <View style={[s.topBooksContainer, { marginTop: 12 }]}>
                       <View style={s.topBooksHeader}>
-                        <Ionicons name="trending-up" size={16} color={C.midGreen} />
+                        <Ionicons name="trending-up" size={16} color={C.blue} />
                         <Text style={s.topBooksTitle}>📚 Most Borrowed Books</Text>
                       </View>
 
@@ -601,7 +616,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
                               source={{
                                 uri: book.cover_image
                                   ? `${BASE_URL}/storage/${book.cover_image}`
-                                  : `https://placehold.co/80x100/dcfce7/0f4c2a?text=${encodeURIComponent(book.title[0])}`,
+                                  : `https://placehold.co/80x100/eaf1ff/0f2f66?text=${encodeURIComponent(book.title[0])}`,
                               }}
                               style={s.topBookCover}
                               resizeMode="cover"
@@ -627,7 +642,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
         ListEmptyComponent={
           !loading ? (
             <View style={s.empty}>
-              <Ionicons name="book-outline" size={52} color={C.border} />
+              <Ionicons name="book-outline" size={52} color={C.line} />
               <Text style={s.emptyTitle}>No books found</Text>
               <Text style={s.emptyTxt}>{search ? 'Try a different search term' : 'Try another category'}</Text>
             </View>
@@ -635,7 +650,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
         }
         ListFooterComponent={
           loading ? (
-            <ActivityIndicator size="large" color={C.midGreen} style={{ paddingVertical: 40 }} />
+            <ActivityIndicator size="large" color={C.blue} style={{ paddingVertical: 40 }} />
           ) : (
             <>
               {/* ✅ SEE MORE BUTTON */}
@@ -646,7 +661,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
                   activeOpacity={0.8}
                 >
                   <Text style={s.seeMoreTxt}>See More</Text>
-                  <Ionicons name="chevron-down" size={16} color={C.midGreen} />
+                  <Ionicons name="chevron-down" size={16} color={C.blue} />
                 </TouchableOpacity>
               )}
 
@@ -673,15 +688,18 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
       <Modal visible={showNotifications} animationType="slide" transparent={false} onRequestClose={() => setShowNotifications(false)}>
         <SafeAreaView style={s.modalWrap} edges={['top','bottom']}>
           <View style={s.modalHead}>
-            <Text style={s.modalHeadTitle}>Notifications</Text>
+            <Text style={s.modalHeadTitle}>
+              <Text style={{ color: C.navy }}>Notifi</Text>
+              <Text style={{ color: C.blue, fontStyle: 'italic' }}>cations</Text>
+            </Text>
             <TouchableOpacity onPress={() => setShowNotifications(false)} style={s.closeBtn}>
-              <Ionicons name="close" size={22} color={C.deepGreen} />
+              <Ionicons name="close" size={22} color={C.navy} />
             </TouchableOpacity>
           </View>
 
           <View style={s.greetBanner}>
             <View style={s.greetAvatarWrap}>
-              <Ionicons name="person-circle-outline" size={30} color={C.midGreen} />
+              <Ionicons name="person-circle-outline" size={30} color={C.blue} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={s.greetName}>Hello, {userName}!</Text>
@@ -689,17 +707,17 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
             </View>
             {unreadCount > 0 && (
               <TouchableOpacity style={s.markAllBtn} onPress={markAllAsRead}>
-                <Ionicons name="checkmark-done-outline" size={13} color={C.midGreen} />
+                <Ionicons name="checkmark-done-outline" size={13} color={C.blue} />
                 <Text style={s.markAllTxt}>Mark all read</Text>
               </TouchableOpacity>
             )}
           </View>
 
           {loadingNotifications ? (
-            <ActivityIndicator size="large" color={C.midGreen} style={{ marginTop: 40 }} />
+            <ActivityIndicator size="large" color={C.blue} style={{ marginTop: 40 }} />
           ) : notifications.length === 0 ? (
             <View style={s.emptyNotif}>
-              <Ionicons name="notifications-off-outline" size={48} color={C.border} />
+              <Ionicons name="notifications-off-outline" size={48} color={C.line} />
               <Text style={s.emptyNotifTxt}>No notifications yet</Text>
             </View>
           ) : (
@@ -711,7 +729,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
                 <View style={[s.notifItem, !item.is_read && s.notifUnread]}>
                   <View style={[s.notifDot, item.is_read && { backgroundColor: 'transparent' }]} />
                   <View style={s.notifIconWrap}>
-                    <Ionicons name={item.is_read ? 'mail-open-outline' : 'mail-outline'} size={18} color={item.is_read ? C.muted : C.midGreen} />
+                    <Ionicons name={item.is_read ? 'mail-open-outline' : 'mail-outline'} size={18} color={item.is_read ? C.muted : C.blue} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={s.notifTitle}>{item.title}</Text>
@@ -742,7 +760,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
           <View style={s.modalHead}>
             <Text style={s.modalHeadTitle}>Notification Details</Text>
             <TouchableOpacity onPress={() => setShowDetailModal(false)} style={s.closeBtn}>
-              <Ionicons name="close" size={22} color={C.deepGreen} />
+              <Ionicons name="close" size={22} color={C.navy} />
             </TouchableOpacity>
           </View>
           {selectedNotification && (() => {
@@ -751,7 +769,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
             return (
               <ScrollView contentContainerStyle={{ padding: 20 }}>
                 <View style={s.detailIcon}>
-                  <Ionicons name="notifications" size={24} color={C.midGreen} />
+                  <Ionicons name="notifications" size={24} color={C.blue} />
                 </View>
                 <Text style={s.detailTitle}>{selectedNotification.title}</Text>
                 <Text style={s.detailMsg}>{selectedNotification.message}</Text>
@@ -805,7 +823,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
                 )}
                 {payload.loan_id && (
                   <TouchableOpacity
-                    style={[s.actionBtn, { backgroundColor: C.deepGreen, marginTop: 10 }]}
+                    style={[s.actionBtn, { backgroundColor: C.blue, marginTop: 10 }]}
                     onPress={() => {
                       setShowDetailModal(false);
                       (navigation as any).navigate('LoanDetail', { loanId: payload.loan_id });
@@ -845,7 +863,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
           Alert.alert('Success', 'Your request has been submitted. Awaiting admin approval.');
         }}
       />
-    </View>
+    </LinearGradient>
   );
 }
 
@@ -853,44 +871,52 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: C.bg },
 
-  // ✅ Header is now a normal view inside FlatList — no absolute positioning
+  // Background decoration (same as LoginScreen)
+  shapeTop: {
+    position: 'absolute', width: 380, height: 380, borderRadius: 190,
+    backgroundColor: '#dbe8fd', opacity: 0.75, top: -150, right: -130,
+  },
+  shapeBottom: {
+    position: 'absolute', width: 320, height: 320, borderRadius: 160,
+    backgroundColor: '#e3edff', opacity: 0.9, bottom: -140, left: -110,
+  },
+
+  // Header is a normal view inside FlatList — no absolute positioning
   header: {
-    backgroundColor: C.deepGreen,
     paddingHorizontal: 18,
-    paddingBottom: 22,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
-    overflow: 'hidden',
+    paddingBottom: 8,
   },
-  headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
-  brandRow:  { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  logo: {
-    width: 42, height: 42, borderRadius: 21,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.3)',
+  headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 },
+  brandRow:  { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  logoCard: {
+    width: 48, height: 48, borderRadius: 14,
+    backgroundColor: C.white, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: C.line,
+    shadowColor: C.blue, shadowOpacity: 0.12, shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 }, elevation: 4,
   },
-  libName: { fontSize: 13, fontWeight: '800', color: '#fff', lineHeight: 17 },
-  libSub:  { fontSize: 10, color: 'rgba(255,255,255,0.55)', fontWeight: '500' },
+  logo: { width: 34, height: 34 },
+  libName: { fontFamily: FONT_SERIF, fontSize: 15, fontWeight: '700', color: C.navy, lineHeight: 19 },
+  libSub:  { fontSize: 11, color: C.muted, fontWeight: '500', marginTop: 1 },
   bellBtn: {
     width: 40, height: 40, borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: C.white, borderWidth: 1, borderColor: C.line,
     alignItems: 'center', justifyContent: 'center',
     position: 'relative',
   },
   bellBadge: {
-    position: 'absolute', top: 6, right: 6,
-    width: 16, height: 16, borderRadius: 8,
+    position: 'absolute', top: 3, right: 3,
+    minWidth: 16, height: 16, borderRadius: 8,
     backgroundColor: C.red,
     alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1.5, borderColor: C.deepGreen,
+    paddingHorizontal: 3,
+    borderWidth: 1.5, borderColor: C.white,
   },
   bellBadgeTxt: { fontSize: 8, color: '#fff', fontWeight: '800' },
-  welcomeTxt:     { fontSize: 13, color: 'rgba(255,255,255,0.7)', fontWeight: '500', marginBottom: 4 },
-  headerHeadline: { fontSize: 22, fontWeight: '800', color: '#fff', marginBottom: 3 },
-  headerSub:      { fontSize: 12, color: 'rgba(255,255,255,0.55)' },
-  headerDecor: { position: 'absolute', right: -10, bottom: -10 },
+  welcomeTxt:     { fontSize: 14, color: C.muted, fontWeight: '500', marginBottom: 4 },
+  headerHeadline: { fontFamily: FONT_SERIF, fontSize: 28, lineHeight: 34, fontWeight: '700', color: C.navy, marginBottom: 3 },
+  headerSub:      { fontSize: 13, color: C.muted },
 
-  // ✅ Wrapper for the content that comes after the header
   contentSection: {
     paddingHorizontal: 16,
     paddingTop: 16,
@@ -901,59 +927,57 @@ const s = StyleSheet.create({
   searchBar: {
     flexDirection: 'row', alignItems: 'center',
     backgroundColor: C.white,
-    borderRadius: 14, paddingHorizontal: 14, height: 50,
-    borderWidth: 1.5, borderColor: C.border,
+    borderRadius: 14, paddingHorizontal: 14, height: 54,
+    borderWidth: 1.5, borderColor: C.line,
     marginBottom: 14,
-    shadowColor: C.deepGreen, shadowOpacity: 0.05,
-    shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2,
     gap: 8,
   },
-  searchInput: { flex: 1, fontSize: 13, color: C.charcoal },
+  searchInput: { flex: 1, fontSize: 14, color: C.ink, paddingVertical: 0 },
   filterBtn: {
-    width: 32, height: 32, borderRadius: 9,
-    backgroundColor: C.lightGreen, alignItems: 'center', justifyContent: 'center',
+    width: 34, height: 34, borderRadius: 10,
+    backgroundColor: C.pale, alignItems: 'center', justifyContent: 'center',
   },
 
   chipsRow: { paddingRight: 8, gap: 8 },
   chip: {
     paddingHorizontal: 16, paddingVertical: 8,
     borderRadius: 99, backgroundColor: C.white,
-    borderWidth: 1.5, borderColor: C.border,
+    borderWidth: 1.5, borderColor: C.line,
   },
-  chipActive:    { backgroundColor: C.deepGreen, borderColor: C.deepGreen },
+  chipActive:    { backgroundColor: C.blue, borderColor: C.blue },
   chipTxt:       { fontSize: 12, fontWeight: '700', color: C.muted },
   chipTxtActive: { color: '#fff' },
 
   card: {
     flexDirection: 'row',
     backgroundColor: C.white,
-    borderRadius: 18,
+    borderRadius: 20,
     padding: 14,
     marginBottom: 14,
     marginHorizontal: 16,
-    borderWidth: 1, borderColor: C.border,
-    shadowColor: C.deepGreen, shadowOpacity: 0.06,
-    shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3,
+    borderWidth: 1, borderColor: C.line,
+    shadowColor: C.blue, shadowOpacity: 0.08,
+    shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 3,
   },
-  cover: { width: 96, height: 138, borderRadius: 12, backgroundColor: C.lightGreen },
+  cover: { width: 96, height: 138, borderRadius: 12, backgroundColor: C.pale },
   info: { flex: 1, marginLeft: 12 },
 
   catTag: {
-    fontSize: 10, fontWeight: '700', color: C.midGreen,
+    fontSize: 10, fontWeight: '700', color: C.blue,
     textTransform: 'uppercase', letterSpacing: 0.5,
     marginBottom: 4,
   },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginBottom: 3 },
-  title: { flex: 1, fontSize: 15, fontWeight: '800', color: C.charcoal, lineHeight: 21 },
+  title: { flex: 1, fontFamily: FONT_SERIF, fontSize: 16, fontWeight: '700', color: C.navy, lineHeight: 21 },
   bookmarkBtn: { padding: 2, marginTop: 2 },
   author: { fontSize: 12, color: C.muted, marginBottom: 8, fontWeight: '500' },
 
   metaRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginBottom: 8 },
   metaPill: {
     flexDirection: 'row', alignItems: 'center', gap: 4,
-    backgroundColor: C.paleGreen, borderRadius: 99,
+    backgroundColor: C.pale, borderRadius: 99,
     paddingHorizontal: 8, paddingVertical: 4,
-    borderWidth: 1, borderColor: C.border,
+    borderWidth: 1, borderColor: C.line,
   },
   metaTxt: { fontSize: 10, color: C.muted, fontWeight: '600' },
 
@@ -974,7 +998,7 @@ const s = StyleSheet.create({
 
   pendingBanner: {
     flexDirection: 'row', alignItems: 'flex-start', gap: 8,
-    backgroundColor: '#fffbeb', borderRadius: 12,
+    backgroundColor: '#fffbeb', borderRadius: 14,
     borderWidth: 1, borderColor: '#fde68a',
     padding: 12, marginBottom: 12,
   },
@@ -983,7 +1007,7 @@ const s = StyleSheet.create({
   rejectedBannerTxt: { color: '#991b1b' },
   resubmitBannerBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5,
-    backgroundColor: C.red, borderRadius: 9,
+    backgroundColor: C.red, borderRadius: 10,
     paddingHorizontal: 12, paddingVertical: 8,
     marginTop: 9, alignSelf: 'flex-start',
   },
@@ -991,19 +1015,19 @@ const s = StyleSheet.create({
 
   btnRow: { flexDirection: 'row', gap: 8 },
   btnIn: {
-    flex: 1, height: 38, borderRadius: 10,
-    backgroundColor: C.deepGreen,
+    flex: 1, height: 40, borderRadius: 12,
+    backgroundColor: C.blue,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5,
   },
   btnOut: {
-    flex: 1, height: 38, borderRadius: 10,
-    backgroundColor: C.deepGreen,
+    flex: 1, height: 40, borderRadius: 12,
+    backgroundColor: C.navy,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5,
   },
   btnDis:  { opacity: 0.38 },
   btnTxt:  { color: '#fff', fontSize: 11, fontWeight: '700' },
 
-    seeMoreBtn: {
+  seeMoreBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1012,20 +1036,15 @@ const s = StyleSheet.create({
     marginHorizontal: 16,
     marginTop: 4,
     marginBottom: 16,
-    paddingVertical: 14,
-    borderRadius: 12,
+    height: 50,
+    borderRadius: 14,
     borderWidth: 1.5,
-    borderColor: C.border,
-    shadowColor: C.deepGreen,
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    borderColor: C.line,
   },
   seeMoreTxt: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
-    color: C.midGreen,
+    color: C.blue,
   },
   seeLessBtn: {
     flexDirection: 'row',
@@ -1043,38 +1062,42 @@ const s = StyleSheet.create({
   },
 
   empty:      { alignItems: 'center', paddingVertical: 60, paddingHorizontal: 16 },
-  emptyTitle: { fontSize: 17, fontWeight: '700', color: C.charcoal, marginTop: 14 },
+  emptyTitle: { fontFamily: FONT_SERIF, fontSize: 18, fontWeight: '700', color: C.navy, marginTop: 14 },
   emptyTxt:   { fontSize: 13, color: C.muted, marginTop: 5 },
 
-  modalWrap: { flex: 1, backgroundColor: C.white },
+  // Modals
+  modalWrap: { flex: 1, backgroundColor: C.bg },
   modalHead: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     paddingHorizontal: 18, paddingVertical: 14,
-    borderBottomWidth: 1, borderBottomColor: C.border,
+    borderBottomWidth: 1, borderBottomColor: C.line,
+    backgroundColor: C.white,
   },
-  modalHeadTitle: { fontSize: 18, fontWeight: '800', color: C.deepGreen },
+  modalHeadTitle: { fontFamily: FONT_SERIF, fontSize: 20, fontWeight: '700', color: C.navy },
   closeBtn: {
-    width: 32, height: 32, borderRadius: 9,
-    backgroundColor: C.paleGreen, alignItems: 'center', justifyContent: 'center',
+    width: 34, height: 34, borderRadius: 17,
+    backgroundColor: C.soft, borderWidth: 1, borderColor: C.line,
+    alignItems: 'center', justifyContent: 'center',
   },
 
   greetBanner: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: C.paleGreen, margin: 14, borderRadius: 14,
-    padding: 12, borderWidth: 1, borderColor: C.border,
+    backgroundColor: C.pale, margin: 14, borderRadius: 18,
+    padding: 12, borderWidth: 1, borderColor: C.line,
   },
   greetAvatarWrap: {
     width: 44, height: 44, borderRadius: 22,
-    backgroundColor: C.lightGreen, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: C.white, borderWidth: 1, borderColor: C.line,
+    alignItems: 'center', justifyContent: 'center',
   },
-  greetName:   { fontSize: 15, fontWeight: '800', color: C.deepGreen },
+  greetName:   { fontFamily: FONT_SERIF, fontSize: 16, fontWeight: '700', color: C.navy },
   greetSub:    { fontSize: 11, color: C.muted, marginTop: 1 },
   markAllBtn: {
     marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4,
-    backgroundColor: C.lightGreen, borderRadius: 8,
+    backgroundColor: C.white, borderRadius: 99, borderWidth: 1, borderColor: C.line,
     paddingHorizontal: 10, paddingVertical: 6,
   },
-  markAllTxt: { fontSize: 11, fontWeight: '700', color: C.midGreen },
+  markAllTxt: { fontSize: 11, fontWeight: '700', color: C.blue },
 
   emptyNotif:    { alignItems: 'center', marginTop: 80 },
   emptyNotifTxt: { fontSize: 14, color: C.muted, marginTop: 10 },
@@ -1082,118 +1105,114 @@ const s = StyleSheet.create({
   notifItem: {
     flexDirection: 'row', alignItems: 'flex-start',
     paddingVertical: 12, paddingHorizontal: 2,
-    borderBottomWidth: 1, borderBottomColor: C.paleGreen,
+    borderBottomWidth: 1, borderBottomColor: C.pale,
   },
-  notifUnread: { backgroundColor: '#f0fdf4', borderRadius: 10 },
-  notifDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.brightGreen, marginTop: 7, marginRight: 6, flexShrink: 0 },
+  notifUnread: { backgroundColor: C.soft, borderRadius: 12 },
+  notifDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.blue, marginTop: 7, marginRight: 6, flexShrink: 0 },
   notifIconWrap: {
-    width: 34, height: 34, borderRadius: 9,
-    backgroundColor: C.paleGreen, alignItems: 'center', justifyContent: 'center',
+    width: 36, height: 36, borderRadius: 11,
+    backgroundColor: C.pale, alignItems: 'center', justifyContent: 'center',
     marginRight: 10, flexShrink: 0,
   },
-  notifTitle: { fontSize: 13, fontWeight: '700', color: C.charcoal },
+  notifTitle: { fontSize: 13, fontWeight: '700', color: C.ink },
   notifMsg:   { fontSize: 12, color: C.muted, marginTop: 2, lineHeight: 16 },
-  notifDate:  { fontSize: 10, color: '#aaa', marginTop: 4 },
+  notifDate:  { fontSize: 10, color: '#94a3b8', marginTop: 4 },
   viewDetailsBtn: {
     marginTop: 7, alignSelf: 'flex-start',
-    backgroundColor: C.lightGreen, borderRadius: 7,
-    paddingHorizontal: 10, paddingVertical: 5,
+    backgroundColor: C.pale, borderRadius: 99, borderWidth: 1, borderColor: C.line,
+    paddingHorizontal: 12, paddingVertical: 5,
   },
-  viewDetailsTxt: { fontSize: 11, fontWeight: '700', color: C.midGreen },
+  viewDetailsTxt: { fontSize: 11, fontWeight: '700', color: C.blue },
 
   detailIcon: {
-    width: 50, height: 50, borderRadius: 14,
-    backgroundColor: C.lightGreen, alignItems: 'center', justifyContent: 'center',
+    width: 52, height: 52, borderRadius: 16,
+    backgroundColor: C.pale, alignItems: 'center', justifyContent: 'center',
     marginBottom: 14,
   },
-  detailTitle: { fontSize: 18, fontWeight: '800', color: C.charcoal, marginBottom: 6 },
+  detailTitle: { fontFamily: FONT_SERIF, fontSize: 22, fontWeight: '700', color: C.navy, marginBottom: 6 },
   detailMsg:   { fontSize: 13, color: C.muted, lineHeight: 20, marginBottom: 16 },
-  divider:     { height: 1, backgroundColor: C.border, marginBottom: 14 },
+  divider:     { height: 1, backgroundColor: C.line, marginBottom: 14 },
   detailRow: {
-    backgroundColor: C.paleGreen, borderRadius: 10,
-    padding: 11, marginBottom: 8,
-    borderWidth: 1, borderColor: C.border,
+    backgroundColor: C.soft, borderRadius: 12,
+    padding: 12, marginBottom: 8,
+    borderWidth: 1, borderColor: C.line,
   },
   detailLbl: { fontSize: 10, fontWeight: '700', color: C.muted, marginBottom: 3, textTransform: 'uppercase', letterSpacing: 0.4 },
-  detailVal: { fontSize: 13, color: C.charcoal, fontWeight: '600' },
+  detailVal: { fontSize: 13, color: C.ink, fontWeight: '600' },
   actionBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    padding: 13, borderRadius: 13,
+    height: 52, borderRadius: 14,
   },
   actionBtnTxt: { color: '#fff', fontSize: 14, fontWeight: '700' },
 
+  // Stats
   statsContainer: { marginTop: 8, marginBottom: 12 },
   topBorrowerCard: {
     backgroundColor: '#fff',
-    borderRadius: 14,
+    borderRadius: 18,
     padding: 14,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: C.border,
-    shadowColor: C.deepGreen,
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    borderColor: C.line,
   },
   topBorrowerHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 },
   topBorrowerTitle: { fontSize: 12, fontWeight: '700', color: C.muted },
-  topBorrowerName: { fontSize: 16, fontWeight: '800', color: C.charcoal },
+  topBorrowerName: { fontSize: 16, fontWeight: '800', color: C.ink },
   topBorrowerCount: { fontSize: 12, color: C.muted, marginTop: 2 },
   topBooksContainer: {
     backgroundColor: '#fff',
-    borderRadius: 14,
+    borderRadius: 18,
     padding: 14,
     borderWidth: 1,
-    borderColor: C.border,
-    shadowColor: C.deepGreen,
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
+    borderColor: C.line,
+    shadowColor: C.blue,
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
     elevation: 2,
   },
   topBooksHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 },
-  topBooksTitle: { fontSize: 12, fontWeight: '700', color: C.muted },
+  topBooksTitle: { fontFamily: FONT_SERIF, fontSize: 14, fontWeight: '700', color: C.navy },
   topBooksScroll: { flexDirection: 'row' },
   topBookItem: { width: 80, marginRight: 12, alignItems: 'center' },
   topBookRank: {
-    backgroundColor: C.paleGreen,
+    backgroundColor: C.pale,
     borderRadius: 99,
     paddingHorizontal: 8,
     paddingVertical: 2,
     marginBottom: 4,
   },
-  topBookRankTxt: { fontSize: 9, fontWeight: '700', color: C.midGreen },
-  topBookCover: { width: 60, height: 80, borderRadius: 8, backgroundColor: C.lightGreen, marginBottom: 4 },
-  topBookTitle: { fontSize: 10, fontWeight: '600', color: C.charcoal, textAlign: 'center', marginBottom: 2 },
+  topBookRankTxt: { fontSize: 9, fontWeight: '700', color: C.blue },
+  topBookCover: { width: 60, height: 80, borderRadius: 8, backgroundColor: C.pale, marginBottom: 4 },
+  topBookTitle: { fontSize: 10, fontWeight: '600', color: C.ink, textAlign: 'center', marginBottom: 2 },
   topBookBorrowCount: { fontSize: 9, color: C.muted, textAlign: 'center' },
 
   topBorrowerRow: {
-  flexDirection: 'row',
-  alignItems: 'center',
-  paddingVertical: 10,
-  borderBottomWidth: 1,
-  borderBottomColor: C.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: C.line,
   },
 
   topBorrowerRank: {
-  width: 35,
-  fontSize: 15,
-  fontWeight: 'bold',
-  color: C.amber,
+    width: 35,
+    fontSize: 15,
+    fontWeight: 'bold',
+    color: C.amber,
   },
 
   topBorrowerItem: {
-  width: 65,
-  marginRight: 8,
-  alignItems: 'center',
+    width: 65,
+    marginRight: 8,
+    alignItems: 'center',
   },
 
   borrowerAvatar: {
     width: 40,
     height: 45,
-    borderRadius: 8,
-    backgroundColor: C.lightGreen,
+    borderRadius: 10,
+    backgroundColor: C.pale,
     marginBottom: 4,
     alignItems: 'center',
     justifyContent: 'center',
