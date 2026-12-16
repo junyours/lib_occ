@@ -260,6 +260,19 @@
     @media (max-width: 600px) {
         .attention-grid { grid-template-columns: 1fr; }
     }
+
+    .section-desc {
+    font-size: .82rem;
+    line-height: 1.7;
+    color: #64748b;
+    margin: 0 0 16px;
+    padding: 14px 18px;
+    background: color-mix(in srgb, var(--theme-primary) 6%, white);
+    border: 1px solid color-mix(in srgb, var(--theme-primary) 18%, white);
+    border-left: 4px solid var(--theme-primary);
+    border-radius: 12px;
+    }
+    .section-desc strong { color: var(--theme-primary); font-weight: 700; }
 </style>
 
 <!-- Welcome -->
@@ -319,7 +332,9 @@
 
 <!-- NEEDS ATTENTION -->
 <div class="section-label">Needs Attention</div>
-
+<p class="section-desc">
+    This section displays important library records that require the administrator’s attention, monitoring, or follow-up. The nine categories represent different areas of library operations. The numbers show how many records are currently listed under each category. These records help administrators identify what needs to be reviewed and why it requires attention. Click **View Details** to see the specific records and take the necessary action.
+</p>
 <div class="attention-grid">
     @foreach($needsAttention as $item)
         @php
